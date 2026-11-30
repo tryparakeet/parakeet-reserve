@@ -1450,7 +1450,7 @@ body.legal .footer {
     background: var(--cream);
   }
 
-  /* The header's FAQ (faq-head-1440): a text link, 15/600 in ink, in a 44 px target 8 px before Reserve.
+  /* The header's FAQ (faq-head-1440): a text link, 15/600 in ink, in a 44 px target 18 px before Reserve (8 px and the header's 10 px gap).
      It jumps to the questions at once (nothing sets scroll-behavior), and it isn't counted. */
   .top-link {
     display: flex;
