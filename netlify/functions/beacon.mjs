@@ -1,5 +1,6 @@
 // The funnel beacon's receiver and its read: one function, two routes (via netlify.toml rewrites). The contract is
-// parakeet-app's docs/BEACON.md; the brief is its docs/SITE-01-BEACON.md.
+// parakeet-app's docs/BEACON.md; the briefs are its docs/SITE-01-BEACON.md and, for the leftovers notes and their
+// read, docs/SITE-05-LEFTOVERS-NOTES.md.
 //   POST /beacon                  the app's notes. The x-beacon-key header must be BEACON_KEY (401); a batch over 64 KB
 //                                 or 200 notes, an install that isn't a lowercase UUID or a build that isn't release or
 //                                 dev is turned away (400). Each note is checked against BEACON.md §3: a note with an
@@ -65,6 +66,8 @@ export const OFFERS = Object.freeze(['free_week', 'code']);
 export const KINDS = Object.freeze(['first', 'this', 'next', 'rebuild']);
 export const MARKS = Object.freeze(['up', 'down', 'none']);
 export const BUILDS = Object.freeze(['release', 'dev']);
+// How a week's grocery day moved (grocery_day's how): its list's first tick, or a tap in its picker (ENGINE-15).
+export const HOWS = Object.freeze(['tick', 'tap']);
 
 // BEACON.md §3, note by note: each prop and the kind of value it takes (VALUES below). Every prop is required but
 // open's first, which may be left out (read as false); a budget is null for the cheapest week, and a zip3 may be null.
@@ -81,6 +84,10 @@ export const NOTES = deepFreeze({
   list_opened: { week: 'week' },
   list_tick: { week: 'week' },
   price_typed: { item: 'id', chain: 'chain' },
+  grocery_day: { week: 'week', how: 'how', day: 'grocery_offset' },
+  kitchen_opened: { left: 'left' },
+  left_gone: { item: 'id', week: 'week', days_left: 'days', days_in: 'days' },
+  left_expired: { item: 'id', week: 'week' },
   paywall_seen: { from: 'route' },
   plans_seen: { from: 'route' },
   trial_started: { plan: 'plan', offer: 'offer' },
@@ -102,6 +109,7 @@ const VERSION_RE = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$/;
 
 const oneOf = (list) => (v) => list.includes(v);
 const isDollars = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100000;
+const wholeFrom = (least, most) => (v) => Number.isInteger(v) && v >= least && v <= most;
 export const VALUES = Object.freeze({
   bool: (v) => typeof v === 'boolean',
   id: (v) => typeof v === 'string' && ID_RE.test(v),
@@ -119,7 +127,12 @@ export const VALUES = Object.freeze({
   nights: (v) => Number.isInteger(v) && v >= 1 && v <= NIGHT_IDS.length,
   dollars: isDollars,
   budget: (v) => v === null || isDollars(v),
-  dinners: (v) => Array.isArray(v) && v.length <= NIGHT_IDS.length && v.every((x) => typeof x === 'string' && ID_RE.test(x))
+  dinners: (v) => Array.isArray(v) && v.length <= NIGHT_IDS.length && v.every((x) => typeof x === 'string' && ID_RE.test(x)),
+  // the leftovers notes' values, with the ranges of the app's own allowlist (src/state/beaconNotes.ts, its CHECKS)
+  how: oneOf(HOWS),
+  grocery_offset: wholeFrom(-14, 6), // days from the week's first day to its grocery day, below 0 before it
+  left: wholeFrom(0, 999), // how many items What's left shows
+  days: wholeFrom(0, 366) // a leftovers note's whole days, either way: a frozen part keeps for months
 });
 
 // The 50 states, for the states number. DC, the territories and military mail are listed by state but never counted

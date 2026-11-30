@@ -140,7 +140,7 @@ test('beacon.mjs exports: createHandler, a default handler, prune and the pure f
   for (const name of ['createHandler', 'checkNote', 'prune', 'keptFrom', 'stateOfZip3', 'newSummary', 'newFacts', 'addRow', 'mergeSummary', 'finalizeRead', 'numbers']) {
     assert.equal(typeof beacon[name], 'function', `export ${name}`);
   }
-  for (const name of ['NOTES', 'VALUES', 'NIGHT_IDS', 'CHAIN_IDS', 'DIET_IDS', 'PLAN_IDS', 'OFFERS', 'KINDS', 'MARKS', 'BUILDS', 'FIFTY_STATES', 'SUMMARY_VERSION']) {
+  for (const name of ['NOTES', 'VALUES', 'NIGHT_IDS', 'CHAIN_IDS', 'DIET_IDS', 'PLAN_IDS', 'OFFERS', 'KINDS', 'MARKS', 'BUILDS', 'HOWS', 'FIFTY_STATES', 'SUMMARY_VERSION']) {
     assert.ok(name in beacon, `export ${name}`);
   }
   assert.ok(!('config' in beacon), 'no config export');
@@ -159,8 +159,8 @@ test('beacon.mjs: SITE-01\'s limits, the 2 years of BEACON.md §6, and the three
   assert.deepEqual([beacon.EVENTS_STORE, beacon.SUMMARIES_STORE, beacon.CAPS_STORE], ['app-events', 'app-summaries', 'app-caps']);
 });
 
-// parakeet-app's docs/BEACON.md §3 as of Nov 17 (e597b55): each note and its props. A change to the contract comes
-// there first, with Umyt's yes, then here.
+// parakeet-app's docs/BEACON.md §3 as of Nov 29 (16573a5; the leftovers notes of ENGINE-15, SITE-05): each note and its
+// props. A change to the contract comes there first, with Umyt's yes, then here.
 const BEACON_MD_3 = {
   open: ['first'],
   onboarding_page: ['page'],
@@ -174,6 +174,10 @@ const BEACON_MD_3 = {
   list_opened: ['week'],
   list_tick: ['week'],
   price_typed: ['item', 'chain'],
+  grocery_day: ['week', 'how', 'day'],
+  kitchen_opened: ['left'],
+  left_gone: ['item', 'week', 'days_left', 'days_in'],
+  left_expired: ['item', 'week'],
   paywall_seen: ['from'],
   plans_seen: ['from'],
   trial_started: ['plan', 'offer'],
@@ -194,6 +198,7 @@ test('beacon.mjs: the notes and props are exactly BEACON.md §3\'s, with its val
   assert.deepEqual([...beacon.KINDS], ['first', 'this', 'next', 'rebuild']);
   assert.deepEqual([...beacon.MARKS], ['up', 'down', 'none']);
   assert.deepEqual([...beacon.BUILDS], ['release', 'dev']);
+  assert.deepEqual([...beacon.HOWS], ['tick', 'tap']);
   const neverSent = ['price', 'text', 'note', 'search', 'item_name', 'name', 'email', 'zip', 'ip', 'lat', 'lon', 'location', 'idfv', 'idfa', 'device'];
   for (const [name, props] of Object.entries(beacon.NOTES)) {
     assert.deepEqual(Object.keys(props).filter((p) => neverSent.includes(p)), [], `${name} carries nothing that never leaves the phone (BEACON.md §2)`);
