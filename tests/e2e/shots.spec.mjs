@@ -10,8 +10,15 @@
 //   price; the stores; Prices and Recipes; the footer, every question closed; the sheet's three steps (the
 //   plans, the email with an address typed, done for the yearly plan), the dialog in the middle on a
 //   computer; and the questions with 'How do I cancel?' open (§6.10), numbered 14 after the sheet.
+//   SITE-06 adds, from 15: What's left, as A2-393, A2-375 and A2-1440/1024 draw it (at 375 x 667 also a
+//   scroll further, A2-375-more); at 375 x 667 the swap sentence 68 px further on (S-375-more; the story's
+//   line 3 shot is S-393, S-375, S-1440 and S-1024); the questions with the boards' question open
+//   (Q-393 'Does it fit my family?', Q-375 'Do I need an account?', Q-1440 'Can it skip foods I don't
+//   eat?', Q-1024 'Does it help with leftovers?'); and the support line under the questions, every one
+//   closed (Q-end-393, with the line DESIGN.md §4 adds).
 // - An Android phone in Chrome at 412 x 915 and 360 x 800: the page at rest (the band has crossed), the
-//   email step with an address typed, the done line, and its four questions with 'Is it on Android?' open.
+//   email step with an address typed, the done line, and its questions with 'Is it on Android?' open; and
+//   from SITE-06 its eight questions with 'Can it remind me?' open (Q-412), and the support line under them.
 // - Privacy's top at 393 x 852 and 1440 x 900.
 // - §6.4's windows, 375 x 550, 1440 x 780 and 1024 x 660: the first screen, and the story with its tile held
 //   (on the phone a whole line between the tile and the pinned bar, on a computer the tile under the header).
@@ -188,11 +195,32 @@ async function sheetSteps(page, shot, button, first) {
 /* ---------- the home at 393x852, 375x667, 1440x900 and 1024x768 ---------- */
 
 const SIZES = [
-  { width: 393, height: 852, use: {} },
-  { width: 375, height: 667, use: {} },
-  { width: 1440, height: 900, use: MAC, computer: true },
-  { width: 1024, height: 768, use: MAC, computer: true }
+  { width: 393, height: 852, use: {}, question: 'Does it fit my family?' },
+  { width: 375, height: 667, use: {}, question: 'Do I need an account?', more: true },
+  { width: 1440, height: 900, use: MAC, computer: true, question: 'Can it skip foods I don’t eat?' },
+  { width: 1024, height: 768, use: MAC, computer: true, question: 'Does it help with leftovers?' }
 ];
+
+// SITE-06's parts: What's left (a scroll further too, at 375 x 667), the swap sentence a little further on
+// at 375 x 667, the questions with the board's question open, and the support line under them.
+async function site06(page, shot, size) {
+  await part(page, '.tile-left');
+  await shot('15-whats-left');
+  if (size.more) {
+    await scrollTo(page, (await page.evaluate(() => window.scrollY)) + 300);
+    await imagesReady(page);
+    await settleMotion(page);
+    await shot('16-whats-left-more');
+    await storyLine(page, 2);
+    await scrollTo(page, (await page.evaluate(() => window.scrollY)) + 68);
+    await page.waitForFunction(() => document.querySelectorAll('.story-line')[2].classList.contains('on'));
+    await settleMotion(page);
+    await shot('17-swap-more');
+  }
+  await faq(page, shot, '18-faq', size.question);
+  await part(page, '.faq-more');
+  await shot('19-support-line');
+}
 
 for (const size of SIZES) {
   test.describe(`shots at ${size.width}x${size.height}`, () => {
@@ -220,6 +248,7 @@ for (const size of SIZES) {
       await part(page, '.facts');
       await shot('09-prices-recipes');
       await faq(page, shot, '14-faq', 'How do I cancel?');
+      await site06(page, shot, size);
       await scrollTo(page, await page.evaluate(() => document.documentElement.scrollHeight));
       await imagesReady(page);
       await settleMotion(page);
@@ -263,6 +292,9 @@ for (const win of [{ width: 412, height: 915 }, { width: 360, height: 800 }]) {
       await expect(page.locator('#sheet')).toBeHidden();
       await scrollThrough(page);
       await faq(page, shot, '4-faq', 'Is it on Android?');
+      await faq(page, shot, '5-faq', 'Can it remind me?');
+      await part(page, '.faq-more');
+      await shot('6-support-line');
     });
   });
 }
