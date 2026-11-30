@@ -107,7 +107,7 @@ for (const run of RUNS) {
         expect(got.out, `${at}: no box crosses the window's sides`).toEqual([]);
       }
       const phones = await phoneHeights(page);
-      expect(phones.map((p) => p.where)).toEqual(['first-tile', 'story-tile', 'tile-yours']);
+      expect(phones.map((p) => p.where)).toEqual(['first-tile', 'story-tile', 'tile-yours', 'tile-left']);
       for (const p of phones) {
         expect(p.height, `${p.where}: the bezel is at least 200 px`).toBeGreaterThanOrEqual(199.99);
         expect(p.ratio, `${p.where}: the bezel at 224:457`).toBeCloseTo(224 / 457, 2);
@@ -691,7 +691,8 @@ for (const vp of [{ width: 900, height: 768, measure: 836 }, { width: 1024, heig
 /* ---------- the story on a computer: each line in the middle of its step, and the hold ---------- */
 
 // Each story line sits in the middle of its step, as the boards draw it, the fourth too, whether it takes
-// one line or two (at 900 wide every line takes two in any font). The fourth step is the taller one, so the
+// one line or two (at 900 wide every line takes two in any font); line 3 and the swap sentence under it sit
+// there together (S-1440, S-1024; SITE-06). The fourth step is the taller one, so the
 // tile stays put until line 4 reaches the header, then leaves with it (SITE-04 §6.8 #3).
 for (const vp of [{ width: 900, height: 768 }, { width: 1024, height: 768 }, { width: 1232, height: 900 }, { width: 1440, height: 900 }]) {
   test.describe(`the story on a computer at ${vp.width}x${vp.height}`, () => {
@@ -702,11 +703,15 @@ for (const vp of [{ width: 900, height: 768 }, { width: 1024, height: 768 }, { w
       await holdStory(page);
       const steps = await page.evaluate(() => [...document.querySelectorAll('.story-step')].map((st) => {
         const l = st.querySelector('.story-line').getBoundingClientRect();
-        return { top: l.top - st.getBoundingClientRect().top, line: l.height, step: st.getBoundingClientRect().height };
+        const end = st.lastElementChild.getBoundingClientRect().bottom;
+        return { top: l.top - st.getBoundingClientRect().top, line: end - l.top, step: st.getBoundingClientRect().height, sub: !!st.querySelector('.story-sub'), left: l.left, width: l.width };
       }));
       const stepH = steps[0].step;
+      expect(steps.map((st) => st.sub), 'line 3 alone has a sentence under it').toEqual([false, false, true, false]);
+      expect(steps[2].step, 'line 3\'s step is as tall as the others').toBeCloseTo(stepH, 0);
+      for (const st of steps) expect([st.left, st.width], 'every line starts at the same left and takes the column\'s width').toEqual([steps[0].left, steps[0].width]);
       for (const [i, st] of steps.entries()) {
-        expect(st.top, `line ${i + 1} (${Math.round(st.line)} px) in the middle of its step's ${stepH}`).toBeCloseTo((stepH - st.line) / 2, 0);
+        expect(st.top, `line ${i + 1} (${Math.round(st.line)} px${st.sub ? ', with its sentence' : ''}) in the middle of its step's ${stepH}`).toBeCloseTo((stepH - st.line) / 2, 0);
       }
 
       const header = (await bbox(page.locator('.top'))).bottom;
@@ -719,6 +724,108 @@ for (const vp of [{ width: 900, height: 768 }, { width: 1024, height: 768 }, { w
       expect(held, 'the tile is held under the header').toBeGreaterThanOrEqual(header);
       expect(Math.abs(await line4To(header + 4) - held), 'still held as line 4 reaches the header').toBeLessThan(1);
       expect(Math.abs(await line4To(header - 20) - (held - 20)), 'then it leaves with line 4').toBeLessThan(1);
+    });
+  });
+}
+
+/* ---------- What's left and the swap sentence: the boards' numbers (SITE-06 §3) ---------- */
+
+// What's left (A2-393, A2-375, A2-1024, A2-1440): on a phone margins 12, corners 28, padding 28 20 24, the
+// headline 24/31, the grey sentence 17/24 at ink-70 8 under it, the phone 160 x 326 16 under that, the
+// hairline 16 above and 14 below, the tick line 17/24 in ink; at 393 the whole tile shows above the bar, at
+// 375 x 667 it takes a scroll. On a computer 560 to 680 tall, padding 0 56 0 80 to 0 72 0 120, the phone
+// 225 x 460 to 274 x 560 on the left, a 64 to 96 gap, the words up to 480 to 620 wide at 36/44 to 48/56 and
+// 17/25 to 20/30, the hairline 24 to 32 above and 20 to 24 below; the phone and the words each centred in
+// the tile's height. It comes right after the price's tile, 16 under it, and before the stores on a phone,
+// before Prices and Recipes on a computer.
+// The swap sentence (S-393, S-375, S-1024, S-1440): 17/24, 12 under its line on a phone; 17/25 to 20/30,
+// 16 to 20 under it and up to 460 to 560 wide on a computer.
+const LEFT = [
+  { name: 'an iPhone at 393x852', viewport: { width: 393, height: 852 }, use: { userAgent: REAL_UAS.safari_ios }, phone: true, side: 12, r: 28, pad: '28px 20px 24px', title: '24px 31px', more: '17px 24px', moreMt: 8, w: 160, h: 326.4, ruleAbove: 16, ruleBelow: 14, tick: '17px 24px', sub: '17px 24px', subMt: 12, fits: true },
+  { name: 'an iPhone at 375x667', viewport: { width: 375, height: 667 }, use: { userAgent: REAL_UAS.safari_ios }, phone: true, side: 12, r: 28, pad: '28px 20px 24px', title: '24px 31px', more: '17px 24px', moreMt: 8, w: 160, h: 326.4, ruleAbove: 16, ruleBelow: 14, tick: '17px 24px', sub: '17px 24px', subMt: 12, fits: false },
+  { name: 'a computer at 1024x768', viewport: { width: 1024, height: 768 }, use: MAC, side: 32, r: 36, height: 560, pad: '0px 56px 0px 80px', w: 225, gap: 64, words: 480, title: '36px 44px', more: '17px 25px', moreMt: 16, ruleAbove: 24, ruleBelow: 20, tick: '17px 25px', sub: '17px 25px', subMt: 16, subW: 460 },
+  { name: 'a computer half way, 1232x900', viewport: { width: 1232, height: 900 }, use: MAC, side: 36, r: 36, height: 620, pad: '0px 64px 0px 100px', w: 249.5, gap: 80, words: 550, title: '42px 50px', more: '18.5px 27.5px', moreMt: 18, ruleAbove: 28, ruleBelow: 22, tick: '18.5px 27.5px', sub: '18.5px 27.5px', subMt: 18, subW: 510 },
+  { name: 'a computer at 1440x900', viewport: { width: 1440, height: 900 }, use: MAC, side: 40, r: 36, height: 680, pad: '0px 72px 0px 120px', w: 274, gap: 96, words: 620, title: '48px 56px', more: '20px 30px', moreMt: 20, ruleAbove: 32, ruleBelow: 24, tick: '20px 30px', sub: '20px 30px', subMt: 20, subW: 560 }
+];
+
+for (const n of LEFT) {
+  test.describe(`What's left and the swap sentence, ${n.name}`, () => {
+    test.use({ viewport: n.viewport, ...n.use });
+
+    test('the boards\' numbers', async ({ page }) => {
+      await load(page);
+      await page.locator('.tile-left').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await frames(page);
+      await page.evaluate(() => { for (const a of document.getAnimations()) a.finish(); });
+      const m = await page.evaluate(() => {
+        const cs = (el) => getComputedStyle(el);
+        const laid = (el) => {
+          const r = el.getBoundingClientRect();
+          const dy = new DOMMatrixReadOnly(cs(el).transform === 'none' ? undefined : cs(el).transform).m42;
+          return { top: r.top - dy, bottom: r.bottom - dy, left: r.left, right: r.right, width: r.width, height: r.height };
+        };
+        const tile = document.querySelector('.tile-left');
+        const t = laid(tile), title = laid(tile.querySelector('.left-title')), more = laid(tile.querySelector('.left-more'));
+        const phone = laid(tile.querySelector('.phone')), tick = tile.querySelector('.left-tick'), k = laid(tick);
+        const next = [...document.querySelectorAll('.stores, .facts')].find((el) => el.getClientRects().length);
+        const sub = document.querySelector('.story-sub'), line = document.querySelector('.story-sub').previousElementSibling;
+        const bar = document.querySelector('.cta');
+        return {
+          left: t.left, right: innerWidth - t.right, height: t.height, radius: cs(tile).borderRadius, pad: cs(tile).padding,
+          bg: cs(tile).backgroundColor, border: `${cs(tile).borderTopWidth} ${cs(tile).borderTopColor}`,
+          after: t.top - laid(document.querySelector('.tile-yours')).bottom, next: next.className.split(' ')[0], nextGap: laid(next).top - t.bottom,
+          title: `${cs(tile.querySelector('.left-title')).fontSize} ${cs(tile.querySelector('.left-title')).lineHeight}`, titleW: cs(tile.querySelector('.left-title')).fontWeight, titleColor: cs(tile.querySelector('.left-title')).color,
+          more: `${cs(tile.querySelector('.left-more')).fontSize} ${cs(tile.querySelector('.left-more')).lineHeight}`, moreColor: cs(tile.querySelector('.left-more')).color, moreMt: more.top - title.bottom,
+          phone: [phone.width, phone.height], phoneTop: phone.top - more.bottom, phoneLeft: phone.left - t.left, phoneMiddle: (phone.top + phone.bottom) / 2 - (t.top + t.bottom) / 2,
+          wordsMiddle: (title.top + k.bottom) / 2 - (t.top + t.bottom) / 2, gap: title.left - phone.right, words: title.width, tickW: k.width,
+          rule: `${cs(tick).borderTopWidth} ${cs(tick).borderTopColor}`, ruleAbove: k.top - (cs(tile).display === 'flex' ? phone.bottom : more.bottom), ruleBelow: parseFloat(cs(tick).paddingTop),
+          tick: `${cs(tick).fontSize} ${cs(tick).lineHeight}`, tickColor: cs(tick).color, tickInside: [k.left - t.left, t.right - k.right],
+          sub: `${cs(sub).fontSize} ${cs(sub).lineHeight}`, subMt: sub.getBoundingClientRect().top - line.getBoundingClientRect().bottom, subW: sub.getBoundingClientRect().width,
+          fits: t.height + 12 <= innerHeight - (bar && cs(bar).display !== 'none' ? bar.getBoundingClientRect().height : 0),
+          moreLines: Math.round(more.height / parseFloat(cs(tile.querySelector('.left-more')).lineHeight))
+        };
+      });
+      expect(m.left).toBeCloseTo(n.side, 0);
+      expect(m.right).toBeCloseTo(n.side, 0);
+      expect(m.radius).toBe(`${n.r}px`);
+      expect(m.pad).toBe(n.pad);
+      expect(m.bg, 'a white tile').toBe('rgb(255, 255, 255)');
+      expect(m.border).toBe('1px rgba(14, 27, 38, 0.1)');
+      expect(m.after, '16 under the price\'s tile').toBeCloseTo(16, 0);
+      expect(m.next, n.phone ? 'before the stores' : 'before Prices and Recipes').toBe(n.phone ? 'stores' : 'facts');
+      expect(m.nextGap).toBeCloseTo(16, 0);
+      expect(m.title).toBe(n.title);
+      expect(m.titleW).toBe('700');
+      expect(m.titleColor).toBe('rgb(14, 27, 38)');
+      expect(m.more).toBe(n.more);
+      expect(m.moreColor).toBe('rgba(14, 27, 38, 0.7)');
+      expect(m.moreMt).toBeCloseTo(n.moreMt, 0);
+      expect(m.phone[0]).toBeCloseTo(n.w, 0);
+      expect(m.phone[1] / m.phone[0], 'Apple\'s bezel at 224:457').toBeCloseTo(457 / 224, 2);
+      expect(m.rule).toBe('1px rgba(14, 27, 38, 0.1)');
+      expect(m.ruleAbove).toBeCloseTo(n.ruleAbove, 0);
+      expect(m.ruleBelow).toBeCloseTo(n.ruleBelow, 0);
+      expect(m.tick).toBe(n.tick);
+      expect(m.tickColor, 'the tick line in ink').toBe('rgb(14, 27, 38)');
+      expect(m.sub).toBe(n.sub);
+      expect(m.subMt).toBeCloseTo(n.subMt, 0);
+      if (n.phone) {
+        expect(m.phoneTop, 'the phone 16 under the grey sentence').toBeCloseTo(16, 0);
+        expect(m.tickInside, 'the hairline across the words\' width').toEqual([21, 21]);
+        // How many lines the words take depends on the font (the container has no SF Pro): at 393 the whole
+        // tile shows above the bar with the grey sentence on the board's four lines; at 375 x 667 it never does.
+        if (n.fits) { if (m.moreLines <= 4) expect(m.fits, 'the whole tile shows above the bar').toBe(true); }
+        else expect(m.fits, 'it takes a scroll').toBe(false);
+      } else {
+        expect(m.height).toBeCloseTo(n.height, 0);
+        expect(m.phoneLeft, 'the phone on the left, after the left padding and the border').toBeCloseTo(parseFloat(n.pad.split(' ')[3]) + 1, 0);
+        expect(m.phoneMiddle, 'the phone centred in the tile\'s height').toBeCloseTo(0, 0);
+        expect(m.wordsMiddle, 'the words centred in the tile\'s height').toBeCloseTo(0, 0);
+        expect(m.gap).toBeCloseTo(n.gap, 0);
+        expect(m.words, 'the words\' measure').toBeCloseTo(n.words, 0);
+        expect(m.tickW, 'the hairline across the words\' width').toBeCloseTo(n.words, 0);
+        expect(m.subW, 'the swap sentence\'s measure').toBeLessThanOrEqual(n.subW + 0.5);
+      }
     });
   });
 }

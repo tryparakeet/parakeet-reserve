@@ -1,5 +1,5 @@
-// The pictures' loading, by their place on the page (SITE-04 §6.5): the story's and the price's stills (and
-// their bezels) carry loading="lazy"; the first screen's (the logo's icon, the three stills that change with
+// The pictures' loading, by their place on the page (SITE-04 §6.5): the story's, the price's and What's left's
+// stills (and their bezels) carry loading="lazy" (SITE-06); the first screen's (the logo's icon, the three stills that change with
 // the answer line, and the bezel) carry no loading attribute, so they load at once. The attribute is what is
 // tested: Chromium's lazy-load margin fetches a phone's lazy stills anyway, so a browser's requests can't
 // tell the two apart.
@@ -37,20 +37,22 @@ const PLACES = {
   header: part('<header class="top">', '</header>'),
   first: part('<div class="first-tile">', '<div class="first-stores">'),
   story: part('<section class="story">', '</section>'),
-  price: part('<div class="tile-yours"', '<div class="stores"')
+  price: part('<div class="tile-yours"', '<section class="tile-left"'),
+  left: part('<section class="tile-left"', '<div class="stores"')
 };
 
-test('every picture on the page is in one of four places: the header, the first screen\'s phone, the story\'s, the price\'s', () => {
+test('every picture on the page is in one of five places: the header, the first screen\'s phone, the story\'s, the price\'s, What\'s left\'s', () => {
   const placed = Object.values(PLACES).reduce((n, html) => n + imgs(html).length, 0);
-  assert.equal(placed, imgs(index).length, 'no picture outside the four places');
+  assert.equal(placed, imgs(index).length, 'no picture outside the five places');
   assert.deepEqual(imgs(PLACES.header).map((i) => /class="logo-icon"/.test(i)), [true], 'the header: the logo\'s icon');
   assert.deepEqual(imgs(PLACES.first).map(screen), ['week', 'list', 'total', 'bezel'], 'the first screen: the three stills and the bezel');
   assert.deepEqual(imgs(PLACES.story).map(screen), ['nights', 'budget', 'week', 'list', 'bezel'], 'the story: its four stills and the bezel');
   assert.deepEqual(imgs(PLACES.price).map(screen), ['yours', 'bezel'], 'the price: its still and the bezel');
+  assert.deepEqual(imgs(PLACES.left).map(screen), ['kitchen', 'bezel'], 'What\'s left: My Kitchen\'s still and the bezel');
 });
 
-test('the story\'s and the price\'s stills and bezels carry loading="lazy"', () => {
-  for (const where of ['story', 'price']) {
+test('the story\'s, the price\'s and What\'s left\'s stills and bezels carry loading="lazy"', () => {
+  for (const where of ['story', 'price', 'left']) {
     for (const img of imgs(PLACES[where])) {
       assert.equal(attr(img, 'loading'), 'lazy', `${where}, ${screen(img)}: loading="lazy"`);
       assert.equal(attr(img, 'fetchpriority'), null, `${where}, ${screen(img)}: no fetch priority`);

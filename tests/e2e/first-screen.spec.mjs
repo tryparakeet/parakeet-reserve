@@ -511,7 +511,7 @@ test('the answer line: one 5.8 s pass from 0.3 s through its three answers (abou
 
 /* ---------- the seven parts below the first screen rise once ---------- */
 
-const REVEALS = ['lede', 'story-tile', 'tile-yours', 'stores', 'facts', 'faq', 'footer'];
+const REVEALS = ['lede', 'story-tile', 'tile-yours', 'tile-left', 'stores', 'facts', 'faq', 'footer'];
 
 async function revealState(page) {
   return page.evaluate(() => [...document.querySelectorAll('[data-reveal]')].map((el) => ({
@@ -533,18 +533,18 @@ async function scrollThrough(page) {
   }
 }
 
-test('the seven parts below the first screen: the headline, the story\'s tile, the price\'s tile, the stores, Prices and Recipes, the questions, the footer', async ({ page }) => {
+test('the eight parts below the first screen: the headline, the story\'s tile, the price\'s tile, What\'s left, the stores, Prices and Recipes, the questions, the footer', async ({ page }) => {
   await page.goto(TAGGED_QS);
   const parts = await revealState(page);
   expect(parts.map((p) => p.part)).toEqual(REVEALS);
-  expect(parts.filter((p) => p.kind === 'rise').map((p) => p.part), 'the tiles with a phone only rise').toEqual(['story-tile', 'tile-yours']);
+  expect(parts.filter((p) => p.kind === 'rise').map((p) => p.part), 'the tiles with a phone only rise').toEqual(['story-tile', 'tile-yours', 'tile-left']);
   expect(parts.filter((p) => p.kind === '').map((p) => p.part)).toEqual(['lede', 'stores', 'facts', 'faq', 'footer']);
 });
 
 test('on a phone the parts below the bar wait, then rise 14 px once, 500 ms on the curve, the first time they show above it; the tiles with a phone don\'t fade', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await load(page, { width: 393, height: 852 });
-  const below = ['lede', 'story-tile', 'tile-yours', 'stores', 'facts', 'faq', 'footer'];
+  const below = ['lede', 'story-tile', 'tile-yours', 'tile-left', 'stores', 'facts', 'faq', 'footer'];
   const before = await revealState(page);
   for (const p of before.filter((x) => below.includes(x.part))) {
     expect(p.wait, `${p.part} waits`).toBe(true);
@@ -564,7 +564,7 @@ test('on a phone the parts below the bar wait, then rise 14 px once, 500 ms on t
   await scrollThrough(page);
   await page.waitForFunction((parts) => parts.every((p) => document.querySelector(`.${p}`).classList.contains('in')), below);
   const anims = await page.evaluate((parts) => parts.map((p) => window.rises[p] || null), below);
-  expect(anims).toEqual(below.map((p) => ({ name: ['story-tile', 'tile-yours'].includes(p) ? 'rise-only' : 'rise', duration: 500, easing: CURVE })));
+  expect(anims).toEqual(below.map((p) => ({ name: ['story-tile', 'tile-yours', 'tile-left'].includes(p) ? 'rise-only' : 'rise', duration: 500, easing: CURVE })));
   await page.evaluate(() => window.scrollTo(0, 0));
   await frames(page, 3);
   await page.waitForTimeout(600);
@@ -607,7 +607,7 @@ test.describe('on a computer', () => {
   test('the parts below the first screen wait, then rise 14 px once as they come into view; the headline fades in too; the stores sit on the first screen', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await load(page);
-    const below = ['lede', 'story-tile', 'tile-yours', 'facts', 'faq', 'footer'];
+    const below = ['lede', 'story-tile', 'tile-yours', 'tile-left', 'facts', 'faq', 'footer'];
     const before = await revealState(page);
     expect(before.filter((p) => !p.shown).map((p) => p.part), 'the phone\'s stores tile isn\'t shown').toEqual(['stores']);
     for (const p of before.filter((x) => below.includes(x.part))) {
@@ -764,7 +764,7 @@ test('Reduce Motion: nothing moves; the last answer and the total show, the pass
 test.describe('the script off', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('everything shows: the seven parts, every story line in ink, the nights\' screen, the price\'s screen and the last answer', async ({ page }) => {
+  test('everything shows: the eight parts, every story line in ink and the swap sentence at ink-70, the nights\' screen, the price\'s screen and the last answer', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(TAGGED_QS);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -775,14 +775,15 @@ test.describe('the script off', () => {
       expect(p.opacity, `${p.part} opacity`).toBe('1');
       expect(p.transform, `${p.part} in place`).toBe('none');
     }
-    for (const sel of ['.lede', '.story-tile', '.tile-yours', '.stores', '.facts', '.faq', '.footer']) await expect(page.locator(sel)).toBeVisible();
+    for (const sel of ['.lede', '.story-tile', '.tile-yours', '.tile-left', '.stores', '.facts', '.faq', '.faq-more', '.footer']) await expect(page.locator(sel)).toBeVisible();
     const story = await page.evaluate(() => ({
       focus: document.querySelector('.story').classList.contains('focus'),
       lines: [...document.querySelectorAll('.story-line')].map((el) => getComputedStyle(el).opacity),
+      sub: [getComputedStyle(document.querySelector('.story-sub')).opacity, getComputedStyle(document.querySelector('.story-sub')).color],
       shots: [...document.querySelectorAll('.story .shot')].map((el) => getComputedStyle(el).opacity),
       yours: getComputedStyle(document.querySelector('.tile-yours .shot')).opacity
     }));
-    expect(story).toEqual({ focus: false, lines: ['1', '1', '1', '1'], shots: ['1', '0', '0', '0'], yours: '1' });
+    expect(story).toEqual({ focus: false, lines: ['1', '1', '1', '1'], sub: ['1', 'rgba(14, 27, 38, 0.7)'], shots: ['1', '0', '0', '0'], yours: '1' });
     expect(await page.locator('.answer-line.answer-3').evaluate((n) => getComputedStyle(n).opacity)).toBe('1');
     expect(await page.evaluate(() => document.documentElement.classList.contains('android'))).toBe(false);
   });

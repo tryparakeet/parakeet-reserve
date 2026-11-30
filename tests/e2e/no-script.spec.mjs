@@ -4,7 +4,7 @@
 // themselves, every tile, every line of words, each phone's still and bezel, and the footer are drawn at
 // full opacity, visible and in place: no transform on them or on anything around them, inside the window's
 // width, and the parts in their order down the page. Each phone shows one still: the total on the first
-// screen, the nights on the story's phone (its focus needs the script) and the price typed in.
+// screen, the nights on the story's phone (its focus needs the script), the price typed in and What's left.
 
 import { test, expect, TAGGED_QS } from './fixtures.mjs';
 import { COMPUTER_UAS } from '../fixtures/user-agents.mjs';
@@ -13,10 +13,11 @@ const BOTH = [
   '.top .logo-icon', '.top .logo-word', 'h1', '.answer-line.answer-3',
   '.first-tile', '.first-tile .shot.answer-3', '.first-tile .bezel',
   '.lede', '.lede h2', '.lede p',
-  '.story-tile', '.story .shot.on', '.story-tile .bezel', '.story-line',
+  '.story-tile', '.story .shot.on', '.story-tile .bezel', '.story-line', '.story-sub',
   '.tile-yours', '.yours-line', '.tile-yours .shot', '.tile-yours .bezel',
+  '.tile-left', '.left-title', '.left-more', '.tile-left .shot', '.tile-left .bezel', '.left-tick',
   '.facts', '.fact', '.fact .label', '.fact p',
-  '.faq', '.faq .label', '.faq summary', '.faq-q', '.faq-plus',
+  '.faq', '.faq .label', '.faq summary', '.faq-q', '.faq-plus', '.faq-more', '.faq-more a',
   '.footer', '.footer > p', '.foot-links a', '.giant', '.giant-bird', '.giant-word'
 ];
 
@@ -26,14 +27,14 @@ const LAYOUTS = [
     use: { viewport: { width: 393, height: 852 } },
     parts: [...BOTH, '.cta', '.cta .btn.for-reserve', '.cta-note', '.stores', '.stores .label', '.stores .chip'],
     hidden: ['.top-link', '.top-btn', '.first-btn', '.first-note', '.first-stores', '.for-android'],
-    order: ['.first-tile', '.lede', '.story', '.tile-yours', '.stores', '.facts', '.faq', '.footer']
+    order: ['.first-tile', '.lede', '.story', '.tile-yours', '.tile-left', '.stores', '.facts', '.faq', '.faq-more', '.footer']
   },
   {
     name: 'a computer at 1440x900',
     use: { viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, userAgent: COMPUTER_UAS.safari_mac },
     parts: [...BOTH, '.top-link', '.top-btn.for-reserve', '.first-words', '.first-btn.for-reserve', '.first-note', '.first-stores', '.first-stores .label', '.first-stores .chip'],
     hidden: ['.cta', '.stores', '.for-android'],
-    order: ['.first', '.lede', '.story', '.tile-yours', '.facts', '.faq', '.footer']
+    order: ['.first', '.lede', '.story', '.tile-yours', '.tile-left', '.facts', '.faq', '.faq-more', '.footer']
   }
 ];
 
@@ -92,7 +93,7 @@ for (const layout of LAYOUTS) {
         waiting: document.querySelectorAll('.wait, .in, .band, [data-reveal].wait, [data-reveal].in').length,
         reveals: [...document.querySelectorAll('[data-reveal]')].map((el) => el.classList[0])
       }));
-      expect(state).toEqual({ html: '', focus: false, waiting: 0, reveals: ['lede', 'story-tile', 'tile-yours', 'stores', 'facts', 'faq', 'footer'] });
+      expect(state).toEqual({ html: '', focus: false, waiting: 0, reveals: ['lede', 'story-tile', 'tile-yours', 'tile-left', 'stores', 'facts', 'faq', 'footer'] });
 
       // every part, at the top and after scrolling to the end
       for (const at of ['top', 'end']) {
@@ -112,9 +113,9 @@ for (const layout of LAYOUTS) {
         expect(shown, `${sel}: not in this layout`).toBe(0);
       }
 
-      // each phone shows its one still: the total, the nights, the price typed in
-      const stills = await page.evaluate(() => [...document.querySelectorAll('.shot')].map((s) => `${s.closest('.first-tile, .story, .tile-yours').className.split(' ')[0]} ${/screen-([a-z]+)-/.exec(s.currentSrc || s.src)[1]} ${getComputedStyle(s).opacity}`));
-      expect(stills.filter((s) => s.endsWith(' 1'))).toEqual(['first-tile total 1', 'story nights 1', 'tile-yours yours 1']);
+      // each phone shows its one still: the total, the nights, the price typed in, What's left
+      const stills = await page.evaluate(() => [...document.querySelectorAll('.shot')].map((s) => `${s.closest('.first-tile, .story, .tile-yours, .tile-left').className.split(' ')[0]} ${/screen-([a-z]+)-/.exec(s.currentSrc || s.src)[1]} ${getComputedStyle(s).opacity}`));
+      expect(stills.filter((s) => s.endsWith(' 1'))).toEqual(['first-tile total 1', 'story nights 1', 'tile-yours yours 1', 'tile-left kitchen 1']);
 
       // the parts in their order down the page, none over another
       const boxes = await page.evaluate((sels) => sels.map((sel) => {

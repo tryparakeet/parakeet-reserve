@@ -3,7 +3,7 @@
 // duration, and no animation or transition ever runs (document.getAnimations() stays empty) at load, while
 // the page scrolls, as the story's focus changes, or through the sheet. The end states show: the last
 // answer and the total, still; nothing waits below the first screen; the story's lines and screens change
-// at once; the sheet and the dialog appear at once, and so do their steps, the plan's ring and tick, the
+// at once, the swap sentence with its line (SITE-06); What's left stays still; the sheet and the dialog appear at once, and so do their steps, the plan's ring and tick, the
 // done line, and the close.
 //
 // "At once" is read the moment a class or attribute changes, from a MutationObserver: a transition would
@@ -63,6 +63,7 @@ function watch(page) {
         pop: p.querySelector('.tick').classList.contains('pop')
       })),
       lines: [...document.querySelectorAll('.story-line')].map((l) => [l.classList.contains('on'), cs(l).opacity]),
+      sub: [document.querySelector('.story-sub').previousElementSibling.classList.contains('on'), cs(document.querySelector('.story-sub')).opacity],
       shots: [...document.querySelectorAll('.story .shot')].map((s) => [s.classList.contains('on'), cs(s).opacity])
     });
     const obs = new MutationObserver((list) => {
@@ -131,6 +132,7 @@ for (const layout of LAYOUTS) {
         expect(r.running, 'nothing runs as the focus changes').toBe(0);
         r.lines.forEach(([on, opacity], i) => expect(opacity, `line ${i + 1} at once`).toBe(on ? '1' : '0.62'));
         r.shots.forEach(([on, opacity], i) => expect(opacity, `screen ${i + 1} at once`).toBe(on ? '1' : '0'));
+        expect(r.sub[1], 'the swap sentence follows its line at once: ink-70 in focus, ink-62 out').toBe(r.sub[0] ? '1' : '0.885714');
       }
       expect(await moving(page)).toEqual([]);
     });

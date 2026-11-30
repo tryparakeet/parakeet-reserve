@@ -528,6 +528,21 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
 .story.focus .story-line.on { opacity: 1; }
 .story .shot { transition: opacity 400ms ease-in-out; }
 
+/* 'We plan the dinners.' alone has a sentence under it (S-393, S-375; SITE-06): 17/24, 12 px under its line.
+   It follows its line's focus in the same 200 ms, ink-70 in focus and ink-62 out of it: out of focus it is
+   ink-70 at 0.62 / 0.70 opacity, which on the cream is exactly ink-62, so only opacity moves (DESIGN.md §6).
+   With the script off it is ink-70, as every line is ink. */
+.story-sub {
+  margin-top: 12px;
+  font-size: 17px;
+  line-height: 24px;
+  color: var(--ink-70);
+  text-wrap: pretty;
+  transition: opacity 200ms ease-out;
+}
+.story.focus .story-sub { opacity: 0.885714; }
+.story.focus .story-line.on + .story-sub { opacity: 1; }
+
 /* The remembered price: its words over a phone on a sky tile */
 .tile-yours {
   display: flex;
@@ -550,6 +565,55 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
 .tile-yours .phone {
   width: min(196px, 100%);
   margin-top: 24px;
+}
+
+/* What's left (A2-393, A2-375; SITE-06): a white tile, the one phone not on sky. The headline 24/31, the
+   grey sentence 17/24 at ink-70 8 px under it, the phone 160 x 326 16 px under that, then a hairline 16 px
+   below the phone and 14 above the tick line, 17/24 in ink. It rises 14 px once as it comes into view, with
+   no fade (data-reveal="rise"). On a phone it comes before the stores, on a computer before Prices and
+   Recipes (the stores are on the first screen there). */
+.tile-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 16px 12px 0;
+  padding: 28px var(--gutter) 24px;
+  border: 1px solid var(--ink-10);
+  border-radius: 28px;
+  background: var(--white);
+}
+
+.left-title {
+  align-self: stretch;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 31px;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+
+.left-more {
+  align-self: stretch;
+  margin-top: 8px;
+  font-size: 17px;
+  line-height: 24px;
+  color: var(--ink-70);
+  text-wrap: pretty;
+}
+
+.tile-left .phone {
+  width: min(160px, 100%);
+  margin-top: 16px;
+}
+
+.left-tick {
+  align-self: stretch;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ink-10);
+  font-size: 17px;
+  line-height: 24px;
+  text-wrap: pretty;
 }
 
 /* The stores: twelve chips in our own type on a sky-soft tile, never a logo */
@@ -677,6 +741,35 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
   font-size: 17px;
   line-height: 24px;
   color: var(--ink-70);
+}
+
+/* Under the questions' tile, centred on the cream (DESIGN.md §4; SITE-06 §3): one line in the answers' size
+   at ink-70, the page's gap between tiles above it, on an Android phone too. 'support page' is a link to
+   the support page in ink at 600, kept whole, with a 44 px tall target drawn around it. */
+.faq-more {
+  margin: 16px var(--gutter) 0;
+  font-size: 17px;
+  line-height: 24px;
+  color: var(--ink-70);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.faq-more a {
+  position: relative;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.faq-more a::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 44px;
+  margin-top: -22px;
 }
 
 /* ---------- The footer: a sky band with rounded top corners (Main) ----------
@@ -1316,6 +1409,16 @@ body.legal .footer {
     --fact-r: clamp(32px, 32px + 4 * var(--k), 36px);
     --fact-fs: clamp(17px, 17px + 2 * var(--k), 19px);
     --fact-lh: clamp(25px, 25px + 2 * var(--k), 27px);
+    /* SITE-06: the swap sentence and What's left's two sentences, 17/25 at 1024 to 20/30 at 1440 */
+    --more-fs: clamp(17px, 17px + 3 * var(--k), 20px);
+    --more-lh: clamp(25px, 25px + 5 * var(--k), 30px);
+    --more-mt: clamp(16px, 16px + 4 * var(--k), 20px);
+    --sub-w: clamp(460px, 460px + 100 * var(--k), 560px);
+    --left-pl: clamp(80px, 80px + 40 * var(--k), 120px);
+    --left-gap: clamp(64px, 64px + 32 * var(--k), 96px);
+    --left-w: clamp(480px, 480px + 140 * var(--k), 620px);
+    --rule-mt: clamp(24px, 24px + 8 * var(--k), 32px);
+    --rule-pb: clamp(20px, 20px + 4 * var(--k), 24px);
     --faq-px: clamp(40px, 40px + 16 * var(--k), 56px);
     --faq-pb: clamp(8px, 8px + 4 * var(--k), 12px);
     --faq-row: clamp(64px, 64px + 8 * var(--k), 72px);
@@ -1592,6 +1695,21 @@ body.legal .footer {
     line-height: 1.04;
     letter-spacing: -0.03em;
   }
+  /* The step with the swap sentence centres its line and the sentence together in its --step-h (S-1440,
+     S-1024): 17/25 to 20/30, 16 to 20 px under the line, up to 460 to 560 wide */
+  .story-step-sub {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    min-height: var(--step-h);
+  }
+  .story-sub {
+    max-width: var(--sub-w);
+    margin-top: var(--more-mt);
+    font-size: var(--more-fs);
+    line-height: var(--more-lh);
+  }
 
   /* The remembered price: its words beside its phone on a sky tile */
   .tile-yours {
@@ -1617,6 +1735,48 @@ body.legal .footer {
     flex: none;
     width: var(--yours-phone);
     margin-top: 0;
+  }
+  /* What's left (A2-1440, A2-1024): as tall as the price's tile, its phone on the left and the words beside
+     it, both centred in the tile's height; the phone 225 x 460 to 274 x 560, a 64 to 96 gap, the words up
+     to 480 to 620 wide, the headline at the price's size (36/44 to 48/56), the two sentences 17/25 to
+     20/30, the hairline 24 to 32 above and 20 to 24 below. The padding is 0 56 0 80 to 0 72 0 120. */
+  .tile-left {
+    display: grid;
+    grid-template-columns: var(--yours-phone) minmax(0, var(--left-w));
+    grid-template-rows: 1fr auto auto auto 1fr;
+    grid-template-areas: "phone ." "phone title" "phone more" "phone tick" "phone .";
+    column-gap: var(--left-gap);
+    justify-content: start;
+    height: var(--yours-h);
+    margin: 16px var(--pad) 0;
+    padding: 0 var(--yours-px) 0 var(--left-pl);
+    border-radius: 36px;
+  }
+  .left-title {
+    grid-area: title;
+    font-size: var(--yours-fs);
+    line-height: var(--yours-lh);
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  .left-more {
+    grid-area: more;
+    margin-top: var(--more-mt);
+    font-size: var(--more-fs);
+    line-height: var(--more-lh);
+  }
+  .tile-left .phone {
+    grid-area: phone;
+    align-self: center;
+    width: var(--yours-phone);
+    margin-top: 0;
+  }
+  .left-tick {
+    grid-area: tick;
+    margin-top: var(--rule-mt);
+    padding-top: var(--rule-pb);
+    font-size: var(--more-fs);
+    line-height: var(--more-lh);
   }
 
   /* Prices and Recipes: two white tiles side by side */
@@ -1678,6 +1838,11 @@ body.legal .footer {
 
   .faq-plus path { stroke-width: var(--faq-line); }
 
+  .faq-more {
+    margin: 16px var(--pad) 0;
+    font-size: var(--fact-fs);
+    line-height: var(--fact-lh);
+  }
   .faq details p {
     max-width: var(--faq-a-w);
     padding: 0 0 var(--faq-a-pb);
@@ -1807,7 +1972,7 @@ body.legal .footer {
   .answer-1, .answer-2, .answer-3 { animation: none; }
   .answer-1, .answer-2 { visibility: hidden; }
   .first-words, .first-tile, .first-stores { animation: none; }
-  .story-line, .story .shot { transition: none; }
+  .story-line, .story-sub, .story .shot { transition: none; }
   [data-reveal].in { animation: none; }
   .sheet, .sheet-backdrop { transition: none; }
   .step.step-in, .step.step-out { animation: none; }
