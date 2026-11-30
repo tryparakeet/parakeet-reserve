@@ -1,6 +1,7 @@
 // public/media's pictures (SITE-04, made by scripts/make-site-images.sh): every WebP a plain one, its image chunk
-// alone (no EXIF, XMP or ICC profile, no URL); the logo's icon at 28, 30 and 34 px at 1x, 2x and 3x; the phone's six
-// screens at 420 and 640 wide in 393 x 852's aspect, placeholders until build 2's screens come (§6.7); every picture
+// alone (no EXIF, XMP or ICC profile, no URL); the logo's icon at 28, 30 and 34 px at 1x, 2x and 3x; the phone's seven
+// screens at 420 and 640 wide in 393 x 852's aspect, placeholders until build 2's screens come (§6.7; SITE-06 §3 adds
+// My Kitchen with What's left, kitchen); every picture
 // logged in CREDITS.md; and the first screen's pictures on a phone under 300 KB (§6.5).
 
 import { test } from 'node:test';
@@ -59,7 +60,7 @@ function webp(file) {
   return { ids, lossless: !!image && image.id === 'VP8L', width, height, bytes: buf.length, text: buf.toString('latin1') };
 }
 
-const SCREENS = ['nights', 'budget', 'week', 'list', 'total', 'yours'];
+const SCREENS = ['nights', 'budget', 'week', 'list', 'total', 'yours', 'kitchen'];
 const SCREEN_WIDTHS = [420, 640];
 const ICON_SIZES = [28, 56, 84, 30, 60, 90, 34, 68, 102];   // the logo at 28 (under 390 wide), 30 and 34 px, at 1x to 3x
 const ICON_RE = /^icon-(v\d+)-(\d+)\.webp$/;
@@ -100,13 +101,13 @@ test('the logo: the app\'s icon at 28, 30 and 34 px at 1x, 2x and 3x, square, lo
   }
 });
 
-test('the phone\'s six screens: each at 420 and 640 wide in 393 x 852\'s aspect, as full sets; the placeholders are tiny', () => {
+test('the phone\'s seven screens: each at 420 and 640 wide in 393 x 852\'s aspect, as full sets; the placeholders are tiny', () => {
   const versions = versionsOf(screens, SCREEN_RE, 2);
   assert.ok(versions.length >= 1, 'a set of screens (the placeholders until build 2\'s come)');
   for (const name of screens) {
     const m = SCREEN_RE.exec(name);
     assert.ok(m, `${name}: named screen-<screen>-<placeholder or v<n>>-<width>.webp`);
-    assert.ok(SCREENS.includes(m[1]), `${name}: ${m[1]} is one of the six screens`);
+    assert.ok(SCREENS.includes(m[1]), `${name}: ${m[1]} is one of the seven screens`);
     const width = Number(m[3]);
     assert.ok(SCREEN_WIDTHS.includes(width), `${name}: ${width} is 420 or 640`);
     const w = webp(join(MEDIA, name));

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# The site's pictures (SITE-04), written to public/media/: the logo's icon and the phone's six screens.
+# The site's pictures (SITE-04, SITE-06), written to public/media/: the logo's icon and the phone's seven screens.
 #
 # Usage
 #   scripts/make-site-images.sh icon <icon.png> [ver]      the app's icon -> icon-<ver>-<px>.webp (ver: v1)
-#   scripts/make-site-images.sh placeholders               six placeholder screens -> screen-<name>-placeholder-<w>.webp
+#   scripts/make-site-images.sh placeholders               seven placeholder screens -> screen-<name>-placeholder-<w>.webp
+#   SCREENS="kitchen" scripts/make-site-images.sh ...       only the screens named (placeholders or stills)
 #   scripts/make-site-images.sh stills <folder> <ver>      build 2's screens -> screen-<name>-<ver>-<w>.webp
 #
 # /media/* is served immutable for a year (netlify.toml), so a changed picture gets a new name: every mode
@@ -22,7 +23,8 @@
 # An icon with more than two colours skips the snapping. The corners stay square in the file; the page rounds them with CSS (border-radius: 22.37%).
 #
 # The screens (SITE-04 §6.7): the nights question, the budget question, the week, the list, the total card
-# and a list row priced "yours", named nights, budget, week, list, total and yours. Each is made 420 and 640
+# and a list row priced "yours", named nights, budget, week, list, total and yours; and SITE-06 §3's seventh,
+# My Kitchen with What's left, named kitchen. Each is made 420 and 640
 # wide, about twice the screen box it fills (the box is 90.69% of the phone's width; the phones are 151-256
 # wide on a phone and up to 343 on a computer or an iPad), at 393 x 852's aspect: 420 x 911 and 640 x 1387.
 # Lossy WebP at quality Q (80), method 6, with no alpha: ImageMagick resizes (Lanczos), ffmpeg's libwebp encodes.
@@ -37,10 +39,10 @@
 #
 #   stills: build 2's real screens. Claude Code on Umyt's Mac commits them to parakeet-app's
 #     docs/screens/site/ as PNGs at 393 x 852 points; ask for the simulator's own 1179 x 2556 pixels (the
-#     640 still needs more than 393 px). Name them nights.png, budget.png, week.png, list.png, total.png and
-#     yours.png in one folder (copy or rename them first if build 2 named them otherwise), then:
+#     640 still needs more than 393 px). Name them nights.png, budget.png, week.png, list.png, total.png,
+#     yours.png and kitchen.png in one folder (copy or rename them first if build 2 named them otherwise), then:
 #       scripts/make-site-images.sh stills ../parakeet-app/docs/screens/site v1
-#     which writes screen-<name>-v1-420.webp and -640.webp for all six. A later set takes v2, and so on.
+#     which writes screen-<name>-v1-420.webp and -640.webp for all seven. A later set takes v2, and so on.
 #     A PNG with a colour profile other than sRGB (the simulator may tag Display P3) is converted to sRGB
 #     first, with SRGB_ICC (macOS's own sRGB profile by default). Then change the names in the pages, add the
 #     set to CREDITS.md and run npm test (tests/static/images.test.mjs checks the sizes and the metadata).
@@ -63,7 +65,7 @@ FONT="${FONT:-/usr/share/fonts/opentype/inter/Inter-SemiBold.otf}"
 FONT_REGULAR="${FONT_REGULAR:-/usr/share/fonts/opentype/inter/Inter-Regular.otf}"
 SRGB_ICC="${SRGB_ICC:-/System/Library/ColorSync/Profiles/sRGB Profile.icc}"
 
-SCREENS="nights budget week list total yours"
+SCREENS="${SCREENS:-nights budget week list total yours kitchen}"
 WIDTHS="420 640"
 ICON_SIZES="28 56 84 30 60 90 34 68 102"
 
@@ -148,6 +150,7 @@ label() {  # label <screen>: its name on the placeholder, one line per |
     list)   echo 'The list' ;;
     total)  echo 'The total card' ;;
     yours)  echo 'A list row|priced “yours”' ;;
+    kitchen) echo 'What’s left|on My Kitchen' ;;
   esac
 }
 
@@ -184,7 +187,7 @@ case "${1:-}" in
     placeholders
     ;;
   stills)
-    [ $# -eq 3 ] || { echo "usage: $0 stills <folder of nights.png ... yours.png> <version, e.g. v1>" >&2; exit 2; }
+    [ $# -eq 3 ] || { echo "usage: $0 stills <folder of nights.png ... kitchen.png> <version, e.g. v1>" >&2; exit 2; }
     case "$3" in v[0-9]*) ;; *) echo "the version is v1, v2, ...; placeholders have their own mode" >&2; exit 2 ;; esac
     stills "$(abs "$2")" "$3"
     ;;
