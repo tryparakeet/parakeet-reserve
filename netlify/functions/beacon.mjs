@@ -1,5 +1,6 @@
 // The funnel beacon's receiver and its read: one function, two routes (via netlify.toml rewrites). The contract is
-// parakeet-app's docs/BEACON.md; the brief is its docs/SITE-01-BEACON.md.
+// parakeet-app's docs/BEACON.md; the briefs are its docs/SITE-01-BEACON.md and, for the leftovers notes and their
+// read, docs/SITE-05-LEFTOVERS-NOTES.md.
 //   POST /beacon                  the app's notes. The x-beacon-key header must be BEACON_KEY (401); a batch over 64 KB
 //                                 or 200 notes, an install that isn't a lowercase UUID or a build that isn't release or
 //                                 dev is turned away (400). Each note is checked against BEACON.md §3: a note with an
@@ -44,8 +45,9 @@ export const AT_AHEAD_MS = DAY;
 export const KEEP_YEARS = 2; // rows and summaries (BEACON.md §6)
 export const CAP_KEEP_DAYS = 2; // the daily counters: today and yesterday
 // Version of the hour and day summaries: every change to what a summary keeps bumps it, and the summaries kept are
-// summed again from the rows.
-export const SUMMARY_VERSION = 1;
+// summed again from the rows. 2: the leftovers facts (SITE-05); a version-1 summary holds none, so its days are summed
+// again from their rows, which are kept 2 years.
+export const SUMMARY_VERSION = 2;
 
 const HOUR_GRACE_MS = 2 * MINUTE;
 const READ_CONCURRENCY = 32;
@@ -65,6 +67,8 @@ export const OFFERS = Object.freeze(['free_week', 'code']);
 export const KINDS = Object.freeze(['first', 'this', 'next', 'rebuild']);
 export const MARKS = Object.freeze(['up', 'down', 'none']);
 export const BUILDS = Object.freeze(['release', 'dev']);
+// How a week's grocery day moved (grocery_day's how): its list's first tick, or a tap in its picker (ENGINE-15).
+export const HOWS = Object.freeze(['tick', 'tap']);
 
 // BEACON.md §3, note by note: each prop and the kind of value it takes (VALUES below). Every prop is required but
 // open's first, which may be left out (read as false); a budget is null for the cheapest week, and a zip3 may be null.
@@ -81,6 +85,10 @@ export const NOTES = deepFreeze({
   list_opened: { week: 'week' },
   list_tick: { week: 'week' },
   price_typed: { item: 'id', chain: 'chain' },
+  grocery_day: { week: 'week', how: 'how', day: 'grocery_offset' },
+  kitchen_opened: { left: 'left' },
+  left_gone: { item: 'id', week: 'week', days_left: 'days', days_in: 'days' },
+  left_expired: { item: 'id', week: 'week' },
   paywall_seen: { from: 'route' },
   plans_seen: { from: 'route' },
   trial_started: { plan: 'plan', offer: 'offer' },
@@ -102,6 +110,7 @@ const VERSION_RE = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$/;
 
 const oneOf = (list) => (v) => list.includes(v);
 const isDollars = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100000;
+const wholeFrom = (least, most) => (v) => Number.isInteger(v) && v >= least && v <= most;
 export const VALUES = Object.freeze({
   bool: (v) => typeof v === 'boolean',
   id: (v) => typeof v === 'string' && ID_RE.test(v),
@@ -119,7 +128,12 @@ export const VALUES = Object.freeze({
   nights: (v) => Number.isInteger(v) && v >= 1 && v <= NIGHT_IDS.length,
   dollars: isDollars,
   budget: (v) => v === null || isDollars(v),
-  dinners: (v) => Array.isArray(v) && v.length <= NIGHT_IDS.length && v.every((x) => typeof x === 'string' && ID_RE.test(x))
+  dinners: (v) => Array.isArray(v) && v.length <= NIGHT_IDS.length && v.every((x) => typeof x === 'string' && ID_RE.test(x)),
+  // the leftovers notes' values, with the ranges of the app's own allowlist (src/state/beaconNotes.ts, its CHECKS)
+  how: oneOf(HOWS),
+  grocery_offset: wholeFrom(-14, 6), // days from the week's first day to its grocery day, below 0 before it
+  left: wholeFrom(0, 999), // how many items What's left shows
+  days: wholeFrom(0, 366) // a leftovers note's whole days, either way: a frozen part keeps for months
 });
 
 // The 50 states, for the states number. DC, the territories and military mail are listed by state but never counted
@@ -388,7 +402,14 @@ export function newFacts() {
     swaps: {}, // "at week night from to" -> from: each swap, once
     paywall: null, // the earliest paywall_seen
     trial: null, // the earliest trial_started
-    subscribed: null // the earliest subscribed
+    subscribed: null, // the earliest subscribed
+    lists: {}, // week -> 1: each week with a list_opened
+    ticks: {}, // week -> 1: each week with a list_tick
+    kitchen: {}, // at -> left: each kitchen_opened, once
+    gone: {}, // "week item" -> [at, days_in], its first left_gone
+    expired: {}, // "week item" -> 1: each item with a left_expired
+    grocery: {}, // "at week" -> how: each grocery_day, once
+    grocery_days: {} // week -> [at, day], its last grocery_day
   };
 }
 
@@ -430,6 +451,28 @@ function addFact(f, row) {
       break;
     case 'list_opened':
       f.list = earliest(f.list, at);
+      if (typeof p.week === 'string') f.lists[p.week] = 1;
+      break;
+    case 'list_tick':
+      if (typeof p.week === 'string') f.ticks[p.week] = 1;
+      break;
+    case 'kitchen_opened':
+      if (Number.isInteger(p.left)) f.kitchen[at] = p.left;
+      break;
+    case 'left_gone':
+      if (typeof p.week === 'string' && typeof p.item === 'string') {
+        const k = `${p.week} ${p.item}`;
+        f.gone[k] = sooner(own(f.gone, k), [at, p.days_in]);
+      }
+      break;
+    case 'left_expired':
+      if (typeof p.week === 'string' && typeof p.item === 'string') f.expired[`${p.week} ${p.item}`] = 1;
+      break;
+    case 'grocery_day':
+      if (typeof p.week === 'string' && HOWS.includes(p.how)) {
+        f.grocery[`${at} ${p.week}`] = p.how;
+        if (Number.isInteger(p.day)) f.grocery_days[p.week] = later(own(f.grocery_days, p.week), [at, p.day]);
+      }
       break;
     case 'cooked':
       if (typeof p.week === 'string' && typeof p.night === 'string') {
@@ -475,8 +518,9 @@ function mergeFacts(a, b) {
   for (const [name, n] of Object.entries(b.by_name || {})) count(a.by_name, name, n);
   for (const [page, at] of Object.entries(b.pages || {})) a.pages[page] = earliest(own(a.pages, page), at);
   for (const [week, w] of Object.entries(b.weeks || {})) a.weeks[week] = mergeWeek(own(a.weeks, week), w);
-  for (const map of ['cooked', 'thumbs', 'hides']) for (const [k, x] of Object.entries(b[map] || {})) a[map][k] = later(own(a[map], k), x);
-  for (const map of ['prices', 'swaps']) for (const [k, x] of Object.entries(b[map] || {})) a[map][k] = x;
+  for (const map of ['cooked', 'thumbs', 'hides', 'grocery_days']) for (const [k, x] of Object.entries(b[map] || {})) a[map][k] = later(own(a[map], k), x);
+  for (const map of ['prices', 'swaps', 'lists', 'ticks', 'kitchen', 'expired', 'grocery']) for (const [k, x] of Object.entries(b[map] || {})) a[map][k] = x;
+  for (const [k, x] of Object.entries(b.gone || {})) a.gone[k] = sooner(own(a.gone, k), x);
   return a;
 }
 
@@ -535,6 +579,13 @@ export function numbers(installs, nowMs) {
   const paywall = { seen: 0, free_week_started: 0, subscribed: 0 };
   const byWeek = Array.from({ length: 8 }, (_, i) => ({ week: i + 1, of: 0, built: 0, weeks: 0 }));
   const dinner = (id) => own(dinners, id) || (dinners[id] = { swapped_away: 0, hidden: 0, thumbs_down: 0 });
+  const ticked = { ticked: 0, of: 0 };
+  const kitchen = { empty: 0, of: 0 };
+  const items = { ended: 0, gone: 0, gone_within_a_day: 0, expired: 0 };
+  const goneWithinADayByItem = {};
+  const expiredByItem = {};
+  const grocery = { tick: 0, tap: 0 };
+  const groceryDays = Array.from({ length: GROCERY_LAST - GROCERY_FIRST + 1 }, (_, i) => ({ day: GROCERY_FIRST + i, weeks: 0 }));
 
   for (const f of installs) {
     for (const [name, n] of Object.entries(f.by_name)) { count(byName, name, n); rows += n; }
@@ -561,6 +612,7 @@ export function numbers(installs, nowMs) {
     if (f.paywall) paywall.seen += 1;
     if (f.trial) paywall.free_week_started += 1;
     if (f.subscribed) paywall.subscribed += 1;
+    addLeftovers(f, { ticked, kitchen, items, goneWithinADayByItem, expiredByItem, grocery, groceryDays });
 
     const open = Date.parse(f.first_open || f.first);
     if (!Number.isFinite(open)) continue;
@@ -615,8 +667,58 @@ export function numbers(installs, nowMs) {
       weeks_built_by_week: byWeek,
       installs_by_chain: chains,
       dinners: sorted(dinners)
+    },
+    leftovers: {
+      weeks_with_a_tick: { ...ticked, rate: rate(ticked.ticked, ticked.of) },
+      kitchen_opened_empty: { ...kitchen, rate: rate(kitchen.empty, kitchen.of) },
+      items: { ...items, rate_gone_within_a_day: rate(items.gone_within_a_day, items.ended), rate_expired: rate(items.expired, items.ended) },
+      gone_within_a_day_by_item: byCount(goneWithinADayByItem),
+      expired_by_item: byCount(expiredByItem),
+      grocery_days: { moved_by_tick: grocery.tick, picked_by_tap: grocery.tap, days_from_first_day: groceryDays },
+      note: LEFTOVERS_NOTE
     }
   };
+}
+
+// BEACON.md §5's leftovers, as SITE-05 §2 reads them: the read's own words on what it can't see.
+const LEFTOVERS_NOTE = "Items still showing aren't counted, and an install away longer than an item's keeping time sends no left_expired for it.";
+const GROCERY_FIRST = -14;
+const GROCERY_LAST = 6;
+
+// One install's leftovers facts, added to the group's counts. A week counts in weeks_with_a_tick only when its list was
+// opened. An item is each week and item once: it ended with a left_gone or a left_expired; with a left_expired it is
+// expired, whatever else came; else it is gone, and gone within a day when its first left_gone's days_in is 0 or 1.
+// A week's grocery day is its last grocery_day's day.
+function addLeftovers(f, c) {
+  for (const week of Object.keys(f.lists || {})) {
+    c.ticked.of += 1;
+    if (own(f.ticks || {}, week)) c.ticked.ticked += 1;
+  }
+  for (const left of Object.values(f.kitchen || {})) {
+    c.kitchen.of += 1;
+    if (left === 0) c.kitchen.empty += 1;
+  }
+  const gone = f.gone || {};
+  const expired = f.expired || {};
+  for (const k of new Set([...Object.keys(gone), ...Object.keys(expired)])) {
+    const item = k.slice(k.indexOf(' ') + 1);
+    c.items.ended += 1;
+    if (own(expired, k)) {
+      c.items.expired += 1;
+      count(c.expiredByItem, item);
+    } else {
+      c.items.gone += 1;
+      const daysIn = gone[k][1];
+      if (daysIn === 0 || daysIn === 1) {
+        c.items.gone_within_a_day += 1;
+        count(c.goneWithinADayByItem, item);
+      }
+    }
+  }
+  for (const how of Object.values(f.grocery || {})) if (own(c.grocery, how) !== null) c.grocery[how] += 1;
+  for (const [, day] of Object.values(f.grocery_days || {})) {
+    if (Number.isInteger(day) && day >= GROCERY_FIRST && day <= GROCERY_LAST) c.groceryDays[day - GROCERY_FIRST].weeks += 1;
+  }
 }
 
 /* ---------------- 2 years ---------------- */
@@ -694,6 +796,21 @@ function later(a, b) {
   if (!b) return a;
   if (a[0] !== b[0]) return b[0] > a[0] ? b : a;
   return JSON.stringify(b) > JSON.stringify(a) ? b : a;
+}
+
+// [at, value] pairs: the earlier at wins; on the same at, the smaller as JSON, so the order of summing never matters.
+function sooner(a, b) {
+  if (!a) return b || null;
+  if (!b) return a;
+  if (a[0] !== b[0]) return b[0] < a[0] ? b : a;
+  return JSON.stringify(b) < JSON.stringify(a) ? b : a;
+}
+
+// A count per name, largest first, ties in name order.
+function byCount(o) {
+  const out = {};
+  for (const [k, n] of Object.entries(o).sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0))) out[k] = n;
+  return out;
 }
 
 // A week's builds as [the first's at, the last's at, the last's total].

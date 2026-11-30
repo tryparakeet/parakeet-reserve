@@ -27,6 +27,10 @@ const GOOD = {
   list_opened: { week: '2026-10-25' },
   list_tick: { week: '2026-10-25' },
   price_typed: { item: 'black_beans', chain: 'walmart' },
+  grocery_day: { week: '2026-10-25', how: 'tick', day: -1 },
+  kitchen_opened: { left: 4 },
+  left_gone: { item: 'cilantro', week: '2026-10-18', days_left: 2, days_in: 1 },
+  left_expired: { item: 'sour_cream', week: '2026-10-18' },
   paywall_seen: { from: 'home' },
   plans_seen: { from: 'settings/index' },
   trial_started: { plan: 'yearly', offer: 'free_week' },
@@ -226,6 +230,70 @@ test('a note with an unknown name or prop, a missing prop or a value §3 does no
   for (const value of ['chicken tacos', '3.48', '75201', 'safeway', 'Chicken tacos', 'my own item', 'My notes', 'example.com', 'weekly', 'com.tryparakeet']) {
     assert.ok(!line.includes(value), `the log never holds a value: ${value}`);
   }
+});
+
+// The four leftovers notes (parakeet-app's docs/BEACON.md §3, ENGINE-15; SITE-05 §1), each prop required.
+const LEFTOVERS = ['grocery_day', 'kitchen_opened', 'left_gone', 'left_expired'];
+
+test('each leftovers note is kept with good props, at the edges of its ranges too', async () => {
+  const edges = [
+    note('grocery_day', { week: '2026-10-25', how: 'tap', day: -14 }, AT),
+    note('grocery_day', { week: '2026-10-25', how: 'tick', day: 6 }, AT),
+    note('grocery_day', { week: '2026-10-25', how: 'tap', day: 0 }, AT),
+    note('kitchen_opened', { left: 0 }, AT),
+    note('kitchen_opened', { left: 999 }, AT),
+    note('left_gone', { item: 'cilantro', week: '2026-10-25', days_left: 0, days_in: 0 }, AT),
+    note('left_gone', { item: 'ground_beef', week: '2026-10-25', days_left: 366, days_in: 366 }, AT)
+  ];
+  const good = LEFTOVERS.map((name) => note(name, GOOD[name], AT));
+  const t = createBeaconTest();
+  await sendOk(t.handler, batch(I, [...good, ...edges]));
+  const rows = t.blobs.rows('app-events');
+  assert.equal(rows.length, good.length + edges.length);
+  const sent = [...good, ...edges].map((n) => JSON.stringify([n.name, n.props])).sort();
+  assert.deepEqual(rows.map((r) => JSON.stringify([r.name, r.props])).sort(), sent, 'each kept with its props as sent');
+  assert.deepEqual(t.logs, [], 'nothing dropped');
+});
+
+test('a leftovers note with a missing prop, an unknown prop or a value outside its range is dropped; never the batch', async () => {
+  const without = (o, key) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== key));
+  const G = GOOD;
+  const missing = LEFTOVERS.flatMap((name) => Object.keys(G[name]).map((key) => [`missing:${name}:${key}`, note(name, without(G[name], key), AT)]));
+  const unknown = [
+    ['prop:grocery_day:date', note('grocery_day', { ...G.grocery_day, date: '2026-10-24' }, AT)],
+    ['prop:kitchen_opened:items', note('kitchen_opened', { ...G.kitchen_opened, items: ['cilantro'] }, AT)],
+    ['prop:left_gone:amount', note('left_gone', { ...G.left_gone, amount: 0.5 }, AT)],
+    ['prop:left_expired:name', note('left_expired', { ...G.left_expired, name: 'Sour cream' }, AT)]
+  ];
+  const values = [
+    ['value:grocery_day:how', note('grocery_day', { ...G.grocery_day, how: 'swipe' }, AT)],
+    ['value:grocery_day:day', note('grocery_day', { ...G.grocery_day, day: -15 }, AT)],
+    ['value:grocery_day:day', note('grocery_day', { ...G.grocery_day, day: 7 }, AT)],
+    ['value:grocery_day:day', note('grocery_day', { ...G.grocery_day, day: 1.5 }, AT)],
+    ['value:grocery_day:day', note('grocery_day', { ...G.grocery_day, day: '2' }, AT)],
+    ['value:grocery_day:week', note('grocery_day', { ...G.grocery_day, week: '2026-02-30' }, AT)],
+    ['value:kitchen_opened:left', note('kitchen_opened', { left: -1 }, AT)],
+    ['value:kitchen_opened:left', note('kitchen_opened', { left: 1000 }, AT)],
+    ['value:kitchen_opened:left', note('kitchen_opened', { left: null }, AT)],
+    ['value:left_gone:days_left', note('left_gone', { ...G.left_gone, days_left: -1 }, AT)],
+    ['value:left_gone:days_left', note('left_gone', { ...G.left_gone, days_left: 367 }, AT)],
+    ['value:left_gone:days_in', note('left_gone', { ...G.left_gone, days_in: -1 }, AT)],
+    ['value:left_gone:days_in', note('left_gone', { ...G.left_gone, days_in: 367 }, AT)],
+    ['value:left_gone:days_in', note('left_gone', { ...G.left_gone, days_in: 0.5 }, AT)],
+    ['value:left_gone:item', note('left_gone', { ...G.left_gone, item: 'Cilantro' }, AT)],
+    ['value:left_expired:item', note('left_expired', { ...G.left_expired, item: 'Sour_cream' }, AT)],
+    ['value:left_expired:week', note('left_expired', { ...G.left_expired, week: '10/18/2026' }, AT)]
+  ];
+  const bad = [...missing, ...unknown, ...values];
+  const good = [note('open', { first: true }, AT), ...LEFTOVERS.map((name) => note(name, G[name], AT))];
+  for (const [reason, n] of bad) {
+    const t = createBeaconTest();
+    const res = await send(t.handler, batch(I, [n, ...good]));
+    assert.equal(res.status, 204, `${reason}: the batch is never turned away`);
+    assert.deepEqual(t.blobs.rows('app-events').map((r) => r.name).sort(), ['open', ...LEFTOVERS].sort(), `${reason}: the rest kept`);
+    assert.deepEqual(t.logs, [['log', `beacon: kept ${good.length} of ${good.length + 1} (release); dropped ${JSON.stringify({ [reason]: 1 })}`]], JSON.stringify(n));
+  }
+  assert.equal(missing.length, 10, 'every prop of the four is required (3, 1, 4 and 2)');
 });
 
 test('a note at each of the eight new chains is kept, in all three notes that carry a chain; a chain not among the twelve is still dropped', async () => {

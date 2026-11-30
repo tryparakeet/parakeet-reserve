@@ -353,7 +353,7 @@ test('privacy.html: the cookie, the retention, the one email, never shared or so
 // The privacy page's part about the app (SITE-01 §4, Umyt's words, Nov 17), in the page's style: its heading
 // (P-393 makes each bold lead-in a heading over its part), the page's ’ for each apostrophe, after the page's own
 // parts and before Deletion.
-const IN_THE_APP = 'The app counts what people do in it, so we can see what works and fix what doesn’t: setup’s pages, a week built, the list opened, a price typed, a dinner marked cooked, a thumb, a swap, the paywall and the free week. Each count carries a random id the app makes when it’s installed. Some also carry the store chain, the first three digits of the ZIP code, the household’s size, the diet, the budget, the week’s estimated total and which dinners were picked. It never sends a name, an email, your exact location or full ZIP code, the phone’s identifiers, your notes, your own list items or the prices you type. Your notes, your lists and the prices you type stay on your phone. The counts are stored on Netlify, in the United States, and kept 2 years, then deleted.';
+const IN_THE_APP = 'The app counts what people do in it, so we can see what works and fix what doesn’t: setup’s pages, a week built, the list opened and ticked, a price typed, a dinner marked cooked, a thumb, a swap, the grocery day, My Kitchen opened, an item marked gone or past its date, whether reminders are allowed, the paywall and the free week. Each count carries a random id the app makes when it’s installed. Some also carry the store chain, the first three digits of the ZIP code, the household’s size, the diet, the budget, the week’s estimated total, which dinners were picked and which grocery item a count is about. It never sends a name, an email, your exact location or full ZIP code, the phone’s identifiers, your notes, your own list items or the prices you type. Your notes, your lists and the prices you type stay on your phone. The counts are stored on Netlify, in the United States, and kept 2 years, then deleted.';
 
 test('privacy.html: each part under its heading; the part about the app, word for word, after Where. and before Deletion.', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
@@ -454,7 +454,7 @@ test('support.html: word for word (the address, five questions and their answers
     ['h2', 'Why is my total different at the register?'],
     ['p', 'Every price is an estimate of the regular shelf price, never a sale price, and prices don’t include tax. When you type what you paid, Parakeet remembers it for that item at that store.'],
     ['h2', 'Do I need an account?'],
-    ['p', 'No. There’s no account and no sign-in. Your weeks, your lists and the prices you type stay on your iPhone.']
+    ['p', 'No. There’s no account and no sign-in. Your notes, your lists and the prices you type stay on your iPhone.']
   ]);
   assert.equal(main[1].replace(blocks, '').trim(), '', 'nothing else in the main');
   assert.match(main[1], /<p>Write to us at <a href="mailto:support\.parakeet@gmail\.com">support\.parakeet@gmail\.com<\/a> with /);
