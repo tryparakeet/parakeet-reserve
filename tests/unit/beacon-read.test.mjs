@@ -16,6 +16,20 @@ const NOW = '2026-11-20T12:30:00.000Z';
 const CHAINS = ['walmart', 'kroger', 'target', 'aldi', 'heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'publix'];
 const byChain = (counts = {}) => ({ ...Object.fromEntries(CHAINS.map((c) => [c, 0])), ...counts });
 
+// The leftovers' read (SITE-05 §2): days_from_first_day holds the 21 days from -14 to 6, each 0 until a week's last
+// grocery day is on it. groceryDays() gives the 21 with the counts given.
+const LEFTOVERS_NOTE = "Items still showing aren't counted, and an install away longer than an item's keeping time sends no left_expired for it.";
+const groceryDays = (counts = {}) => Array.from({ length: 21 }, (_, i) => ({ day: i - 14, weeks: counts[i - 14] || 0 }));
+const EMPTY_LEFTOVERS = {
+  weeks_with_a_tick: { ticked: 0, of: 0, rate: 0 },
+  kitchen_opened_empty: { empty: 0, of: 0, rate: 0 },
+  items: { ended: 0, gone: 0, gone_within_a_day: 0, expired: 0, rate_gone_within_a_day: 0, rate_expired: 0 },
+  gone_within_a_day_by_item: {},
+  expired_by_item: {},
+  grocery_days: { moved_by_tick: 0, picked_by_tap: 0, days_from_first_day: groceryDays() },
+  note: LEFTOVERS_NOTE
+};
+
 const EMPTY_GROUP = {
   installs: 0,
   rows: 0,
@@ -32,7 +46,8 @@ const EMPTY_GROUP = {
     weeks_built_by_week: [1, 2, 3, 4, 5, 6, 7, 8].map((week) => ({ week, of: 0, built: 0, weeks: 0 })),
     installs_by_chain: byChain(),
     dinners: {}
-  }
+  },
+  leftovers: EMPTY_LEFTOVERS
 };
 
 // One batch whose notes all carry `iso` as their at, arriving 5 minutes later.
@@ -363,6 +378,140 @@ test('dinner ids that are words of JavaScript objects count like any other', asy
   const g = (await readJson(t.handler)).launch;
   assert.deepEqual(g.social_proof.likes, { constructor: 1 });
   assert.deepEqual(g.goals.dinners, { hasownproperty: { swapped_away: 1, hidden: 0, thumbs_down: 0 }, tostring: { swapped_away: 0, hidden: 1, thumbs_down: 0 } });
+});
+
+// The leftovers notes of two installs, L and M, from Mon Nov 9 to Thu Nov 12, and a simulator's, read on Fri Nov 20.
+async function leftoversScenario(t) {
+  const L = installId('leftovers-L'), M = installId('leftovers-M'), S = installId('leftovers-simulator');
+  const gone = (item, week, daysIn) => ['left_gone', { item, week, days_left: 2, days_in: daysIn }];
+  const expired = (item, week) => ['left_expired', { item, week }];
+  const day = (week, how, d) => ['grocery_day', { week, how, day: d }];
+  // L: this week's list opened and ticked; last week's list opened, never ticked; next week's ticked without being opened
+  await sendAt(t, '2026-11-09T15:00:00.000Z', L, [openFirst, ['list_opened', { week: '2026-11-09' }], ['list_opened', { week: '2026-11-02' }], ['list_tick', { week: '2026-11-09' }], ['list_tick', { week: '2026-11-09' }], day('2026-11-09', 'tick', 0)]);
+  await sendAt(t, '2026-11-09T16:00:00.000Z', L, [['list_tick', { week: '2026-11-16' }]]);
+  // My Kitchen opened with 3 items, and that batch sent again the next day; then opened empty
+  const opened = [['kitchen_opened', { left: 3 }]];
+  await sendAt(t, '2026-11-10T09:00:00.000Z', L, opened);
+  t.clock.set('2026-11-11T08:00:00.000Z');
+  await sendOk(t.handler, batch(L, opened.map(([name, props]) => note(name, props, '2026-11-10T09:00:00.000Z'))));
+  await sendAt(t, '2026-11-12T20:00:00.000Z', L, [['kitchen_opened', { left: 0 }]]);
+  // cilantro gone a day in, ground beef two days in; sour cream past its day, then swiped 'Gone'
+  await sendAt(t, '2026-11-10T19:00:00.000Z', L, [gone('cilantro', '2026-11-09', 1), gone('ground_beef', '2026-11-09', 2)]);
+  await sendAt(t, '2026-11-11T07:00:00.000Z', L, [expired('sour_cream', '2026-11-09')]);
+  await sendAt(t, '2026-11-11T18:00:00.000Z', L, [gone('sour_cream', '2026-11-09', 0)]);
+  // next week's grocery day picked twice: Sat before it, then Tue; its last day counts
+  await sendAt(t, '2026-11-12T10:00:00.000Z', L, [day('2026-11-16', 'tap', -2)]);
+  await sendAt(t, '2026-11-12T11:00:00.000Z', L, [day('2026-11-16', 'tap', 1)]);
+  // M: next week's list opened and ticked, its grocery day moved to the Sunday before by the first tick
+  await sendAt(t, '2026-11-10T12:00:00.000Z', M, [openFirst, ['list_opened', { week: '2026-11-16' }], ['list_tick', { week: '2026-11-16' }], day('2026-11-16', 'tick', -1), ['kitchen_opened', { left: 0 }]]);
+  // cilantro gone the day it showed; sour cream, spinach and basil past their day, spinach's note sent twice
+  const past = [gone('cilantro', '2026-11-16', 0), expired('sour_cream', '2026-11-16'), expired('spinach', '2026-11-16'), expired('basil', '2026-11-16')];
+  await sendAt(t, '2026-11-12T09:00:00.000Z', M, past);
+  t.clock.set('2026-11-12T09:30:00.000Z');
+  await sendOk(t.handler, batch(M, [note(...expired('spinach', '2026-11-16'), '2026-11-12T09:00:00.000Z')]));
+  // a simulator's notes: only counted by name
+  await sendAt(t, '2026-11-11T13:00:00.000Z', S, [openFirst, ['list_opened', { week: '2026-11-09' }], ['list_tick', { week: '2026-11-09' }], ['kitchen_opened', { left: 0 }], gone('cilantro', '2026-11-09', 0), expired('rice', '2026-11-09'), day('2026-11-09', 'tap', 3)], { build: 'dev' });
+  t.clock.set(NOW);
+  return { L, M, S };
+}
+
+const SCENARIO_LEFTOVERS = {
+  weeks_with_a_tick: { ticked: 2, of: 3, rate: 0.6667 }, // L's this week and M's next week; L's last week opened, never ticked; L's ticked next week never opened
+  kitchen_opened_empty: { empty: 2, of: 3, rate: 0.6667 }, // L's 3 once, though sent twice; L's and M's empty
+  items: {
+    ended: 7, // L: cilantro, ground beef, sour cream; M: cilantro, sour cream, spinach, basil
+    gone: 3, // L's cilantro and ground beef, M's cilantro
+    gone_within_a_day: 2, // the two cilantros, 1 and 0 days in; ground beef was 2
+    expired: 4, // L's sour cream (gone after, still expired), M's sour cream, spinach (sent twice, once) and basil
+    rate_gone_within_a_day: 0.2857,
+    rate_expired: 0.5714
+  },
+  gone_within_a_day_by_item: { cilantro: 2 },
+  expired_by_item: { sour_cream: 2, basil: 1, spinach: 1 }, // largest first, ties in name order
+  grocery_days: {
+    moved_by_tick: 2, // L's this week, M's next week
+    picked_by_tap: 2, // L's next week, twice
+    days_from_first_day: groceryDays({ '-1': 1, 0: 1, 1: 1 }) // L's next week by its last tap, Tue
+  },
+  note: LEFTOVERS_NOTE
+};
+
+test('the leftovers of BEACON.md §5 on a small set of rows; dev rows only counted by name', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  await leftoversScenario(t);
+  const out = await readJson(t.handler);
+  assert.equal(out.partial, false);
+  assert.equal(out.launch.installs, 2);
+  assert.deepEqual(out.launch.leftovers, SCENARIO_LEFTOVERS);
+  assert.deepEqual(Object.keys(out.launch.leftovers.expired_by_item), ['sour_cream', 'basil', 'spinach']);
+  assert.deepEqual(out.launch.leftovers.grocery_days.days_from_first_day.map((d) => d.day), [-14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(out.before_launch, EMPTY_GROUP);
+  assert.deepEqual(out.dev, { rows: 7, installs: 1, by_name: { grocery_day: 1, kitchen_opened: 1, left_expired: 1, left_gone: 1, list_opened: 1, list_tick: 1, open: 1 } });
+  assert.equal(out.launch.by_name.kitchen_opened, 4, 'rows by name count the batch sent twice: L 3 + 1, M 1');
+  assert.equal(out.launch.by_name.left_expired, 5);
+});
+
+test('the leftovers are in before_launch while LAUNCH_AT is empty, as testers come before launch', async () => {
+  const t = createBeaconTest();
+  await leftoversScenario(t);
+  const out = await readJson(t.handler);
+  assert.equal(out.launch_at, null);
+  assert.deepEqual(out.launch, EMPTY_GROUP);
+  assert.equal(out.before_launch.installs, 2);
+  assert.deepEqual(out.before_launch.leftovers, SCENARIO_LEFTOVERS);
+});
+
+test('a kept version-1 summary holds no leftovers facts, so its day is summed again from its rows', async () => {
+  assert.equal(SUMMARY_VERSION, 2);
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  await leftoversScenario(t);
+  const first = await readJson(t.handler);
+  // the summaries as version 1 kept them: no leftovers facts in any install
+  const store = t.blobs.getStore({ name: 'app-summaries' });
+  const v1 = (s) => {
+    const installs = {};
+    for (const [id, f] of Object.entries(s.installs)) {
+      const { lists, ticks, kitchen, gone, expired, grocery, grocery_days, ...old } = f;
+      installs[id] = old;
+    }
+    return { ...s, v: 1, installs };
+  };
+  const kept = t.blobs.dump('app-summaries');
+  for (const [key, s] of Object.entries(kept)) await store.setJSON(key, v1(s));
+  // read as they are, they would say the leftovers were zero
+  const stale = newSummary();
+  for (const key of Object.keys(kept).filter((k) => k.endsWith('/day'))) mergeSummary(stale, v1(kept[key]));
+  assert.deepEqual(finalizeRead(stale, { launchAt: Date.parse(LAUNCH_AT), now: Date.parse(NOW) }).launch.leftovers, EMPTY_LEFTOVERS);
+  t.blobs.log.length = 0;
+  const again = await readJson(t.handler);
+  assert.ok(t.blobs.log.some((l) => l.store === 'app-events' && l.op === 'get'), 'the rows are read again');
+  assert.deepEqual({ ...again, generated: null }, { ...first, generated: null });
+  assert.deepEqual(again.launch.leftovers, SCENARIO_LEFTOVERS);
+  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 2, 'kept again as version 2');
+});
+
+test('leftovers facts merge in any order, and the same rows twice change nothing', () => {
+  const I = installId('leftovers-merge');
+  const row = (name, props, at) => ({ install: I, build: 'release', version: '1.0.0', name, at, props, received: at });
+  const rows = [
+    row('list_opened', { week: '2026-11-09' }, '2026-11-09T10:00:00.000Z'),
+    row('list_tick', { week: '2026-11-09' }, '2026-11-09T10:05:00.000Z'),
+    row('kitchen_opened', { left: 0 }, '2026-11-09T11:00:00.000Z'),
+    row('left_gone', { item: 'cilantro', week: '2026-11-09', days_left: 1, days_in: 3 }, '2026-11-12T10:00:00.000Z'),
+    row('left_gone', { item: 'cilantro', week: '2026-11-09', days_left: 3, days_in: 1 }, '2026-11-10T10:00:00.000Z'),
+    row('left_expired', { item: 'rice', week: '2026-11-09' }, '2026-11-13T10:00:00.000Z'),
+    row('grocery_day', { week: '2026-11-09', how: 'tap', day: 2 }, '2026-11-09T12:00:00.000Z'),
+    row('grocery_day', { week: '2026-11-09', how: 'tap', day: -3 }, '2026-11-09T09:00:00.000Z')
+  ];
+  const sum = (list) => { const s = newSummary(); for (const r of list) addRow(s, r); return s; };
+  const at = Date.parse('2026-11-20T00:00:00.000Z');
+  const read = (s) => finalizeRead(s, { launchAt: null, now: at }).before_launch.leftovers;
+  const forward = read(mergeSummary(mergeSummary(newSummary(), sum(rows.slice(0, 4))), sum(rows.slice(4))));
+  assert.deepEqual(read(mergeSummary(mergeSummary(newSummary(), sum(rows.slice(4))), sum(rows.slice(0, 4)))), forward);
+  assert.deepEqual(read(mergeSummary(mergeSummary(newSummary(), sum(rows)), JSON.parse(JSON.stringify(sum([...rows].reverse()))))), forward);
+  assert.deepEqual(forward.items, { ended: 2, gone: 1, gone_within_a_day: 1, expired: 1, rate_gone_within_a_day: 0.5, rate_expired: 0.5 }, 'cilantro\'s first left_gone, a day in, counts');
+  assert.deepEqual(forward.grocery_days.days_from_first_day, groceryDays({ 2: 1 }), 'the week\'s last grocery day, by its at');
+  assert.equal(forward.grocery_days.picked_by_tap, 2);
 });
 
 test('GET /beacon is the read too: the admin key, never the beacon key', async () => {
