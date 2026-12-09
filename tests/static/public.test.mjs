@@ -256,7 +256,7 @@ test('index.html copy, verbatim', () => {
     'After you shop, it shows what’s left and the day each one is good until.',
     'When you get home, the list says what to put in the freezer. When something’s gone, one swipe takes it off. We plan to have next week’s dinners use up what’s left.',
     'Tick what you already have, and it stays off every list until you untick it.',
-    'Stores Walmart Kroger Target Aldi H-E-B Sprouts Whole Foods Trader Joe’s Meijer Wegmans Hy-Vee Publix',
+    'Stores Walmart Kroger Target Aldi H-E-B Sprouts Whole Foods Trader Joe’s Meijer Wegmans Hy-Vee Albertsons',
     'Prices',
     'We use the regular price for the whole pack you’d actually buy. Your total at the register may come out a little different.',
     'Recipes',
