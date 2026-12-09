@@ -11,9 +11,9 @@ import { MINUTE, HOUR, DAY } from '../helpers/http.mjs';
 const LAUNCH_AT = '2026-11-02T00:00:00-06:00'; // Mon Nov 2, 06:00 UTC
 const NOW = '2026-11-20T12:30:00.000Z';
 
-// The app's twelve chains, in its order (parakeet-app's ENGINE-14 §1; SITE-02): installs_by_chain names each, 0 until
-// an install has it. byChain() gives the twelve with the counts given.
-const CHAINS = ['walmart', 'kroger', 'target', 'aldi', 'heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'publix'];
+// The app's twelve chains, in its order (parakeet-app's ENGINE-14 §1; SITE-02), Albertsons in Publix's place (SITE-07):
+// installs_by_chain names each, 0 until an install has it. byChain() gives the twelve with the counts given.
+const CHAINS = ['walmart', 'kroger', 'target', 'aldi', 'heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'albertsons'];
 const byChain = (counts = {}) => ({ ...Object.fromEntries(CHAINS.map((c) => [c, 0])), ...counts });
 
 // The leftovers' read (SITE-05 §2): days_from_first_day holds the 21 days from -14 to 6, each 0 until a week's last

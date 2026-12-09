@@ -297,10 +297,11 @@ test('a leftovers note with a missing prop, an unknown prop or a value outside i
 });
 
 test('a note at each of the eight new chains is kept, in all three notes that carry a chain; a chain not among the twelve is still dropped', async () => {
-  // the eight the app adds to its four (parakeet-app's ENGINE-14 §1; SITE-02)
-  const added = ['heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'publix'];
-  // not among the twelve: Safeway, Costco (left out, parakeet-app's docs/PRICES.md), and two near misses of the ids
-  const others = ['safeway', 'costco', 'HEB', 'whole_foods'];
+  // the eight the app adds to its four (parakeet-app's ENGINE-14 §1; SITE-02), Albertsons in Publix's place (SITE-07)
+  const added = ['heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'albertsons'];
+  // not among the twelve: Safeway, Costco (left out, parakeet-app's docs/PRICES.md), two near misses of the ids, and
+  // Publix, which Albertsons replaced (SITE-07)
+  const others = ['safeway', 'costco', 'HEB', 'whole_foods', 'publix'];
   const withChain = (chain) => [
     note('onboarding_done', { ...GOOD.onboarding_done, chain }, AT),
     note('week_built', { ...GOOD.week_built, chain }, AT),
@@ -313,7 +314,7 @@ test('a note at each of the eight new chains is kept, in all three notes that ca
   for (const name of ['onboarding_done', 'week_built', 'price_typed']) {
     assert.deepEqual(rows.filter((r) => r.name === name).map((r) => r.props.chain).sort(), [...added].sort(), name);
   }
-  assert.deepEqual(t.logs, [['log', 'beacon: kept 24 of 36 (release); dropped {"value:onboarding_done:chain":4,"value:price_typed:chain":4,"value:week_built:chain":4}']]);
+  assert.deepEqual(t.logs, [['log', 'beacon: kept 24 of 39 (release); dropped {"value:onboarding_done:chain":5,"value:price_typed:chain":5,"value:week_built:chain":5}']]);
 });
 
 test('open may leave first out; budget and zip3 may be null; nothing else is optional', async () => {
