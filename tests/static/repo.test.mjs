@@ -167,6 +167,7 @@ const BEACON_MD_3 = {
   onboarding_done: ['chain', 'zip3', 'people', 'nights', 'diet', 'budget'],
   week_built: ['week', 'kind', 'nights', 'total', 'budget', 'chain', 'zip3', 'dinners'],
   recipe_opened: ['dinner', 'week'],
+  see_dish: ['dinner', 'where'],
   swap: ['week', 'night', 'from', 'to'],
   thumb: ['dinner', 'mark'],
   hide: ['dinner', 'on'],
@@ -199,6 +200,7 @@ test('beacon.mjs: the notes and props are exactly BEACON.md §3\'s, with its val
   assert.deepEqual([...beacon.MARKS], ['up', 'down', 'none']);
   assert.deepEqual([...beacon.BUILDS], ['release', 'dev']);
   assert.deepEqual([...beacon.HOWS], ['tick', 'tap']);
+  assert.deepEqual([...beacon.WHERES], ['source', 'web']); // see_dish's where (parakeet-app's src/state/beaconNotes.ts)
   const neverSent = ['price', 'text', 'note', 'search', 'item_name', 'name', 'email', 'zip', 'ip', 'lat', 'lon', 'location', 'idfv', 'idfa', 'device'];
   for (const [name, props] of Object.entries(beacon.NOTES)) {
     assert.deepEqual(Object.keys(props).filter((p) => neverSent.includes(p)), [], `${name} carries nothing that never leaves the phone (BEACON.md §2)`);
