@@ -70,6 +70,9 @@ export const MARKS = Object.freeze(['up', 'down', 'none']);
 export const BUILDS = Object.freeze(['release', 'dev']);
 // How a week's grocery day moved (grocery_day's how): its list's first tick, or a tap in its picker (ENGINE-15).
 export const HOWS = Object.freeze(['tick', 'tap']);
+// Where a dinner was seen from its recipe's More menu (see_dish's where): its source's own page, or the web (UI-42),
+// as parakeet-app's src/state/beaconNotes.ts gives them (its WHERES).
+export const WHERES = Object.freeze(['source', 'web']);
 
 // BEACON.md §3, note by note: each prop and the kind of value it takes (VALUES below). Every prop is required but
 // open's first, which may be left out (read as false); a budget is null for the cheapest week, and a zip3 may be null.
@@ -79,6 +82,7 @@ export const NOTES = deepFreeze({
   onboarding_done: { chain: 'chain', zip3: 'zip3', people: 'people', nights: 'nights', diet: 'diet', budget: 'budget' },
   week_built: { week: 'week', kind: 'kind', nights: 'nights', total: 'dollars', budget: 'budget', chain: 'chain', zip3: 'zip3', dinners: 'dinners' },
   recipe_opened: { dinner: 'id', week: 'week' },
+  see_dish: { dinner: 'id', where: 'where' },
   swap: { week: 'week', night: 'night', from: 'id', to: 'id' },
   thumb: { dinner: 'id', mark: 'mark' },
   hide: { dinner: 'id', on: 'bool' },
@@ -134,7 +138,8 @@ export const VALUES = Object.freeze({
   how: oneOf(HOWS),
   grocery_offset: wholeFrom(-14, 6), // days from the week's first day to its grocery day, below 0 before it
   left: wholeFrom(0, 999), // how many items What's left shows
-  days: wholeFrom(0, 366) // a leftovers note's whole days, either way: a frozen part keeps for months
+  days: wholeFrom(0, 366), // a leftovers note's whole days, either way: a frozen part keeps for months
+  where: oneOf(WHERES) // see_dish's where (src/state/beaconNotes.ts, its WHERES)
 });
 
 // The 50 states, for the states number. DC, the territories and military mail are listed by state but never counted

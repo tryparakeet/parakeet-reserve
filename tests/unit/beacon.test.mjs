@@ -20,6 +20,7 @@ const GOOD = {
   onboarding_done: { chain: 'walmart', zip3: '752', people: 2, nights: 5, diet: 'anything', budget: 100 },
   week_built: { week: '2026-10-25', kind: 'first', nights: 5, total: 58.12, budget: 100, chain: 'walmart', zip3: '752', dinners: ['bean_chili', 'chicken_tacos', 'salmon_rice', 'veggie_wraps', 'quesadillas'] },
   recipe_opened: { dinner: 'bean_chili', week: '2026-10-25' },
+  see_dish: { dinner: 'bean_chili', where: 'source' },
   swap: { week: '2026-10-25', night: 'tue', from: 'bean_chili', to: 'chicken_tacos' },
   thumb: { dinner: 'bean_chili', mark: 'up' },
   hide: { dinner: 'salmon_rice', on: true },
@@ -294,6 +295,31 @@ test('a leftovers note with a missing prop, an unknown prop or a value outside i
     assert.deepEqual(t.logs, [['log', `beacon: kept ${good.length} of ${good.length + 1} (release); dropped ${JSON.stringify({ [reason]: 1 })}`]], JSON.stringify(n));
   }
   assert.equal(missing.length, 10, 'every prop of the four is required (3, 1, 4 and 2)');
+});
+
+test('see_dish is kept with where source and where web; a where not one of the two, no where or an extra prop is dropped, and the same batch\'s other notes are kept', async () => {
+  // SITE-08: the app writes it when 'See it on [source]' or 'Search the web' is tapped in a recipe's More menu (UI-42)
+  const kept = [note('see_dish', { dinner: 'bean_chili', where: 'source' }, AT), note('see_dish', { dinner: 'chicken_tacos', where: 'web' }, AT)];
+  const others = [note('open', { first: true }, AT), note('recipe_opened', GOOD.recipe_opened, AT)];
+  const t = createBeaconTest();
+  await sendOk(t.handler, batch(I, [...kept, ...others]));
+  const rows = t.blobs.rows('app-events');
+  assert.deepEqual(rows.map((r) => JSON.stringify([r.name, r.props])).sort(), [...kept, ...others].map((n) => JSON.stringify([n.name, n.props])).sort(), 'each kept with its props as sent');
+  assert.deepEqual(t.logs, [], 'nothing dropped');
+
+  const bad = [
+    ['value:see_dish:where', note('see_dish', { dinner: 'bean_chili', where: 'photo' }, AT)],
+    ['missing:see_dish:where', note('see_dish', { dinner: 'bean_chili' }, AT)],
+    ['prop:see_dish:search', note('see_dish', { dinner: 'bean_chili', where: 'web', search: 'bean chili' }, AT)]
+  ];
+  const good = [...kept, ...others];
+  for (const [reason, n] of bad) {
+    const t2 = createBeaconTest();
+    const res = await send(t2.handler, batch(I, [n, ...good]));
+    assert.equal(res.status, 204, `${reason}: the batch is never turned away`);
+    assert.deepEqual(t2.blobs.rows('app-events').map((r) => r.name).sort(), good.map((g) => g.name).sort(), `${reason}: the rest kept`);
+    assert.deepEqual(t2.logs, [['log', `beacon: kept ${good.length} of ${good.length + 1} (release); dropped ${JSON.stringify({ [reason]: 1 })}`]], JSON.stringify(n));
+  }
 });
 
 test('a note at each of the eight new chains is kept, in all three notes that carry a chain; a chain not among the twelve is still dropped', async () => {
