@@ -1,6 +1,6 @@
 // The funnel beacon's receiver and its read: one function, two routes (via netlify.toml rewrites). The contract is
 // parakeet-app's docs/BEACON.md; the briefs are its docs/SITE-01-BEACON.md and, for the leftovers notes and their
-// read, docs/SITE-05-LEFTOVERS-NOTES.md.
+// read, docs/SITE-05-LEFTOVERS-NOTES.md; for not_listed and its read, docs/SITE-09-THE-RECEIVER-TAKES-NOT-LISTED.md.
 //   POST /beacon                  the app's notes. The x-beacon-key header must be BEACON_KEY (401); a batch over 64 KB
 //                                 or 200 notes, an install that isn't a lowercase UUID or a build that isn't release or
 //                                 dev is turned away (400). Each note is checked against BEACON.md §3: a note with an
@@ -73,9 +73,37 @@ export const HOWS = Object.freeze(['tick', 'tap']);
 // Where a dinner was seen from its recipe's More menu (see_dish's where): its source's own page, or the web (UI-42),
 // as parakeet-app's src/state/beaconNotes.ts gives them (its WHERES).
 export const WHERES = Object.freeze(['source', 'web']);
+// What people don't see on a list (not_listed, BEACON.md §3, Dec 11; SITE-09): the screen its "Don't see yours?" list
+// is on, as parakeet-app's src/state/beaconNotes.ts gives them (UI-58 §3).
+export const LIST_SCREENS = Object.freeze(['store', 'skip', 'appliance']);
+// A store's pick: the 101 ids of UI-58's store list (parakeet-app's docs/UI-58-DONT-SEE-YOURS.md, "The store list"; in
+// the app, the store list UI-58 §1 puts in src/state or src/data), or other. The ids never change once shipped.
+export const WANTED_STORES = Object.freeze([
+  // Kroger's other names (19)
+  'bakers', 'city_market', 'dillons', 'food_4_less', 'foods_co', 'fred_meyer', 'frys', 'gerbes', 'harris_teeter', 'jay_c',
+  'king_soopers', 'marianos', 'metro_market', 'pay_less', 'pick_n_save', 'qfc', 'ralphs', 'ruler_foods', 'smiths',
+  // Albertsons' other names (17)
+  'acme', 'amigos', 'andronicos', 'balduccis', 'carrs', 'haggen', 'jewel_osco', 'kings', 'market_street', 'pavilions',
+  'randalls', 'safeway', 'shaws', 'star_market', 'tom_thumb', 'united_supermarkets', 'vons',
+  // big chains we don't price (12)
+  'bjs', 'costco', 'food_lion', 'giant_company', 'giant_food', 'hannaford', 'martins', 'publix', 'sams_club', 'shoprite',
+  'stop_and_shop', 'winn_dixie',
+  // budget chains (15)
+  'cardenas', 'dollar_general', 'el_super', 'family_dollar', 'fiesta_mart', 'food_bazaar', 'foodmaxx', 'grocery_outlet',
+  'lidl', 'market_basket', 'northgate', 'save_a_lot', 'smart_and_final', 'vallarta', 'winco',
+  // regionals and others (38)
+  'amazon_fresh', 'bashas', 'big_y', 'brookshire_brothers', 'brookshires', 'c_town', 'coborns', 'cub', 'dierbergs',
+  'fareway', 'festival_foods', 'food_city', 'fresh_market', 'fresh_thyme', 'gelsons', 'giant_eagle', 'h_mart', 'harps',
+  'homeland', 'iga', 'ingles', 'key_food', 'lowes_foods', 'lucky', 'lunds_byerlys', 'natural_grocers', 'piggly_wiggly',
+  'price_chopper', 'raleys', 'ranch_99', 'rouses', 'save_mart', 'schnucks', 'stater_bros', 'super_1', 'tops', 'weis',
+  'woodmans'
+]);
+// An appliance's pick, in UI-58 §1's order, as BEACON.md §3 names them (in the app, src/state/beaconNotes.ts).
+export const LIST_APPLIANCES = Object.freeze(['pressure_cooker', 'grill', 'microwave', 'rice_cooker', 'toaster_oven', 'other']);
 
 // BEACON.md §3, note by note: each prop and the kind of value it takes (VALUES below). Every prop is required but
-// open's first, which may be left out (read as false); a budget is null for the cheapest week, and a zip3 may be null.
+// open's first, which may be left out (read as false), and not_listed's zip3, which NOTE_CHECKS requires on a store
+// note and turns away on the others; a budget is null for the cheapest week, and a zip3 may be null.
 export const NOTES = deepFreeze({
   open: { first: 'bool?' },
   onboarding_page: { page: 'route' },
@@ -99,7 +127,8 @@ export const NOTES = deepFreeze({
   trial_started: { plan: 'plan', offer: 'offer' },
   subscribed: { plan: 'plan' },
   restored: { found: 'bool' },
-  notifications: { allowed: 'bool' }
+  notifications: { allowed: 'bool' },
+  not_listed: { screen: 'list_screen', pick: 'id', zip3: 'zip3?' }
 });
 
 // A recipe or ingredient id (recipes.json, ingredients.json): lowercase letters, digits, _ and -, not starting with _.
@@ -139,7 +168,25 @@ export const VALUES = Object.freeze({
   grocery_offset: wholeFrom(-14, 6), // days from the week's first day to its grocery day, below 0 before it
   left: wholeFrom(0, 999), // how many items What's left shows
   days: wholeFrom(0, 366), // a leftovers note's whole days, either way: a frozen part keeps for months
-  where: oneOf(WHERES) // see_dish's where (src/state/beaconNotes.ts, its WHERES)
+  where: oneOf(WHERES), // see_dish's where (src/state/beaconNotes.ts, its WHERES)
+  list_screen: oneOf(LIST_SCREENS) // not_listed's screen
+});
+
+// The notes whose props are checked together, once each prop is good on its own: a reason the note is dropped, as
+// checkNote() gives them, or null. not_listed: its pick is one its screen takes (a store id or other, an item id or
+// other, an appliance), and a zip3 comes with a store note only, since only a store's count is by place.
+const PICKS = Object.freeze({
+  store: (v) => v === 'other' || WANTED_STORES.includes(v),
+  skip: (v) => ID_RE.test(v), // an item id, as price_typed's item, or other
+  appliance: oneOf(LIST_APPLIANCES)
+});
+export const NOTE_CHECKS = Object.freeze({
+  not_listed: (p) => {
+    if (!PICKS[p.screen](p.pick)) return { drop: 'value', prop: 'pick' };
+    if (p.screen === 'store' && !Object.hasOwn(p, 'zip3')) return { drop: 'missing', prop: 'zip3' };
+    if (p.screen !== 'store' && Object.hasOwn(p, 'zip3')) return { drop: 'prop', prop: 'zip3' };
+    return null;
+  }
 });
 
 // The 50 states, for the states number. DC, the territories and military mail are listed by state but never counted
@@ -370,6 +417,8 @@ export function checkNote(raw, receivedMs) {
     if (!VALUES[optional ? kind.slice(0, -1) : kind](given[key])) return { drop: 'value', name, prop: key };
     props[key] = Array.isArray(given[key]) ? [...given[key]] : given[key];
   }
+  const whole = Object.hasOwn(NOTE_CHECKS, name) ? NOTE_CHECKS[name](props) : null;
+  if (whole) return { ...whole, name };
   return { note: { name, at: new Date(t).toISOString(), props } };
 }
 
@@ -415,7 +464,8 @@ export function newFacts() {
     gone: {}, // "week item" -> [at, days_in], its first left_gone
     expired: {}, // "week item" -> 1: each item with a left_expired
     grocery: {}, // "at week" -> how: each grocery_day, once
-    grocery_days: {} // week -> [at, day], its last grocery_day
+    grocery_days: {}, // week -> [at, day], its last grocery_day
+    not_listed: {} // "screen pick" -> [at, zip3 or null], its last not_listed
   };
 }
 
@@ -498,6 +548,12 @@ function addFact(f, row) {
     case 'swap':
       if (typeof p.from === 'string') f.swaps[`${at} ${p.week} ${p.night} ${p.from} ${p.to}`] = p.from;
       break;
+    case 'not_listed':
+      if (LIST_SCREENS.includes(p.screen) && typeof p.pick === 'string') {
+        const k = `${p.screen} ${p.pick}`;
+        f.not_listed[k] = later(own(f.not_listed, k), [at, typeof p.zip3 === 'string' ? p.zip3 : null]);
+      }
+      break;
     case 'paywall_seen':
       f.paywall = earliest(f.paywall, at);
       break;
@@ -524,7 +580,7 @@ function mergeFacts(a, b) {
   for (const [name, n] of Object.entries(b.by_name || {})) count(a.by_name, name, n);
   for (const [page, at] of Object.entries(b.pages || {})) a.pages[page] = earliest(own(a.pages, page), at);
   for (const [week, w] of Object.entries(b.weeks || {})) a.weeks[week] = mergeWeek(own(a.weeks, week), w);
-  for (const map of ['cooked', 'thumbs', 'hides', 'grocery_days']) for (const [k, x] of Object.entries(b[map] || {})) a[map][k] = later(own(a[map], k), x);
+  for (const map of ['cooked', 'thumbs', 'hides', 'grocery_days', 'not_listed']) for (const [k, x] of Object.entries(b[map] || {})) a[map][k] = later(own(a[map], k), x);
   for (const map of ['prices', 'swaps', 'lists', 'ticks', 'kitchen', 'expired', 'grocery']) for (const [k, x] of Object.entries(b[map] || {})) a[map][k] = x;
   for (const [k, x] of Object.entries(b.gone || {})) a.gone[k] = sooner(own(a.gone, k), x);
   return a;
@@ -592,6 +648,8 @@ export function numbers(installs, nowMs) {
   const expiredByItem = {};
   const grocery = { tick: 0, tap: 0 };
   const groceryDays = Array.from({ length: GROCERY_LAST - GROCERY_FIRST + 1 }, (_, i) => ({ day: GROCERY_FIRST + i, weeks: 0 }));
+  const notListed = Object.fromEntries(LIST_SCREENS.map((screen) => [screen, {}]));
+  const storesByState = {};
 
   for (const f of installs) {
     for (const [name, n] of Object.entries(f.by_name)) { count(byName, name, n); rows += n; }
@@ -619,6 +677,7 @@ export function numbers(installs, nowMs) {
     if (f.trial) paywall.free_week_started += 1;
     if (f.subscribed) paywall.subscribed += 1;
     addLeftovers(f, { ticked, kitchen, items, goneWithinADayByItem, expiredByItem, grocery, groceryDays });
+    addNotListed(f, notListed, storesByState);
 
     const open = Date.parse(f.first_open || f.first);
     if (!Number.isFinite(open)) continue;
@@ -682,8 +741,30 @@ export function numbers(installs, nowMs) {
       expired_by_item: byCount(expiredByItem),
       grocery_days: { moved_by_tick: grocery.tick, picked_by_tap: grocery.tap, days_from_first_day: groceryDays },
       note: LEFTOVERS_NOTE
+    },
+    not_listed: {
+      store: {
+        picks: byCount(notListed.store),
+        by_state: Object.fromEntries(Object.keys(storesByState).sort().map((s) => [s, byCount(storesByState[s])]))
+      },
+      skip: { picks: byCount(notListed.skip) },
+      appliance: { picks: byCount(notListed.appliance) }
     }
   };
+}
+
+// BEACON.md §5's "What people don't see (Dec 11)", as SITE-09 §2 reads it: each install once per screen and pick,
+// however often it picked it; a store pick also in the state of its last note's zip3, and in no state when that zip3 is
+// null or in no state.
+function addNotListed(f, notListed, storesByState) {
+  for (const [k, [, zip3]] of Object.entries(f.not_listed || {})) {
+    const screen = k.slice(0, k.indexOf(' '));
+    const pick = k.slice(k.indexOf(' ') + 1);
+    if (!Object.hasOwn(notListed, screen)) continue;
+    count(notListed[screen], pick);
+    const state = screen === 'store' ? stateOfZip3(zip3) : null;
+    if (state) count(own(storesByState, state) || (storesByState[state] = {}), pick);
+  }
 }
 
 // BEACON.md §5's leftovers, as SITE-05 §2 reads them: the read's own words on what it can't see.

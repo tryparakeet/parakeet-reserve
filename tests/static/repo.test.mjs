@@ -159,8 +159,8 @@ test('beacon.mjs: SITE-01\'s limits, the 2 years of BEACON.md §6, and the three
   assert.deepEqual([beacon.EVENTS_STORE, beacon.SUMMARIES_STORE, beacon.CAPS_STORE], ['app-events', 'app-summaries', 'app-caps']);
 });
 
-// parakeet-app's docs/BEACON.md §3 as of Nov 29 (16573a5; the leftovers notes of ENGINE-15, SITE-05): each note and its
-// props. A change to the contract comes there first, with Umyt's yes, then here.
+// parakeet-app's docs/BEACON.md §3 as of Nov 29 (16573a5; the leftovers notes of ENGINE-15, SITE-05), with see_dish
+// (SITE-08) and not_listed (Dec 11, SITE-09): each note and its props. A change to the contract comes there first, with Umyt's yes, then here.
 const BEACON_MD_3 = {
   open: ['first'],
   onboarding_page: ['page'],
@@ -184,8 +184,18 @@ const BEACON_MD_3 = {
   trial_started: ['plan', 'offer'],
   subscribed: ['plan'],
   restored: ['found'],
-  notifications: ['allowed']
+  notifications: ['allowed'],
+  not_listed: ['screen', 'pick', 'zip3']
 };
+
+// parakeet-app's docs/UI-58-DONT-SEE-YOURS.md, "The store list" (Dec 11): the 101 ids, by its five groups.
+const UI_58_STORES = [
+  'bakers', 'city_market', 'dillons', 'food_4_less', 'foods_co', 'fred_meyer', 'frys', 'gerbes', 'harris_teeter', 'jay_c', 'king_soopers', 'marianos', 'metro_market', 'pay_less', 'pick_n_save', 'qfc', 'ralphs', 'ruler_foods', 'smiths',
+  'acme', 'amigos', 'andronicos', 'balduccis', 'carrs', 'haggen', 'jewel_osco', 'kings', 'market_street', 'pavilions', 'randalls', 'safeway', 'shaws', 'star_market', 'tom_thumb', 'united_supermarkets', 'vons',
+  'bjs', 'costco', 'food_lion', 'giant_company', 'giant_food', 'hannaford', 'martins', 'publix', 'sams_club', 'shoprite', 'stop_and_shop', 'winn_dixie',
+  'cardenas', 'dollar_general', 'el_super', 'family_dollar', 'fiesta_mart', 'food_bazaar', 'foodmaxx', 'grocery_outlet', 'lidl', 'market_basket', 'northgate', 'save_a_lot', 'smart_and_final', 'vallarta', 'winco',
+  'amazon_fresh', 'bashas', 'big_y', 'brookshire_brothers', 'brookshires', 'c_town', 'coborns', 'cub', 'dierbergs', 'fareway', 'festival_foods', 'food_city', 'fresh_market', 'fresh_thyme', 'gelsons', 'giant_eagle', 'h_mart', 'harps', 'homeland', 'iga', 'ingles', 'key_food', 'lowes_foods', 'lucky', 'lunds_byerlys', 'natural_grocers', 'piggly_wiggly', 'price_chopper', 'raleys', 'ranch_99', 'rouses', 'save_mart', 'schnucks', 'stater_bros', 'super_1', 'tops', 'weis', 'woodmans'
+];
 
 test('beacon.mjs: the notes and props are exactly BEACON.md §3\'s, with its values, and never a price', () => {
   assert.deepEqual(Object.keys(beacon.NOTES).sort(), Object.keys(BEACON_MD_3).sort());
@@ -201,12 +211,20 @@ test('beacon.mjs: the notes and props are exactly BEACON.md §3\'s, with its val
   assert.deepEqual([...beacon.BUILDS], ['release', 'dev']);
   assert.deepEqual([...beacon.HOWS], ['tick', 'tap']);
   assert.deepEqual([...beacon.WHERES], ['source', 'web']); // see_dish's where (parakeet-app's src/state/beaconNotes.ts)
+  // not_listed's lists (BEACON.md §3, Dec 11): its screens, the appliances, and the 101 ids of parakeet-app's
+  // docs/UI-58-DONT-SEE-YOURS.md, "The store list", none of them one of the twelve
+  assert.deepEqual([...beacon.LIST_SCREENS], ['store', 'skip', 'appliance']);
+  assert.deepEqual([...beacon.LIST_APPLIANCES], ['pressure_cooker', 'grill', 'microwave', 'rice_cooker', 'toaster_oven', 'other']);
+  assert.deepEqual([...beacon.WANTED_STORES].sort(), [...UI_58_STORES].sort());
+  assert.equal(new Set(beacon.WANTED_STORES).size, 101);
+  assert.deepEqual(beacon.WANTED_STORES.filter((id) => beacon.CHAIN_IDS.includes(id) || id === 'other'), []);
+  assert.ok(Object.isFrozen(beacon.WANTED_STORES) && Object.isFrozen(beacon.LIST_SCREENS) && Object.isFrozen(beacon.LIST_APPLIANCES));
   const neverSent = ['price', 'text', 'note', 'search', 'item_name', 'name', 'email', 'zip', 'ip', 'lat', 'lon', 'location', 'idfv', 'idfa', 'device'];
   for (const [name, props] of Object.entries(beacon.NOTES)) {
     assert.deepEqual(Object.keys(props).filter((p) => neverSent.includes(p)), [], `${name} carries nothing that never leaves the phone (BEACON.md §2)`);
     for (const kind of Object.values(props)) assert.ok(kind.replace(/\?$/, '') in beacon.VALUES, `${name}: ${kind} is a kind the check knows`);
   }
-  assert.deepEqual(Object.entries(beacon.NOTES).flatMap(([n, p]) => Object.entries(p).filter(([, k]) => k.endsWith('?')).map(([k]) => `${n}.${k}`)), ['open.first'], 'open\'s first is the one prop that may be left out');
+  assert.deepEqual(Object.entries(beacon.NOTES).flatMap(([n, p]) => Object.entries(p).filter(([, k]) => k.endsWith('?')).map(([k]) => `${n}.${k}`)), ['open.first', 'not_listed.zip3'], 'open\'s first may be left out; not_listed\'s zip3 is checked with the whole note');
   assert.ok(Object.isFrozen(beacon.NOTES) && Object.values(beacon.NOTES).every((p) => Object.isFrozen(p)), 'the allowlist cannot be changed at run time');
 });
 
