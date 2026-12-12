@@ -37,7 +37,8 @@ const GOOD = {
   trial_started: { plan: 'yearly', offer: 'free_week' },
   subscribed: { plan: 'monthly' },
   restored: { found: false },
-  notifications: { allowed: true }
+  notifications: { allowed: true },
+  not_listed: { screen: 'store', pick: 'ralphs', zip3: '900' }
 };
 
 async function stored(body, opts) {
@@ -311,6 +312,47 @@ test('see_dish is kept with where source and where web; a where not one of the t
     ['value:see_dish:where', note('see_dish', { dinner: 'bean_chili', where: 'photo' }, AT)],
     ['missing:see_dish:where', note('see_dish', { dinner: 'bean_chili' }, AT)],
     ['prop:see_dish:search', note('see_dish', { dinner: 'bean_chili', where: 'web', search: 'bean chili' }, AT)]
+  ];
+  const good = [...kept, ...others];
+  for (const [reason, n] of bad) {
+    const t2 = createBeaconTest();
+    const res = await send(t2.handler, batch(I, [n, ...good]));
+    assert.equal(res.status, 204, `${reason}: the batch is never turned away`);
+    assert.deepEqual(t2.blobs.rows('app-events').map((r) => r.name).sort(), good.map((g) => g.name).sort(), `${reason}: the rest kept`);
+    assert.deepEqual(t2.logs, [['log', `beacon: kept ${good.length} of ${good.length + 1} (release); dropped ${JSON.stringify({ [reason]: 1 })}`]], JSON.stringify(n));
+  }
+});
+
+test('not_listed is kept with a pick its screen takes, and a zip3 on a store note only; any other is dropped, and the same batch\'s other notes are kept', async () => {
+  // SITE-09: the app writes it when a choice is picked in a "Don't see yours?" list (UI-58; BEACON.md §3, Dec 11)
+  const NL = (props) => note('not_listed', props, AT);
+  const kept = [
+    NL({ screen: 'store', pick: 'ralphs', zip3: '900' }), // a store pick with a zip3
+    NL({ screen: 'store', pick: 'costco', zip3: null }), // a store pick with a null zip3
+    NL({ screen: 'store', pick: 'other', zip3: '752' }), // other on each screen
+    NL({ screen: 'skip', pick: 'other' }),
+    NL({ screen: 'appliance', pick: 'other' }),
+    NL({ screen: 'skip', pick: 'red_bell_pepper' }), // an item id on skip
+    ...['pressure_cooker', 'grill', 'microwave', 'rice_cooker', 'toaster_oven'].map((pick) => NL({ screen: 'appliance', pick })) // each appliance
+  ];
+  const others = [note('open', { first: true }, AT), note('onboarding_done', GOOD.onboarding_done, AT)];
+  const t = createBeaconTest();
+  await sendOk(t.handler, batch(I, [...kept, ...others]));
+  const rows = t.blobs.rows('app-events');
+  assert.deepEqual(rows.map((r) => JSON.stringify([r.name, r.props])).sort(), [...kept, ...others].map((n) => JSON.stringify([n.name, n.props])).sort(), 'each kept with its props as sent');
+  assert.deepEqual(t.logs, [], 'nothing dropped');
+
+  const bad = [
+    ['value:not_listed:screen', NL({ screen: 'diet', pick: 'other' })], // an unknown screen
+    ['value:not_listed:pick', NL({ screen: 'appliance', pick: 'ralphs' })], // a store id on appliance
+    ['value:not_listed:pick', NL({ screen: 'store', pick: 'aldi', zip3: '752' })], // not a store of the list: one of our twelve
+    ['value:not_listed:pick', NL({ screen: 'store', pick: 'trader_joes_2', zip3: '752' })], // an unknown store id
+    ['value:not_listed:pick', NL({ screen: 'appliance', pick: 'air_fryer' })], // an appliance not on the list
+    ['prop:not_listed:zip3', NL({ screen: 'skip', pick: 'cilantro', zip3: '752' })], // a zip3 on a skip note
+    ['prop:not_listed:zip3', NL({ screen: 'appliance', pick: 'grill', zip3: null })], // a zip3 on an appliance note
+    ['missing:not_listed:zip3', NL({ screen: 'store', pick: 'ralphs' })], // a store note with no zip3
+    ['missing:not_listed:pick', NL({ screen: 'skip' })], // a missing pick
+    ['prop:not_listed:search', NL({ screen: 'store', pick: 'other', zip3: '752', search: 'my corner store' })] // an extra prop
   ];
   const good = [...kept, ...others];
   for (const [reason, n] of bad) {
