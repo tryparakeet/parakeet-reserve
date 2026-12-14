@@ -11,9 +11,9 @@ import { MINUTE, HOUR, DAY } from '../helpers/http.mjs';
 const LAUNCH_AT = '2026-11-02T00:00:00-06:00'; // Mon Nov 2, 06:00 UTC
 const NOW = '2026-11-20T12:30:00.000Z';
 
-// The app's twelve chains, in its order (parakeet-app's ENGINE-14 §1; SITE-02): installs_by_chain names each, 0 until
-// an install has it. byChain() gives the twelve with the counts given.
-const CHAINS = ['walmart', 'kroger', 'target', 'aldi', 'heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'publix'];
+// The app's twelve chains, in its order (parakeet-app's ENGINE-14 §1; SITE-02), Albertsons in Publix's place (SITE-07):
+// installs_by_chain names each, 0 until an install has it. byChain() gives the twelve with the counts given.
+const CHAINS = ['walmart', 'kroger', 'target', 'aldi', 'heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'albertsons'];
 const byChain = (counts = {}) => ({ ...Object.fromEntries(CHAINS.map((c) => [c, 0])), ...counts });
 
 // The leftovers' read (SITE-05 §2): days_from_first_day holds the 21 days from -14 to 6, each 0 until a week's last
@@ -29,6 +29,9 @@ const EMPTY_LEFTOVERS = {
   grocery_days: { moved_by_tick: 0, picked_by_tap: 0, days_from_first_day: groceryDays() },
   note: LEFTOVERS_NOTE
 };
+
+// What people don't see (SITE-09 §2): each screen's picks, and the stores' by state.
+const EMPTY_NOT_LISTED = { store: { picks: {}, by_state: {} }, skip: { picks: {} }, appliance: { picks: {} } };
 
 const EMPTY_GROUP = {
   installs: 0,
@@ -47,7 +50,8 @@ const EMPTY_GROUP = {
     installs_by_chain: byChain(),
     dinners: {}
   },
-  leftovers: EMPTY_LEFTOVERS
+  leftovers: EMPTY_LEFTOVERS,
+  not_listed: EMPTY_NOT_LISTED
 };
 
 // One batch whose notes all carry `iso` as their at, arriving 5 minutes later.
@@ -520,4 +524,71 @@ test('GET /beacon is the read too: the admin key, never the beacon key', async (
   assert.equal((await readApp(t.handler, { path: '/beacon' })).status, 200);
   assert.equal((await readApp(t.handler, { path: '/.netlify/functions/beacon' })).status, 200);
   assert.equal((await readApp(t.handler, { path: '/admin/app/' })).status, 200);
+});
+
+// not_listed (SITE-09 §2): installs P, Q and R from Tue Nov 3 to Thu Nov 5, a simulator's, read on Fri Nov 20.
+async function notListedScenario(t) {
+  const P = installId('not-listed-P'), Q = installId('not-listed-Q'), R = installId('not-listed-R'), S = installId('not-listed-simulator');
+  const pick = (screen, p, zip3) => ['not_listed', screen === 'store' ? { screen, pick: p, zip3 } : { screen, pick: p }];
+  await sendAt(t, '2026-11-03T15:00:00.000Z', P, [openFirst, pick('store', 'ralphs', '900'), pick('skip', 'cilantro'), pick('appliance', 'grill')]);
+  // P picks Ralphs again, and the batch is sent twice: P still counts once
+  await sendAt(t, '2026-11-04T09:00:00.000Z', P, [pick('store', 'ralphs', '900')]);
+  await sendAt(t, '2026-11-04T09:00:00.000Z', P, [pick('store', 'ralphs', '900')]);
+  await sendAt(t, '2026-11-03T18:00:00.000Z', Q, [openFirst, pick('store', 'ralphs', '981'), pick('store', 'costco', '752'), pick('appliance', 'grill'), pick('appliance', 'other')]);
+  // R's ZIP isn't known: its store picks are counted, in no state
+  await sendAt(t, '2026-11-05T12:00:00.000Z', R, [openFirst, pick('store', 'costco', null), pick('store', 'other', null), pick('skip', 'cilantro'), pick('skip', 'other')]);
+  await sendAt(t, '2026-11-05T13:00:00.000Z', S, [pick('store', 'publix', '606'), pick('skip', 'mushrooms'), pick('appliance', 'microwave')], { build: 'dev' });
+  t.clock.set(NOW);
+}
+
+const SCENARIO_NOT_LISTED = {
+  store: {
+    picks: { ralphs: 2, costco: 2, other: 1 }, // P twice and Q once picked Ralphs: 2
+    by_state: { CA: { ralphs: 1 }, TX: { costco: 1 }, WA: { ralphs: 1 } } // R's null zip3 is in no state
+  },
+  skip: { picks: { cilantro: 2, other: 1 } },
+  appliance: { picks: { grill: 2, other: 1 } }
+};
+
+test('what people don\'t see: installs per pick on each screen, each install once, stores by state; a null zip3 in no state; dev rows counted nowhere', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  await notListedScenario(t);
+  const out = await readJson(t.handler);
+  assert.equal(out.partial, false);
+  assert.equal(out.launch.installs, 3);
+  assert.deepEqual(out.launch.not_listed, SCENARIO_NOT_LISTED);
+  assert.deepEqual(Object.keys(out.launch.not_listed.store.picks), ['costco', 'ralphs', 'other'], 'most installs first, ties by name');
+  assert.deepEqual(Object.keys(out.launch.not_listed.store.by_state), ['CA', 'TX', 'WA']);
+  assert.equal(out.launch.by_name.not_listed, 13, 'rows by name count every row, the batch sent twice included: P 3 + 1 + 1, Q 4, R 4');
+  assert.deepEqual(out.before_launch, EMPTY_GROUP);
+  assert.deepEqual(out.dev, { rows: 3, installs: 1, by_name: { not_listed: 3 } }, 'the simulator\'s picks are only counted');
+});
+
+test('a kept version-2 summary from before not_listed holds none of its facts, and reads as none', () => {
+  assert.equal(SUMMARY_VERSION, 2);
+  const I = installId('before-not-listed');
+  const s = newSummary('2026-11-03', '15');
+  addRow(s, { install: I, build: 'release', version: '1.0.0', name: 'open', at: '2026-11-03T15:00:00.000Z', props: { first: true }, received: '2026-11-03T15:05:00.000Z' });
+  const { not_listed, ...old } = s.installs[I];
+  assert.deepEqual(not_listed, {});
+  const stale = mergeSummary(newSummary(), { ...s, installs: { [I]: old } });
+  const read = finalizeRead(stale, { launchAt: Date.parse(LAUNCH_AT), now: Date.parse(NOW) });
+  assert.equal(read.launch.installs, 1);
+  assert.deepEqual(read.launch.not_listed, EMPTY_NOT_LISTED);
+});
+
+test('not_listed facts merge in any order, and the same rows twice change nothing', () => {
+  const I = installId('not-listed-merge');
+  const row = (props, at) => ({ install: I, build: 'release', version: '1.0.0', name: 'not_listed', at, props, received: at });
+  const rows = [
+    row({ screen: 'store', pick: 'safeway', zip3: '900' }, '2026-11-03T10:00:00.000Z'),
+    row({ screen: 'store', pick: 'safeway', zip3: '752' }, '2026-11-04T10:00:00.000Z'), // moved: the last pick's zip3
+    row({ screen: 'appliance', pick: 'rice_cooker' }, '2026-11-04T11:00:00.000Z')
+  ];
+  const sum = (rs) => { const s = newSummary(); for (const r of rs) addRow(s, r); return s; };
+  const read = (s) => finalizeRead(s, { launchAt: null, now: Date.parse(NOW) }).before_launch.not_listed;
+  const expected = { store: { picks: { safeway: 1 }, by_state: { TX: { safeway: 1 } } }, skip: { picks: {} }, appliance: { picks: { rice_cooker: 1 } } };
+  assert.deepEqual(read(sum(rows)), expected);
+  assert.deepEqual(read(mergeSummary(mergeSummary(newSummary(), sum(rows.slice(2))), sum(rows.slice(0, 2)))), expected);
+  assert.deepEqual(read(mergeSummary(sum(rows), sum(rows))), expected);
 });
