@@ -1,8 +1,8 @@
 // public/media's pictures (SITE-04, made by scripts/make-site-images.sh): every WebP a plain one, its image chunk
 // alone (no EXIF, XMP or ICC profile, no URL); the logo's icon at 28, 30 and 34 px at 1x, 2x and 3x; the phone's seven
-// screens at 420 and 640 wide in 393 x 852's aspect, placeholders until build 2's screens come (§6.7; SITE-06 §3 adds
+// screens at 420 and 640 wide in 393 x 852's aspect, the app's own since SITE-10 (§6.7; SITE-06 §3 adds
 // My Kitchen with What's left, kitchen); every picture
-// logged in CREDITS.md; and the first screen's pictures on a phone under 300 KB (§6.5).
+// logged in CREDITS.md; the first screen's pictures on a phone under 300 KB (§6.5); and no placeholder referenced (§6.7).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -139,4 +139,23 @@ test('every picture in public/media is logged in CREDITS.md, by its name or a pa
   for (const name of media) {
     assert.ok(patterns.some((re) => re.test(name)), `${name} has a line in CREDITS.md`);
   }
+});
+
+// SITE-04 §6.7 and SITE-10 §2.4: once the app's own screens are in, no placeholder is referenced. No page, style or
+// script names a placeholder still, none is left in public/media, and every screen the pages show is a versioned
+// still that is there, all seven of them.
+test('no placeholder is referenced: the pages show the app\'s own seven screens, each a versioned still that is there', () => {
+  const texts = walk(PUBLIC).filter((f) => ['.html', '.css', '.js'].includes(extname(f).toLowerCase()));
+  for (const f of texts) assert.doesNotMatch(readFileSync(f, 'utf8'), /screen-[a-z]+-placeholder|-placeholder-\d+\.webp/, `${rel(f)} names no placeholder still`);
+  assert.deepEqual(media.filter((n) => /placeholder/.test(n)), [], 'no placeholder file is left in public/media');
+  const shown = new Set();
+  for (const f of texts.filter((t) => extname(t) === '.html')) {
+    for (const [, name] of readFileSync(f, 'utf8').matchAll(/\/media\/(screen-[^"\s,]+\.webp)/g)) {
+      const m = SCREEN_RE.exec(name);
+      assert.ok(m && /^v\d+$/.test(m[2]), `${rel(f)}: ${name} is a versioned still`);
+      assert.ok(media.includes(name), `${rel(f)}: ${name} is in public/media`);
+      shown.add(m[1]);
+    }
+  }
+  assert.deepEqual([...shown].sort(), [...SCREENS].sort(), 'all seven screens are shown');
 });
