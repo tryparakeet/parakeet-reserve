@@ -313,7 +313,7 @@ html.android .for-reserve { display: none; }
   height: 100%;
 }
 
-/* The app's screens, 393 x 852 stills layered in the opening (build 2's, placeholders until then) */
+/* The app's screens, 393 x 852 stills layered in the opening (the app's own, SITE-10's v1 set) */
 .shot {
   position: absolute;
   top: 0;
