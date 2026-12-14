@@ -690,7 +690,7 @@ a.chip {
 
 /* A name that doesn't fit its row (at 320 wide, at 200% zoom) wraps, between words first and inside a word
    only where one word is wider than the row, and its chip grows with its lines, its board height the least,
-   with the same ring, corners and type (Umyt, Dec 14): the padding is the board height's room around one
+   with the same ring, corners and type (Umyt, Dec 13): the padding is the board height's room around one
    20 px line, and the corners are the board chip's own, half its board height, so a one-line chip is the
    stores' pill exactly and a taller one keeps those corners rather than rounding its whole end. At the
    boards' sizes no chip wraps and every chip is its board height. */

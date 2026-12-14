@@ -1,4 +1,4 @@
-// Recipes from (SITE-10 §2.3; Umyt, Dec 14): the seven sources as the stores' chips. A name that doesn't fit
+// Recipes from (SITE-10 §2.3; Umyt, Dec 13): the seven sources as the stores' chips. A name that doesn't fit
 // its row wraps, and its chip grows with its lines, its board height the least, with the same ring, corners
 // and type, its corners the board chip's own (half its board height). At 320 wide and at 200% zoom no chip's words leave its ring (the pill's rounded ends included),
 // no two chips overlap, and every chip stays inside the tile; at the boards' sizes no chip wraps and every
