@@ -672,6 +672,22 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
   border-top: 1px solid var(--ink-10);
 }
 
+/* Recipes from (SITE-10 §2.3): the recipe sources that said yes to being named on the site, after Prices and
+   Recipes, on the stores' sky-soft tile in the stores' chips, by name only, never a logo. Each chip is a link
+   to its source's site, in ink with no underline; its keyboard focus is the site's own ring (:focus, above),
+   with no hover look of its own, and a tap on it is never counted. It rises once, as the other tiles do. */
+.sources {
+  margin: 16px 12px 0;
+  padding: 24px var(--gutter);
+  border-radius: 28px;
+  background: var(--sky-soft);
+}
+
+a.chip {
+  color: var(--ink);
+  text-decoration: none;
+}
+
 /* The questions (faq-open-393, faq-open-375, faq-end-393; DESIGN.md §4): a white tile above the footer,
    labeled 'Questions'. Each question is the browser's own details and summary, so it opens with the script
    off too and any number can be open: a row 56 tall with a hairline between rows, the question 17/24
@@ -1804,6 +1820,22 @@ body.legal .footer {
     margin-top: 8px;
     font-size: var(--fact-fs);
     line-height: var(--fact-lh);
+  }
+
+  /* Recipes from: full width under the two fact tiles, with their margin, padding and corners; its label
+     and chips spaced as the first screen's stores tile, the chips its chips */
+  .sources {
+    margin: 16px var(--pad) 0;
+    padding: var(--fact-pad);
+    border-radius: var(--fact-r);
+  }
+
+  .sources .chips { margin-top: 14px; }
+
+  .sources .chip {
+    height: var(--chip-h);
+    padding: 0 var(--chip-px);
+    font-size: var(--chip-fs);
   }
 
   /* The questions (faq-open-1440, faq-open-1024): one column, the words scaled up. From the 1024 board to

@@ -260,7 +260,7 @@ for (const n of NUMBERS) {
           plus: [r(plus).width, r(plus).height], stroke: parseFloat(cs(plus.querySelector('path')).strokeWidth), plusRight: r(s).right - r(plus).right,
           a: `${cs(p).fontSize} ${cs(p).lineHeight}`, ac: cs(p).color, aw: r(p).width, apb: parseFloat(cs(p).paddingBottom), apr: parseFloat(cs(p).paddingRight),
           // the gaps as laid out, not as a part still waiting 14 px low to rise draws them
-          above: laid(faq).top - laid(document.querySelector('.facts')).bottom, below: laid(document.querySelector('.faq-more')).top - laid(faq).bottom
+          above: laid(faq).top - laid(document.querySelector('.sources')).bottom, below: laid(document.querySelector('.faq-more')).top - laid(faq).bottom
         };
       });
       expect(m.left).toBeCloseTo(n.tile.side, 0);

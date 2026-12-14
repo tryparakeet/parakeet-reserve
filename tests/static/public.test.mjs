@@ -41,6 +41,20 @@ const app = read('app.js');
 // from it (the CSP allows only 'self'), so it is the one http(s) URL allowed in public/.
 const APPLE_LINK = '<a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>';
 
+// The other links off the site: 'Recipes from' (SITE-10 §2.3), the seven recipe sources that said yes to being
+// named on the site, in order of their dinners in the app, each a link to its own site that opens in a new tab.
+// Like Apple's, the page loads nothing from them.
+const SOURCES = [
+  ['NHLBI', 'https://www.nhlbi.nih.gov/'],
+  ['Dinner Tonight, Texas A&M AgriLife', 'https://dinnertonight.tamu.edu/'],
+  ['Potatoes USA', 'https://potatogoodness.com/'],
+  ['Bean Institute', 'https://beaninstitute.com/'],
+  ['Lentils.org', 'https://www.lentils.org/'],
+  ['NutritionFacts.org', 'https://nutritionfacts.org/'],
+  ['Gluten Free & More', 'https://glutenfreeandmore.com/']
+];
+const sourceLink = ([name, url]) => `<li><a class="chip" href="${url}" target="_blank" rel="noopener">${name.replace(/&/g, '&amp;')}</a></li>`;
+
 // Text as a visitor reads it: tags removed, entities decoded, whitespace collapsed.
 function textOf(html) {
   return html
@@ -69,11 +83,12 @@ test('no vh, dvh or lvh unit anywhere in public/ (svh only)', () => {
   }
 });
 
-test('no external URL in public/ but the one link to Apple on Support: no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
+test('no external URL in public/ but the one link to Apple on Support and the seven recipe sources on the home: no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
   for (const f of textFiles) {
     let src = readFileSync(f, 'utf8');
     if (extname(f) === '.svg' || extname(f) === '.html') src = src.replace(/\sxmlns(:[a-z]+)?="[^"]*"/g, '');
     if (f === join(PUBLIC, 'support.html')) src = src.replace(APPLE_LINK, '');   // the first one only
+    if (f === join(PUBLIC, 'index.html')) for (const source of SOURCES) src = src.replace(sourceLink(source), '');   // once each
     assert.doesNotMatch(src, /https?:\/\//, `${rel(f)} has an http(s) URL`);
     assert.doesNotMatch(src, /(src|href|action|poster|content)=["']\/\//i, `${rel(f)} has a protocol-relative URL`);
     assert.doesNotMatch(src, /url\(\s*["']?\/\//i, `${rel(f)} has a protocol-relative url()`);
@@ -321,7 +336,7 @@ test('index.html copy, verbatim', () => {
   assert.match(index, /<a href="\/terms">Terms<\/a>/);
   assert.match(index, /<a href="\/support">Support<\/a>/);
   pageFooter(index, 'index');
-  assert.equal(count(/\sdata-reveal\b/g, index), 8, 'the headline, the story\'s tile, the price, What\'s left, the stores, Prices and Recipes, the questions and the footer rise in once');
+  assert.equal(count(/\sdata-reveal\b/g, index), 9, 'the headline, the story\'s tile, the price, What\'s left, the stores, Prices and Recipes, Recipes from, the questions and the footer rise in once');
   assert.equal(count(/\sdata-reveal="rise"/g, index), 3, 'the three tiles with a phone only rise, with no fade');
   assert.doesNotMatch(/<p class="faq-more"[^>]*>/.exec(index)[0], /data-reveal/, 'the support line doesn\'t move: nothing new moves in the questions');
   assert.equal(count(/\bRestline\b/g, index) + count(/\brestline\b/g, index), 0);
@@ -737,6 +752,26 @@ const FAQ_ANDROID = {
   10: 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never share or sell it, and we delete it 90 days after it’s on Android.'
 };
 const FAQ_RESERVE_ONLY = [1, 2, 3];   // today's charge, the cost, cancelling: hidden on an Android phone
+
+test('Recipes from (SITE-10 §2.3): after Prices and Recipes and before the questions, its label, then the seven sources in order, each a link to its site in a new tab, with no image and no count', () => {
+  const m = /<div class="facts" data-reveal>[\s\S]*?<\/div>\s*<\/div>\s*<div class="sources" data-reveal>([\s\S]*?)<\/div>\s*<section class="faq" id="faq"/.exec(index);
+  assert.ok(m, 'the tile, right after Prices and Recipes and before the questions');
+  const tile = m[1];
+  assert.match(tile, /^\s*<h2 class="label">Recipes from<\/h2>\s*<ul class="chips">/, 'its label, then the chips');
+  const links = [...tile.matchAll(/<li><a ([^>]*)>([^<]*)<\/a><\/li>/g)];
+  assert.deepEqual(links.map((l) => textOf(l[2])), SOURCES.map(([name]) => name), 'the seven names, in order');
+  assert.deepEqual(links.map((l) => (/href="([^"]*)"/.exec(l[1]) || [])[1]), SOURCES.map(([, url]) => url), 'each one\'s link, in order');
+  for (const l of links) {
+    assert.match(l[1], /\brel="noopener"/, `${l[2]}: rel="noopener"`);
+    assert.match(l[1], /\btarget="_blank"/, `${l[2]}: a new tab`);
+    assert.match(l[1], /^class="chip" /, `${l[2]}: a chip`);
+    assert.doesNotMatch(l[1], /data-tap/, `${l[2]}: never counted`);
+  }
+  assert.equal(tile.replace(/<h2 class="label">Recipes from<\/h2>/, '').replace(/<ul class="chips">/, '').replace(/<\/ul>/, '').replace(/<li><a [^>]*>[^<]*<\/a><\/li>/g, '').trim(), '', 'nothing else in the tile');
+  assert.equal(tile, `\n    <h2 class="label">Recipes from</h2>\n    <ul class="chips">${SOURCES.map(sourceLink).join('')}</ul>\n  `, 'the markup, exactly');
+  assert.doesNotMatch(tile, /<(img|svg|picture|video|use)\b|url\(|background-image/i, 'no image in the tile: names only, never a logo');
+  assert.equal(count(/class="sources"/g, index), 1, 'one tile, on a phone and a computer');
+});
 
 test('index.html: the questions, word for word, between Prices and Recipes and the footer', () => {
   const start = index.indexOf('<section class="faq" id="faq" aria-labelledby="faq-title" data-reveal>');

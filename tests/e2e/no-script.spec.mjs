@@ -17,6 +17,7 @@ const BOTH = [
   '.tile-yours', '.yours-line', '.tile-yours .shot', '.tile-yours .bezel',
   '.tile-left', '.left-title', '.left-more', '.tile-left .shot', '.tile-left .bezel', '.left-tick',
   '.facts', '.fact', '.fact .label', '.fact p',
+  '.sources', '.sources .label', '.sources .chip',
   '.faq', '.faq .label', '.faq summary', '.faq-q', '.faq-plus', '.faq-more', '.faq-more a',
   '.footer', '.footer > p', '.foot-links a', '.giant', '.giant-bird', '.giant-word'
 ];
@@ -27,14 +28,14 @@ const LAYOUTS = [
     use: { viewport: { width: 393, height: 852 } },
     parts: [...BOTH, '.cta', '.cta .btn.for-reserve', '.cta-note', '.stores', '.stores .label', '.stores .chip'],
     hidden: ['.top-link', '.top-btn', '.first-btn', '.first-note', '.first-stores', '.for-android'],
-    order: ['.first-tile', '.lede', '.story', '.tile-yours', '.tile-left', '.stores', '.facts', '.faq', '.faq-more', '.footer']
+    order: ['.first-tile', '.lede', '.story', '.tile-yours', '.tile-left', '.stores', '.facts', '.sources', '.faq', '.faq-more', '.footer']
   },
   {
     name: 'a computer at 1440x900',
     use: { viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, userAgent: COMPUTER_UAS.safari_mac },
     parts: [...BOTH, '.top-link', '.top-btn.for-reserve', '.first-words', '.first-btn.for-reserve', '.first-note', '.first-stores', '.first-stores .label', '.first-stores .chip'],
     hidden: ['.cta', '.stores', '.for-android'],
-    order: ['.first', '.lede', '.story', '.tile-yours', '.tile-left', '.facts', '.faq', '.faq-more', '.footer']
+    order: ['.first', '.lede', '.story', '.tile-yours', '.tile-left', '.facts', '.sources', '.faq', '.faq-more', '.footer']
   }
 ];
 
@@ -93,7 +94,7 @@ for (const layout of LAYOUTS) {
         waiting: document.querySelectorAll('.wait, .in, .band, [data-reveal].wait, [data-reveal].in').length,
         reveals: [...document.querySelectorAll('[data-reveal]')].map((el) => el.classList[0])
       }));
-      expect(state).toEqual({ html: '', focus: false, waiting: 0, reveals: ['lede', 'story-tile', 'tile-yours', 'tile-left', 'stores', 'facts', 'faq', 'footer'] });
+      expect(state).toEqual({ html: '', focus: false, waiting: 0, reveals: ['lede', 'story-tile', 'tile-yours', 'tile-left', 'stores', 'facts', 'sources', 'faq', 'footer'] });
 
       // every part, at the top and after scrolling to the end
       for (const at of ['top', 'end']) {
