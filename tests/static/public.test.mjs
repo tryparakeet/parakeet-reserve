@@ -258,9 +258,9 @@ test('index.html copy, verbatim', () => {
     'Tick what you already have, and it stays off every list until you untick it.',
     'Stores Walmart Kroger Target Aldi H-E-B Sprouts Whole Foods Trader Joe’s Meijer Wegmans Hy-Vee Albertsons',
     'Prices',
-    'We use the regular price for the whole pack you’d actually buy. Your total at the register may come out a little different.',
+    'We use the regular price for the whole pack you’d actually buy. At some stores we read a few prices and estimate the rest. Your total at the register may come out a little different.',
     'Recipes',
-    'The recipes come from food groups and home cooks who said yes to sharing them. Each one will show who made it and link to the original. None will be made by AI.',
+    'The recipes come from food and health groups who said yes to sharing them. Each one will show who made it and link to the original. None will be made by AI.',
     'Didn’t find your answer? Visit our support page', // its period follows the link's end (the markup is matched below)
     'Parakeet is an app in development. The plan prices are what you’d pay at launch.',
     'Contact: support.parakeet@gmail.com',
@@ -283,7 +283,7 @@ test('index.html copy, verbatim', () => {
     'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early. Nothing else.'
   ];
   for (const s of strings) assert.ok(text.includes(s), `index.html says: ${s}`);
-  for (const gone of ['5 dinners that fit your budget.', 'Yearly', 'Monthly', 'FREE WEEKS', 'Totals are estimates', 'cooked by a real person first', 'Some will come from food creators, and some will be tested recipes from the USDA.', "You're on the list.", 'Done', 'More soon', 'Real people will cook every recipe', 'Cheese quesadillas', 'Chicken wraps', '$58.12']) {
+  for (const gone of ['5 dinners that fit your budget.', 'Yearly', 'Monthly', 'FREE WEEKS', 'Totals are estimates', 'cooked by a real person first', 'Some will come from food creators, and some will be tested recipes from the USDA.', "You're on the list.", 'Done', 'More soon', 'Real people will cook every recipe', 'Cheese quesadillas', 'Chicken wraps', '$58.12', 'food groups and home cooks']) {
     assert.ok(!text.includes(gone), `index.html no longer says: ${gone}`);
   }
   assert.match(index, /<h1>What’s for dinner this week\?<\/h1>/);
