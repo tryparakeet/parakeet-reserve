@@ -15,7 +15,8 @@
 //   line 3 shot is S-393, S-375, S-1440 and S-1024); the questions with the boards' question open
 //   (Q-393 'Does it fit my family?', Q-375 'Do I need an account?', Q-1440 'Can it skip foods I don't
 //   eat?', Q-1024 'Does it help with leftovers?'); and the support line under the questions, every one
-//   closed (Q-end-393, with the line DESIGN.md §4 adds).
+//   closed (Q-end-393, with the line DESIGN.md §4 adds). SITE-10 adds 20: Prices and Recipes with the Recipes
+//   from tile under them, framed together (at 375 x 667, where they don't fit, also the tile alone, 21).
 // - An Android phone in Chrome at 412 x 915 and 360 x 800: the page at rest (the band has crossed), the
 //   email step with an address typed, the done line, and its questions with 'Is it on Android?' open; and
 //   from SITE-06 its eight questions with 'Can it remind me?' open (Q-412), and the support line under them.
@@ -86,14 +87,16 @@ async function scrollThrough(page) {
 
 // Where a part sits in the shot: in the middle of the room the window leaves it (under a computer's held
 // header, above a phone's pinned bar), or 12 px under the room's top where it is taller than the room.
+// Given a list of selectors, the parts are framed together, from the first one's top to the last one's bottom.
 function partScroll(page, selector) {
-  return page.evaluate((sel) => {
-    const part = [...document.querySelectorAll(sel)].find((el) => el.getClientRects().length > 0);
+  return page.evaluate((sels) => {
+    const parts = [].concat(sels).map((sel) => [...document.querySelectorAll(sel)].find((el) => el.getClientRects().length > 0));
     const top = document.querySelector('.top');
     const bar = document.querySelector('.cta');
     const roomTop = getComputedStyle(top).position === 'sticky' ? top.getBoundingClientRect().height : 0;
     const roomBottom = innerHeight - (getComputedStyle(bar).position === 'fixed' ? bar.getBoundingClientRect().height : 0);
-    const r = part.getBoundingClientRect();
+    const first = parts[0].getBoundingClientRect();
+    const r = { top: first.top, height: parts[parts.length - 1].getBoundingClientRect().bottom - first.top };
     const docTop = r.top + window.scrollY;
     const room = roomBottom - roomTop;
     return r.height <= room - 24 ? docTop - roomTop - (room - r.height) / 2 : docTop - roomTop - 12;
@@ -247,6 +250,14 @@ for (const size of SIZES) {
       await shot('08-stores');
       await part(page, '.facts');
       await shot('09-prices-recipes');
+      // SITE-10 §2.6: Prices and Recipes with the Recipes from tile under them
+      await part(page, ['.facts', '.sources']);
+      await shot('20-recipes-from');
+      if (size.more) {
+        // at 375 x 667 the two don't fit above the bar together: the tile itself too
+        await part(page, '.sources');
+        await shot('21-recipes-from-more');
+      }
       await faq(page, shot, '14-faq', 'How do I cancel?');
       await site06(page, shot, size);
       await scrollTo(page, await page.evaluate(() => document.documentElement.scrollHeight));
