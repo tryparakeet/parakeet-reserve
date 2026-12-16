@@ -41,6 +41,9 @@ const app = read('app.js');
 // from it (the CSP allows only 'self'), so it is the one http(s) URL allowed in public/.
 const APPLE_LINK = '<a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>';
 
+// Privacy's one link out (SITE-11 §1.4): the last words of Subscriptions., to RevenueCat's own privacy policy.
+const REVENUECAT_LINK = '<a href="https://www.revenuecat.com/privacy-policy">its own privacy policy</a>';
+
 // The other links off the site: 'Recipes from' (SITE-10 §2.3), the seven recipe sources that said yes to being
 // named on the site, in order of their dinners in the app, each a link to its own site that opens in a new tab.
 // Like Apple's, the page loads nothing from them.
@@ -83,11 +86,12 @@ test('no vh, dvh or lvh unit anywhere in public/ (svh only)', () => {
   }
 });
 
-test('no external URL in public/ but the one link to Apple on Support and the seven recipe sources on the home: no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
+test('no external URL in public/ but the one link to Apple on Support, the one to RevenueCat\'s privacy policy on Privacy (SITE-11 §1.4) and the seven recipe sources on the home: no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
   for (const f of textFiles) {
     let src = readFileSync(f, 'utf8');
     if (extname(f) === '.svg' || extname(f) === '.html') src = src.replace(/\sxmlns(:[a-z]+)?="[^"]*"/g, '');
     if (f === join(PUBLIC, 'support.html')) src = src.replace(APPLE_LINK, '');   // the first one only
+    if (f === join(PUBLIC, 'privacy.html')) src = src.replace(REVENUECAT_LINK, '');   // the first one only
     if (f === join(PUBLIC, 'index.html')) for (const source of SOURCES) src = src.replace(sourceLink(source), '');   // once each
     assert.doesNotMatch(src, /https?:\/\//, `${rel(f)} has an http(s) URL`);
     assert.doesNotMatch(src, /(src|href|action|poster|content)=["']\/\//i, `${rel(f)} has a protocol-relative URL`);
@@ -381,33 +385,50 @@ test('privacy.html: the cookie, the retention, the one email, never shared or so
 
 // The privacy page's part about the app (SITE-01 §4, Umyt's words, Nov 17), in the page's style: its heading
 // (P-393 makes each bold lead-in a heading over its part), the page's ’ for each apostrophe, after the page's own
-// parts and before Deletion.
-const IN_THE_APP = 'The app counts what people do in it, so we can see what works and fix what doesn’t: setup’s pages, a week built, the list opened and ticked, a price typed, a dinner marked cooked, a thumb, a swap, the grocery day, My Kitchen opened, an item marked gone or past its date, whether reminders are allowed, the paywall and the free week. Each count carries a random id the app makes when it’s installed. Some also carry the store chain, the first three digits of the ZIP code, the household’s size, the diet, the budget, the week’s estimated total, which dinners were picked and which grocery item a count is about. When you tell us your store, a food you skip or a way you cook is missing, we count the pick from our list, and for a store the first three digits of the ZIP code; nothing you type is sent. It never sends a name, an email, your exact location or full ZIP code, the phone’s identifiers, your notes, your own list items or the prices you type. Your notes, your lists and the prices you type stay on your phone. The counts are stored on Netlify, in the United States, and kept 2 years, then deleted.';
+// parts and before Subscriptions. SITE-11 §1 brings it to BEACON.md §3, note by note and value by value, and
+// says the counts, not the app as a whole, never carry the phone's identifiers.
+const IN_THE_APP = 'The app counts what people do in it, so we can see what works and fix what doesn’t: the app opened, setup’s pages, a week built, a recipe opened, a dish looked up on its source or the web, the list opened and ticked, a price typed, a dinner marked cooked, a thumb, a swap, a dinner hidden, the grocery day, My Kitchen opened, an item marked gone or past its date, whether reminders are allowed, the paywall, the plans, the free week or a code’s free time, a paid plan started and a restore. Each count carries a random id the app makes when it’s installed, the time and the app’s version. Some also carry the store chain, the first three digits of the ZIP code, the household’s size, the diet, the budget, how many nights, the week’s estimated total, which dinners were picked, the plan, the week, night, dinner or grocery item a count is about, the screen that opened the paywall or the plans, the day the grocery day moved to, how many foods What’s left shows and, for a food marked gone, how many days it kept and had left. When you tell us your store, a food you skip or a way you cook is missing, we count the pick from our list, and for a store the first three digits of the ZIP code; nothing you type is sent. The counts never carry a name, an email, your exact location or full ZIP code, the phone’s identifiers, your notes, your own list items or the prices you type. Your notes, your lists and the prices you type stay on your phone. The counts are stored on Netlify, in the United States, and kept 2 years, then deleted.';
 
-test('privacy.html: each part under its heading; the part about the app, word for word, after Where. and before Deletion.', () => {
+// The part about subscriptions (SITE-11 §1.4, the brief's words, with the page's ’): after In the app., before
+// Deletion., its last words a link to RevenueCat's own privacy policy.
+const SUBSCRIPTIONS = 'Apple takes the payment for a plan, and we never see your card or your Apple Account. To know whether you have a plan, the app uses RevenueCat, a subscription service. The app sends it nothing about you: no name, no email and no location. RevenueCat gets your purchases from Apple under an id it makes itself. Its code also sends the id Apple gives your iPhone for our apps, which isn’t the advertising id, and with a purchase, that the app hasn’t asked to track you, which it never does. RevenueCat keeps these under its own privacy policy.';
+
+// Deletion (SITE-11 §1.5, the main session's words with Umyt's yes, Dec 16): the support address, then how to have
+// the purchase record deleted at RevenueCat.
+const DELETION = 'Any address or id is deleted on request, at any time: support.parakeet@gmail.com. To have your purchase record deleted at RevenueCat, delete the app first, since it starts a new record whenever it opens, then send us the order ID from Apple’s receipt email. This doesn’t cancel your plan. You cancel it in your iPhone’s Settings.';
+
+test('privacy.html: each part under its heading; the part about the app, word for word, after Where. and before Subscriptions.', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   assert.ok(main, 'the main');
   const blocks = [...main[1].matchAll(/<(h1|h2|p)( class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1] + (m[2] || ''), m[3]]);
-  assert.deepEqual(blocks.map((b) => b[0]), ['h1', ...Array(7).fill(['h2', 'p']).flat(), 'p class="legal-sign-off"'], 'the title, seven headings each over its part, then the closing line');
-  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['What this page collects.', 'Why.', 'What is not collected.', 'How long.', 'Where.', 'In the app.', 'Deletion.']);
+  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', ...Array(8).fill(['h2', 'p']).flat(), 'p class="legal-sign-off"'], 'the title, its date, eight headings each over its part, then the closing line');
+  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['What this page collects.', 'Why.', 'What is not collected.', 'How long.', 'Where.', 'In the app.', 'Subscriptions.', 'Deletion.']);
   assert.equal(main[1].replace(/<(h1|h2|p)( class="[^"]+")?>[\s\S]*?<\/\1>/g, '').trim(), '', 'nothing else in the main');
   assert.doesNotMatch(main[1], /<b>/, 'no bold lead-in left');
-  const app = blocks[12][1];
-  assert.equal(blocks[11][1], 'In the app.');
+  const app = blocks[13][1];
+  assert.equal(blocks[12][1], 'In the app.');
   assert.equal(textOf(app), IN_THE_APP);
   assert.doesNotMatch(app, /</, 'no tag inside');
   assert.doesNotMatch(app, /'/, 'no straight apostrophe: the page uses ’');
   assert.equal(count(/In the app\./g, privacy), 1);
+  assert.ok(!app.includes('It never sends'), 'the counts, not the app, never carry the phone’s identifiers');
+  assert.equal(blocks[14][1], 'Subscriptions.');
+  assert.equal(blocks[15][1].replace(/<[^>]+>/g, ''), SUBSCRIPTIONS);
+  assert.equal(blocks[15][1].replace(/<a href="https:\/\/www\.revenuecat\.com\/privacy-policy">its own privacy policy<\/a>\.$/, ''), SUBSCRIPTIONS.replace(/its own privacy policy\.$/, ''), 'its last words, and only they, link to RevenueCat\'s privacy policy');
+  assert.equal(count(/<a href="https:\/\/www\.revenuecat\.com\/privacy-policy">/g, privacy), 1);
+  assert.equal(blocks[16][1], 'Deletion.');
 });
 
 // Privacy, word for word: today's words with SITE-03 §2's three edits for Android (the buttons and the email in
 // What this page collects., Why. in its corrected wording, the Android addresses in How long.), and the boards' ’
-// for each apostrophe. Deletion keeps the support address as a link.
-test('privacy.html: word for word, with SITE-03 §2\'s three Android edits', () => {
+// for each apostrophe. Deletion keeps the support address as a link. SITE-11 §1: the date under the title, as Terms
+// has one, Subscriptions. after In the app., and Deletion's line on RevenueCat.
+test('privacy.html: word for word, with SITE-03 §2\'s three Android edits and SITE-11\'s date, subscriptions and deletion', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   assert.deepEqual([...main[1].matchAll(/<(h1|h2|p)(?: class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Privacy'],
+    ['p', 'Last updated: December 16, 2026.'],
     ['h2', 'What this page collects.'],
     ['p', 'A random id in a cookie named pk_v, kept 90 days, so one visitor is not counted twice. Event rows: the page viewed, which buttons were tapped (Reserve, Yearly, Monthly, and on an Android phone, Android’s), whether the plan price came into view, seconds on the page, the utm tags in the link, the website the link was opened from, the device type, the browser’s identification string, and whether the page opened inside the TikTok, Instagram or Facebook app. An email address and the plan picked, or Android, only if an email is typed in.'],
     ['h2', 'Why.'],
@@ -420,11 +441,13 @@ test('privacy.html: word for word, with SITE-03 §2\'s three Android edits', () 
     ['p', 'The page and its counter run on Netlify; the data is stored there, in the United States.'],
     ['h2', 'In the app.'],
     ['p', IN_THE_APP],
+    ['h2', 'Subscriptions.'],
+    ['p', SUBSCRIPTIONS],
     ['h2', 'Deletion.'],
-    ['p', 'Any address or id is deleted on request, at any time: support.parakeet@gmail.com.'],
+    ['p', DELETION],
     ['p', 'Parakeet is an app in development. Nothing is charged on this page.']
   ]);
-  assert.match(main[1], /<p>Any address or id is deleted on request, at any time: <a href="mailto:support\.parakeet@gmail\.com">support\.parakeet@gmail\.com<\/a>\.<\/p>/, 'Deletion: the address, a link');
+  assert.match(main[1], /<p>Any address or id is deleted on request, at any time: <a href="mailto:support\.parakeet@gmail\.com">support\.parakeet@gmail\.com<\/a>\. To have your purchase record deleted at RevenueCat, [^<]*<\/p>/, 'Deletion: the address, a link, then RevenueCat\'s line with no tag');
   assert.doesNotMatch(main[1], /'/, 'no straight apostrophe: the boards\' ’');
   assert.doesNotMatch(main[1], /, and to send one email/, 'Why. in SITE-03\'s corrected wording, one "and" fewer');
 });
