@@ -44,8 +44,10 @@ const APPLE_LINK = '<a href="https://reportaproblem.apple.com">reportaproblem.ap
 // Terms' one link out (SITE-12 §1.3): the name of Apple's standard license, to the license itself.
 const EULA_LINK = '<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Licensed Application End User License Agreement</a>';
 
-// Privacy's one link out (SITE-11 §1.4): the last words of Subscriptions., to RevenueCat's own privacy policy.
-const REVENUECAT_LINK = '<a href="https://www.revenuecat.com/privacy-policy">its own privacy policy</a>';
+// Privacy's one link out (SITE-11 §1.4; SITE-12, Umyt's answer 4): in the last words of Subscriptions., to
+// RevenueCat's Data Processing Addendum, the terms it keeps the purchase records under, in place of its
+// privacy policy.
+const REVENUECAT_LINK = '<a href="https://www.revenuecat.com/dpa">its data processing terms</a>';
 
 // The other links off the site: 'Recipes from' (SITE-10 §2.3), the seven recipe sources that said yes to being
 // named on the site, in order of their dinners in the app, each a link to its own site that opens in a new tab.
@@ -89,7 +91,7 @@ test('no vh, dvh or lvh unit anywhere in public/ (svh only)', () => {
   }
 });
 
-test('no external URL in public/ but the one link to Apple on Support, the one to Apple\'s license on Terms (SITE-12 §1.3), the one to RevenueCat\'s privacy policy on Privacy (SITE-11 §1.4) and the seven recipe sources on the home: no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
+test('no external URL in public/ but the one link to Apple on Support, the one to Apple\'s license on Terms (SITE-12 §1.3), the one to RevenueCat\'s data processing terms on Privacy (SITE-11 §1.4, SITE-12) and the seven recipe sources on the home: no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
   for (const f of textFiles) {
     let src = readFileSync(f, 'utf8');
     if (extname(f) === '.svg' || extname(f) === '.html') src = src.replace(/\sxmlns(:[a-z]+)?="[^"]*"/g, '');
@@ -395,18 +397,22 @@ const IN_THE_APP = 'The app counts what people do in it, so we can see what work
 
 // The part about subscriptions (SITE-11 §1.4, the brief's words, with the page's ’): after In the app., before
 // Deletion., its last words a link to RevenueCat's own privacy policy.
-const SUBSCRIPTIONS = 'Apple takes the payment for a plan, and we never see your card or your Apple Account. To know whether you have a plan, the app uses RevenueCat, a subscription service. The app sends it nothing about you: no name, no email and no location. RevenueCat gets your purchases from Apple under an id it makes itself. Its code also sends the id Apple gives your iPhone for our apps, which isn’t the advertising id, and with a purchase, that the app hasn’t asked to track you, which it never does. RevenueCat keeps these under its own privacy policy.';
+const SUBSCRIPTIONS = 'Apple takes the payment for a plan, and we never see your card or your Apple Account. To know whether you have a plan, the app uses RevenueCat, a subscription service. The app sends it nothing about you: no name, no email and no location. RevenueCat gets your purchases from Apple under an id it makes itself. Its code also sends the id Apple gives your iPhone for our apps, which isn’t the advertising id, and with a purchase, that the app hasn’t asked to track you, which it never does. RevenueCat keeps these under its data processing terms with us.';
+
+// Outside services. (SITE-12 §2, Umyt's words of Dec 16): who keeps the data for us and under what, after
+// Subscriptions. and before Deletion., with no tag inside.
+const OUTSIDE = 'Two outside services keep your data for us: Netlify, which stores the website’s counts and email addresses and the app’s counts, and RevenueCat, which keeps the purchase records. Each uses it to run its service for us, under its data processing terms with us, which protect it at least as well as this page does. Emails between you and us go through Gmail, Google’s email service, under Google’s own privacy policy.';
 
 // Deletion (SITE-11 §1.5, the main session's words with Umyt's yes, Dec 16): the support address, then how to have
 // the purchase record deleted at RevenueCat.
 const DELETION = 'Any address or id is deleted on request, at any time: support.parakeet@gmail.com. To have your purchase record deleted at RevenueCat, delete the app first, since it starts a new record whenever it opens, then send us the order ID from Apple’s receipt email. This doesn’t cancel your plan. You cancel it in your iPhone’s Settings.';
 
-test('privacy.html: each part under its heading; the part about the app, word for word, after Where. and before Subscriptions.', () => {
+test('privacy.html: each part under its heading; the part about the app, word for word, after Where. and before Subscriptions.; Outside services. after Subscriptions. and before Deletion.', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   assert.ok(main, 'the main');
   const blocks = [...main[1].matchAll(/<(h1|h2|p)( class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1] + (m[2] || ''), m[3]]);
-  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', ...Array(8).fill(['h2', 'p']).flat(), 'p class="legal-sign-off"'], 'the title, its date, eight headings each over its part, then the closing line');
-  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['What this page collects.', 'Why.', 'What is not collected.', 'How long.', 'Where.', 'In the app.', 'Subscriptions.', 'Deletion.']);
+  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', ...Array(9).fill(['h2', 'p']).flat(), 'p class="legal-sign-off"'], 'the title, its date, nine headings each over its part, then the closing line');
+  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['What this page collects.', 'Why.', 'What is not collected.', 'How long.', 'Where.', 'In the app.', 'Subscriptions.', 'Outside services.', 'Deletion.']);
   assert.equal(main[1].replace(/<(h1|h2|p)( class="[^"]+")?>[\s\S]*?<\/\1>/g, '').trim(), '', 'nothing else in the main');
   assert.doesNotMatch(main[1], /<b>/, 'no bold lead-in left');
   const app = blocks[13][1];
@@ -418,16 +424,24 @@ test('privacy.html: each part under its heading; the part about the app, word fo
   assert.ok(!app.includes('It never sends'), 'the counts, not the app, never carry the phone’s identifiers');
   assert.equal(blocks[14][1], 'Subscriptions.');
   assert.equal(blocks[15][1].replace(/<[^>]+>/g, ''), SUBSCRIPTIONS);
-  assert.equal(blocks[15][1].replace(/<a href="https:\/\/www\.revenuecat\.com\/privacy-policy">its own privacy policy<\/a>\.$/, ''), SUBSCRIPTIONS.replace(/its own privacy policy\.$/, ''), 'its last words, and only they, link to RevenueCat\'s privacy policy');
-  assert.equal(count(/<a href="https:\/\/www\.revenuecat\.com\/privacy-policy">/g, privacy), 1);
-  assert.equal(blocks[16][1], 'Deletion.');
+  assert.equal(blocks[15][1].replace(/<a href="https:\/\/www\.revenuecat\.com\/dpa">its data processing terms<\/a> with us\.$/, ''), SUBSCRIPTIONS.replace(/its data processing terms with us\.$/, ''), 'its words "its data processing terms", and only they, link to RevenueCat\'s Data Processing Addendum');
+  assert.equal(count(/<a href="https:\/\/www\.revenuecat\.com\/dpa">/g, privacy), 1);
+  assert.doesNotMatch(privacy, /revenuecat\.com\/privacy-policy|its own privacy policy/, 'the old link and its words are gone');
+  assert.equal(blocks[16][1], 'Outside services.');
+  assert.equal(blocks[17][1], OUTSIDE);
+  assert.doesNotMatch(blocks[17][1], /</, 'no tag inside');
+  assert.doesNotMatch(blocks[17][1], /\bonly\b/, 'claims nothing more than the processors\' terms promise');
+  assert.equal(count(/Outside services\./g, privacy), 1);
+  assert.equal(blocks[18][1], 'Deletion.');
 });
 
 // Privacy, word for word: today's words with SITE-03 §2's three edits for Android (the buttons and the email in
 // What this page collects., Why. in its corrected wording, the Android addresses in How long.), and the boards' ’
 // for each apostrophe. Deletion keeps the support address as a link. SITE-11 §1: the date under the title, as Terms
-// has one, Subscriptions. after In the app., and Deletion's line on RevenueCat.
-test('privacy.html: word for word, with SITE-03 §2\'s three Android edits and SITE-11\'s date, subscriptions and deletion', () => {
+// has one, Subscriptions. after In the app., and Deletion's line on RevenueCat. SITE-12 §2: Outside services.
+// between Subscriptions. and Deletion., the date it was built, and Subscriptions.' last words on RevenueCat's
+// data processing terms (Umyt's answer 4).
+test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, and SITE-12\'s date, outside services and Subscriptions.\' last words', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   assert.deepEqual([...main[1].matchAll(/<(h1|h2|p)(?: class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], plain(m[2])]), [
@@ -447,6 +461,8 @@ test('privacy.html: word for word, with SITE-03 §2\'s three Android edits and S
     ['p', IN_THE_APP],
     ['h2', 'Subscriptions.'],
     ['p', SUBSCRIPTIONS],
+    ['h2', 'Outside services.'],
+    ['p', OUTSIDE],
     ['h2', 'Deletion.'],
     ['p', DELETION],
     ['p', 'Parakeet is an app in development. Nothing is charged on this page.']
