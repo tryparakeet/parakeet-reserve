@@ -41,8 +41,13 @@ const app = read('app.js');
 // from it (the CSP allows only 'self'), so it is the one http(s) URL allowed in public/.
 const APPLE_LINK = '<a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>';
 
-// Privacy's one link out (SITE-11 §1.4): the last words of Subscriptions., to RevenueCat's own privacy policy.
-const REVENUECAT_LINK = '<a href="https://www.revenuecat.com/privacy-policy">its own privacy policy</a>';
+// Terms' one link out (SITE-12 §1.3): the name of Apple's standard license, to the license itself.
+const EULA_LINK = '<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Licensed Application End User License Agreement</a>';
+
+// Privacy's one link out (SITE-11 §1.4; SITE-12, Umyt's answer 4): in the last words of Subscriptions., to
+// RevenueCat's Data Processing Addendum, the terms it keeps the purchase records under, in place of its
+// privacy policy.
+const REVENUECAT_LINK = '<a href="https://www.revenuecat.com/dpa">its data processing terms</a>';
 
 // The other links off the site: 'Recipes from' (SITE-10 §2.3), the seven recipe sources that said yes to being
 // named on the site, in order of their dinners in the app, each a link to its own site that opens in a new tab.
@@ -86,11 +91,12 @@ test('no vh, dvh or lvh unit anywhere in public/ (svh only)', () => {
   }
 });
 
-test('no external URL in public/ but the one link to Apple on Support, the one to RevenueCat\'s privacy policy on Privacy (SITE-11 §1.4) and the seven recipe sources on the home: no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
+test('no external URL in public/ but the one link to Apple on Support, the one to Apple\'s license on Terms (SITE-12 §1.3), the one to RevenueCat\'s data processing terms on Privacy (SITE-11 §1.4, SITE-12) and the seven recipe sources on the home: no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
   for (const f of textFiles) {
     let src = readFileSync(f, 'utf8');
     if (extname(f) === '.svg' || extname(f) === '.html') src = src.replace(/\sxmlns(:[a-z]+)?="[^"]*"/g, '');
     if (f === join(PUBLIC, 'support.html')) src = src.replace(APPLE_LINK, '');   // the first one only
+    if (f === join(PUBLIC, 'terms.html')) src = src.replace(EULA_LINK, '');   // the first one only
     if (f === join(PUBLIC, 'privacy.html')) src = src.replace(REVENUECAT_LINK, '');   // the first one only
     if (f === join(PUBLIC, 'index.html')) for (const source of SOURCES) src = src.replace(sourceLink(source), '');   // once each
     assert.doesNotMatch(src, /https?:\/\//, `${rel(f)} has an http(s) URL`);
@@ -391,18 +397,22 @@ const IN_THE_APP = 'The app counts what people do in it, so we can see what work
 
 // The part about subscriptions (SITE-11 §1.4, the brief's words, with the page's ’): after In the app., before
 // Deletion., its last words a link to RevenueCat's own privacy policy.
-const SUBSCRIPTIONS = 'Apple takes the payment for a plan, and we never see your card or your Apple Account. To know whether you have a plan, the app uses RevenueCat, a subscription service. The app sends it nothing about you: no name, no email and no location. RevenueCat gets your purchases from Apple under an id it makes itself. Its code also sends the id Apple gives your iPhone for our apps, which isn’t the advertising id, and with a purchase, that the app hasn’t asked to track you, which it never does. RevenueCat keeps these under its own privacy policy.';
+const SUBSCRIPTIONS = 'Apple takes the payment for a plan, and we never see your card or your Apple Account. To know whether you have a plan, the app uses RevenueCat, a subscription service. The app sends it nothing about you: no name, no email and no location. RevenueCat gets your purchases from Apple under an id it makes itself. Its code also sends the id Apple gives your iPhone for our apps, which isn’t the advertising id, and with a purchase, that the app hasn’t asked to track you, which it never does. RevenueCat keeps these under its data processing terms with us.';
+
+// Outside services. (SITE-12 §2, Umyt's words of Dec 16): who keeps the data for us and under what, after
+// Subscriptions. and before Deletion., with no tag inside.
+const OUTSIDE = 'Two outside services keep your data for us: Netlify, which stores the website’s counts and email addresses and the app’s counts, and RevenueCat, which keeps the purchase records. Each uses it to run its service for us, under its data processing terms with us, which protect it at least as well as this page does. Emails between you and us go through Gmail, Google’s email service, under Google’s own privacy policy.';
 
 // Deletion (SITE-11 §1.5, the main session's words with Umyt's yes, Dec 16): the support address, then how to have
 // the purchase record deleted at RevenueCat.
 const DELETION = 'Any address or id is deleted on request, at any time: support.parakeet@gmail.com. To have your purchase record deleted at RevenueCat, delete the app first, since it starts a new record whenever it opens, then send us the order ID from Apple’s receipt email. This doesn’t cancel your plan. You cancel it in your iPhone’s Settings.';
 
-test('privacy.html: each part under its heading; the part about the app, word for word, after Where. and before Subscriptions.', () => {
+test('privacy.html: each part under its heading; the part about the app, word for word, after Where. and before Subscriptions.; Outside services. after Subscriptions. and before Deletion.', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   assert.ok(main, 'the main');
   const blocks = [...main[1].matchAll(/<(h1|h2|p)( class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1] + (m[2] || ''), m[3]]);
-  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', ...Array(8).fill(['h2', 'p']).flat(), 'p class="legal-sign-off"'], 'the title, its date, eight headings each over its part, then the closing line');
-  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['What this page collects.', 'Why.', 'What is not collected.', 'How long.', 'Where.', 'In the app.', 'Subscriptions.', 'Deletion.']);
+  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', ...Array(9).fill(['h2', 'p']).flat(), 'p class="legal-sign-off"'], 'the title, its date, nine headings each over its part, then the closing line');
+  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['What this page collects.', 'Why.', 'What is not collected.', 'How long.', 'Where.', 'In the app.', 'Subscriptions.', 'Outside services.', 'Deletion.']);
   assert.equal(main[1].replace(/<(h1|h2|p)( class="[^"]+")?>[\s\S]*?<\/\1>/g, '').trim(), '', 'nothing else in the main');
   assert.doesNotMatch(main[1], /<b>/, 'no bold lead-in left');
   const app = blocks[13][1];
@@ -414,16 +424,24 @@ test('privacy.html: each part under its heading; the part about the app, word fo
   assert.ok(!app.includes('It never sends'), 'the counts, not the app, never carry the phone’s identifiers');
   assert.equal(blocks[14][1], 'Subscriptions.');
   assert.equal(blocks[15][1].replace(/<[^>]+>/g, ''), SUBSCRIPTIONS);
-  assert.equal(blocks[15][1].replace(/<a href="https:\/\/www\.revenuecat\.com\/privacy-policy">its own privacy policy<\/a>\.$/, ''), SUBSCRIPTIONS.replace(/its own privacy policy\.$/, ''), 'its last words, and only they, link to RevenueCat\'s privacy policy');
-  assert.equal(count(/<a href="https:\/\/www\.revenuecat\.com\/privacy-policy">/g, privacy), 1);
-  assert.equal(blocks[16][1], 'Deletion.');
+  assert.equal(blocks[15][1].replace(/<a href="https:\/\/www\.revenuecat\.com\/dpa">its data processing terms<\/a> with us\.$/, ''), SUBSCRIPTIONS.replace(/its data processing terms with us\.$/, ''), 'its words "its data processing terms", and only they, link to RevenueCat\'s Data Processing Addendum');
+  assert.equal(count(/<a href="https:\/\/www\.revenuecat\.com\/dpa">/g, privacy), 1);
+  assert.doesNotMatch(privacy, /revenuecat\.com\/privacy-policy|its own privacy policy/, 'the old link and its words are gone');
+  assert.equal(blocks[16][1], 'Outside services.');
+  assert.equal(blocks[17][1], OUTSIDE);
+  assert.doesNotMatch(blocks[17][1], /</, 'no tag inside');
+  assert.doesNotMatch(blocks[17][1], /\bonly\b/, 'claims nothing more than the processors\' terms promise');
+  assert.equal(count(/Outside services\./g, privacy), 1);
+  assert.equal(blocks[18][1], 'Deletion.');
 });
 
 // Privacy, word for word: today's words with SITE-03 §2's three edits for Android (the buttons and the email in
 // What this page collects., Why. in its corrected wording, the Android addresses in How long.), and the boards' ’
 // for each apostrophe. Deletion keeps the support address as a link. SITE-11 §1: the date under the title, as Terms
-// has one, Subscriptions. after In the app., and Deletion's line on RevenueCat.
-test('privacy.html: word for word, with SITE-03 §2\'s three Android edits and SITE-11\'s date, subscriptions and deletion', () => {
+// has one, Subscriptions. after In the app., and Deletion's line on RevenueCat. SITE-12 §2: Outside services.
+// between Subscriptions. and Deletion., the date it was built, and Subscriptions.' last words on RevenueCat's
+// data processing terms (Umyt's answer 4).
+test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, and SITE-12\'s date, outside services and Subscriptions.\' last words', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   assert.deepEqual([...main[1].matchAll(/<(h1|h2|p)(?: class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], plain(m[2])]), [
@@ -443,6 +461,8 @@ test('privacy.html: word for word, with SITE-03 §2\'s three Android edits and S
     ['p', IN_THE_APP],
     ['h2', 'Subscriptions.'],
     ['p', SUBSCRIPTIONS],
+    ['h2', 'Outside services.'],
+    ['p', OUTSIDE],
     ['h2', 'Deletion.'],
     ['p', DELETION],
     ['p', 'Parakeet is an app in development. Nothing is charged on this page.']
@@ -452,9 +472,9 @@ test('privacy.html: word for word, with SITE-03 §2\'s three Android edits and S
   assert.doesNotMatch(main[1], /, and to send one email/, 'Why. in SITE-03\'s corrected wording, one "and" fewer');
 });
 
-test('terms.html: in development, launch prices, nothing charged, the address', () => {
+test('terms.html: in development, the plans and their prices, nothing charged on the page, the address', () => {
   const text = textOf(terms);
-  for (const s of ['in development', 'launch', 'Nothing is charged', '$29.99', '$9.99', 'support.parakeet@gmail.com', 'Apple']) {
+  for (const s of ['in development', 'launch', 'Nothing is sold or charged', '$29.99', '$9.99', 'support.parakeet@gmail.com', 'Apple']) {
     assert.ok(text.includes(s), `terms says: ${s}`);
   }
   assert.match(terms, /<link rel="stylesheet" href="\/styles\.css">/);
@@ -462,29 +482,60 @@ test('terms.html: in development, launch prices, nothing charged, the address', 
   pageFooter(terms, 'terms');
 });
 
-// Terms, word for word: today's words with SITE-03 §2's two sentences on the Android addresses, as Privacy has
-// them, right after the launch email's sentence (SITE-04 §6.8 #4), and the day they went in. No headings.
-test('terms.html: word for word, with SITE-03 §2\'s two Android sentences after the launch email\'s', () => {
+// Terms in five parts (SITE-12 §1.2), each an h2 over its paragraphs, as Privacy has them: the app, under
+// Apple's standard license; the plans; the prices; the reservation page; the questions.
+test('terms.html: the title, its date, then five headings in order, each over its part, and nothing else', () => {
+  const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(terms);
+  assert.ok(main, 'the main');
+  const blocks = [...main[1].matchAll(/<(h1|h2|p)>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', 'h2', 'p', 'h2', 'p', 'p', 'p', 'p', 'p', 'p', 'h2', 'p', 'h2', 'p', 'p', 'h2', 'p'], 'the title, its date, then each heading over its paragraphs');
+  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['The app.', 'Plans.', 'Prices in the app.', 'The reservation page.', 'Questions.']);
+  assert.equal(main[1].replace(/<(h1|h2|p)>[\s\S]*?<\/\1>/g, '').trim(), '', 'nothing else in the main');
+});
+
+// The app's part links the name of Apple's license, and only it, to the license (SITE-12 §1.3), in the page's
+// own link style: a plain link, as Privacy's link to RevenueCat is, with no class and no new tab.
+test('terms.html: The app.\'s words link Apple\'s Licensed Application End User License Agreement, once, as written', () => {
+  const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(terms)[1];
+  assert.equal(terms.split(EULA_LINK).length, 2, 'the one link to Apple\'s license, as written');
+  assert.equal(count(/<a /g, main), 2, 'two links in the main: Apple\'s license and the address');
+  assert.match(main, new RegExp('<h2>The app\\.</h2>\\n  <p>These terms are for the Parakeet app on iPhone\\. Apple’s standard license for apps, its ' + EULA_LINK.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ', applies to the app, together with these terms\\.</p>'), 'the link sits on those words in The app.');
+});
+
+// Terms, word for word (SITE-12 §1, with Umyt's answers of Dec 16): the date it was built; The app. under
+// Apple's license; Plans. from the page's own plan paragraphs, with the app's "free week" for "free trial";
+// the prices; the reservation page as it stood, with "The page is provided as is." at the end of its first
+// paragraph and the email paragraph word for word; and the address as a link.
+test('terms.html: word for word, in its five parts (SITE-12 §1)', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(terms);
   assert.ok(main, 'the main');
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   const blocks = /<(h1|h2|p)>([\s\S]*?)<\/\1>/g;
   assert.deepEqual([...main[1].matchAll(blocks)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Terms'],
-    ['p', 'Last updated: November 26, 2026.'],
-    ['p', 'Parakeet is an app in development. This page describes it before launch. Nothing is sold on this page. Nothing is charged: no payment is taken and no card is asked for.'],
-    ['p', 'The prices shown are launch prices: $29.99 a year for Yearly, $9.99 a month for Monthly. Reserving on this page holds two free weeks (14 days) on the yearly plan at launch, delivered as an App Store offer code in the launch email. The standard launch trial is 7 days. Monthly has no free weeks and starts at launch. Billing is through Apple; cancel anytime in Settings. Nothing is charged on this page. Reserving a plan here creates no subscription and no obligation; it only tells us which plan you would start with.'],
-    ['p', 'Payment is charged to your Apple Account when you confirm the purchase. With the free trial, the first charge comes when the trial ends, unless you cancel at least 24 hours before it ends.'],
+    ['p', 'Last updated: December 16, 2026.'],
+    ['h2', 'The app.'],
+    ['p', 'These terms are for the Parakeet app on iPhone. Apple’s standard license for apps, its Licensed Application End User License Agreement, applies to the app, together with these terms.'],
+    ['h2', 'Plans.'],
+    ['p', 'Parakeet needs a plan. Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. Billing is through Apple.'],
+    ['p', 'Payment is charged to your Apple Account when you confirm the purchase. With the free week, the first charge comes when it ends, unless you cancel at least 24 hours before it ends.'],
     ['p', 'Your subscription renews automatically at the end of each year or month, unless you cancel at least 24 hours before the period ends. The renewal is charged to your Apple Account in the 24 hours before the period ends.'],
-    ['p', 'You can cancel anytime in your iPhone’s Settings: tap your name, then Subscriptions. You keep Parakeet until the end of the period you paid for, or the end of your trial.'],
-    ['p', 'If you buy a plan during your free trial, the rest of the trial ends.'],
+    ['p', 'You can cancel anytime in your iPhone’s Settings: tap your name, then Subscriptions. You keep Parakeet until the end of the period you paid for, or the end of your free week.'],
+    ['p', 'If a plan you buy during your free week starts right away, the rest of the free week ends.'],
     ['p', 'Refunds are handled by Apple, not by us. You can ask Apple for one at reportaproblem.apple.com.'],
+    ['h2', 'Prices in the app.'],
+    ['p', 'Grocery totals in the app add up estimates of regular shelf prices, never sale prices, and any prices you type in yourself. They don’t include tax and can differ from what a store charges on the day. Parakeet isn’t affiliated with or endorsed by any store.'],
+    ['h2', 'The reservation page.'],
+    ['p', 'Before launch, this site lets you reserve a plan. Nothing is sold or charged on this page: no payment is taken and no card is asked for. Reserving a plan here creates no subscription and no obligation; it only tells us which plan you would start with. Reserving holds two free weeks (14 days) on the yearly plan at launch, delivered as an App Store offer code in the launch email. Monthly has no free weeks and starts at launch. The launch date and the prices may change before launch. The page is provided as is.'],
     ['p', 'An email address left on this page is used for one email, on launch day, and nothing else. An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. Replying to that email, or writing to the address below, removes it.'],
-    ['p', 'Grocery totals shown in the app are estimates from regular shelf prices and can differ from what a store charges on the day.'],
-    ['p', 'The page is provided as is. The launch date and the prices may change before launch. Questions: support.parakeet@gmail.com.']
+    ['h2', 'Questions.'],
+    ['p', 'Write to us at support.parakeet@gmail.com.']
   ]);
-  assert.equal(main[1].replace(blocks, '').trim(), '', 'nothing else in the main');
-  assert.match(main[1], /Questions: <a href="mailto:support\.parakeet@gmail\.com">support\.parakeet@gmail\.com<\/a>\.<\/p>/, 'the address, a link');
+  assert.match(main[1], /<p>Write to us at <a href="mailto:support\.parakeet@gmail\.com">support\.parakeet@gmail\.com<\/a>\.<\/p>/, 'the address, a link, as the old last paragraph linked it');
+  assert.doesNotMatch(main[1], /'/, 'no straight apostrophe: the page uses ’');
+  assert.doesNotMatch(main[1], /trial/, 'the app\'s "free week", never "free trial"');
+  assert.doesNotMatch(main[1], /This page describes it before launch/, 'the old first paragraph is gone; the footer keeps "app in development"');
+  assert.match(terms, /<footer class="footer">\n  <p>Parakeet is an app in development\. The plan prices are what you’d pay at launch\.<\/p>/, 'the footer as it was');
   assert.ok(textOf(privacy).includes('An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else.'), 'the same two sentences as Privacy\'s');
 });
 
