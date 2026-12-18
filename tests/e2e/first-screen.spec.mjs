@@ -833,8 +833,9 @@ test('on a phone the first screen\'s pictures (the icon, the bezel, the three sc
   }));
   expect(loading.first, 'the first screen\'s pictures load at once').toEqual([null, null, null, null, null]);
   expect(loading.below, 'the story\'s and the price\'s stills and bezels load lazily').toEqual(Array(7).fill('lazy'));
-  // nothing render-blocking beyond the one stylesheet: the one script is deferred
-  const blocking = await page.evaluate(() => [...document.querySelectorAll('head script:not([defer]):not([async]), link[rel="stylesheet"]')].map((n) => n.getAttribute('src') || n.getAttribute('href')));
+  // nothing render-blocking beyond the one stylesheet: the one script is deferred (the JSON-LD block is data,
+  // never run, so it blocks nothing; SITE-14)
+  const blocking = await page.evaluate(() => [...document.querySelectorAll('head script:not([defer]):not([async]):not([type="application/ld+json"]), link[rel="stylesheet"]')].map((n) => n.getAttribute('src') || n.getAttribute('href')));
   expect(blocking).toEqual(['/styles.css']);
 });
 
