@@ -42,6 +42,8 @@ The e2e needs a Playwright Chromium matching 1.56.1 at `PLAYWRIGHT_BROWSERS_PATH
 
 Netlify site `tryparakeet` → `https://tryparakeet.netlify.app`, production branch `main`, no custom domain. `netlify.toml` sets `publish = "public"`, the functions dir, esbuild, Node 22 and `NPM_FLAGS = "--omit=dev"` (Playwright is never installed on Netlify). If the site name is taken, pick another and change `SITE_ORIGINS` in `netlify/functions/event.mjs` (one line); branch and deploy-preview URLs are allowed through `URL` / `DEPLOY_PRIME_URL` / `DEPLOY_URL`.
 
+The site's address is https://tryparakeet.app, its custom domain (SITE-14), and `public/sitemap.xml` lists its four pages: `/`, `/privacy`, `/terms` and `/support`.
+
 ### ADMIN_KEY
 
 The admin read needs the environment variable `ADMIN_KEY` in Netlify's site settings (Site configuration → Environment variables), e.g. `openssl rand -hex 24`. It is never in the repo. Without it `/admin` answers 503; with a wrong key 401.
