@@ -1,11 +1,13 @@
 // What search engines read (parakeet-app's docs/SITE-14-THE-SEARCH-BASICS.md): each page's one title and one
 // canonical on https://tryparakeet.app; the home's title and description, Umyt's words; the home's JSON-LD, a
 // WebSite named Parakeet with nothing Google's app result would need real ratings for; the sitemap's four URLs,
-// one per page; robots.txt's two Disallow lines and its Sitemap line.
+// one per page; robots.txt's two Disallow lines and its Sitemap line; and (SITE-15) the link-preview picture on
+// every page, the file Umyt said yes to, at 1200 x 630.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
@@ -15,6 +17,11 @@ const read = (name) => readFileSync(join(PUBLIC, name), 'utf8');
 
 const ORIGIN = 'https://tryparakeet.app';
 const TITLE = 'Parakeet: Budget Meal Planner for iPhone';
+// The link-preview picture (SITE-15 §2): parakeet-app's docs/site-15/parakeet-share-1200x630.png, byte for byte.
+const SHARE_FILE = join(PUBLIC, 'media', 'share-1200x630.png');
+const SHARE_URL = `${ORIGIN}/media/share-1200x630.png`;
+const SHARE_ALT = 'Parakeet. What’s for dinner this week?';
+const SHARE_SHA256 = 'd252cd64ae5a39a6c94ed1355bc3c38a20920665ece5356fd47c92bf856dbe9c';
 const DESCRIPTION = 'Pick your store and your budget. Parakeet plans dinners that share ingredients, with one grocery list and the total added up before you shop.';
 
 // Each page, its file and its canonical: the paths the pages link to, with no .html.
@@ -56,8 +63,13 @@ for (const { file, canonical } of PAGES) {
     assert.deepEqual(metaProperty(head, 'og:site_name'), ['Parakeet']);
     assert.deepEqual(metaProperty(head, 'og:title').map(decode), [title], 'og:title is the page\'s title');
     assert.deepEqual(metaProperty(head, 'og:url'), [canonical], 'og:url is the canonical');
-    assert.deepEqual(metaName(head, 'twitter:card'), ['summary']);
-    assert.deepEqual(metaProperty(head, 'og:image'), [], 'no picture yet (SITE-15)');
+    assert.deepEqual(metaName(head, 'twitter:card'), ['summary_large_image'], 'the large card, with the picture (SITE-15)');
+    assert.deepEqual(metaProperty(head, 'og:image'), [SHARE_URL], 'og:image is the picture, absolute on the site');
+    assert.deepEqual(metaProperty(head, 'og:image:width'), ['1200']);
+    assert.deepEqual(metaProperty(head, 'og:image:height'), ['630']);
+    assert.deepEqual(metaProperty(head, 'og:image:alt').map(decode), [SHARE_ALT]);
+    assert.deepEqual(metaName(head, 'twitter:image'), [SHARE_URL], 'twitter:image is the same picture');
+    assert.ok(existsSync(join(PUBLIC, new URL(SHARE_URL).pathname)), 'the picture is the file under public/');
   });
 }
 
@@ -153,4 +165,14 @@ test('robots.txt still has both Disallow lines and now ends with the Sitemap lin
   assert.ok(lines.includes('Disallow: /admin'), 'Disallow: /admin');
   assert.ok(lines.includes('Disallow: /api/'), 'Disallow: /api/');
   assert.equal(lines.at(-1), `Sitemap: ${ORIGIN}/sitemap.xml`, 'the Sitemap line, last');
+});
+
+// A PNG: the 8-byte signature, then IHDR first, its width and height big-endian (PNG spec §11.2.2).
+test('the link-preview picture is there: a PNG at 1200 x 630, the file Umyt said yes to, byte for byte', () => {
+  assert.ok(existsSync(SHARE_FILE), 'public/media/share-1200x630.png');
+  const buf = readFileSync(SHARE_FILE);
+  assert.deepEqual([...buf.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'the PNG signature');
+  assert.equal(buf.toString('latin1', 12, 16), 'IHDR', 'IHDR first');
+  assert.deepEqual([buf.readUInt32BE(16), buf.readUInt32BE(20)], [1200, 630], '1200 x 630');
+  assert.equal(createHash('sha256').update(buf).digest('hex'), SHARE_SHA256, 'parakeet-app\'s docs/site-15/parakeet-share-1200x630.png, byte for byte');
 });
