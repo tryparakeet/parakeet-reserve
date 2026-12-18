@@ -77,6 +77,7 @@ test('Privacy, Terms and Support: no description and no JSON-LD (the site\'s nam
     const html = read(file);
     assert.deepEqual(metaName(headOf(html), 'description'), [], `${file}: no description`);
     assert.deepEqual(metaProperty(headOf(html), 'og:description'), [], `${file}: no og:description`);
+    assert.deepEqual(metaProperty(headOf(html), 'og:locale'), [], `${file}: no og:locale (the home's alone)`);
     assert.doesNotMatch(html, /application\/ld\+json/, `${file}: no JSON-LD`);
   }
 });

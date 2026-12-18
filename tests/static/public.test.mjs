@@ -51,9 +51,11 @@ const REVENUECAT_LINK = '<a href="https://www.revenuecat.com/dpa">its data proce
 
 // The site's own address (SITE-14): what search engines read names the pages by their full URLs on
 // https://tryparakeet.app, in each page's head (the canonical, og:url, and the home's JSON-LD), in sitemap.xml
-// and on robots.txt's Sitemap line. Nothing loads from them. The home's JSON-LD also names its vocabulary,
-// schema.org, once.
+// and on robots.txt's Sitemap line. Nothing loads from them: in a page only those three places may hold one,
+// so a script, stylesheet or picture at the full address still fails. The home's JSON-LD also names its
+// vocabulary, schema.org, once.
 const OWN_URL = /https:\/\/tryparakeet\.app\/[^"\s<]*/g;
+const OWN_URL_TAGS = /<link rel="canonical" href="https:\/\/tryparakeet\.app\/[^"]*">|<meta property="og:url" content="https:\/\/tryparakeet\.app\/[^"]*">/g;
 const OWN_URL_FILES = ['index.html', 'privacy.html', 'terms.html', 'support.html', 'sitemap.xml', 'robots.txt'].map((n) => join(PUBLIC, n));
 const SCHEMA_CONTEXT = '"@context": "https://schema.org"';
 const JSON_LD = /<script type="application\/ld\+json">[\s\S]*?<\/script>/g;
@@ -111,7 +113,11 @@ test('no external URL in public/ but the one link to Apple on Support, the one t
     let src = readFileSync(f, 'utf8');
     if (extname(f) === '.svg' || extname(f) === '.html' || extname(f) === '.xml') src = src.replace(/\sxmlns(:[a-z]+)?="[^"]*"/g, '');
     if (OWN_URL_FILES.includes(f)) {
-      if (extname(f) === '.html') src = src.replace(/<head>[\s\S]*?<\/head>/, (head) => head.replace(OWN_URL, ''));   // the head only
+      if (extname(f) === '.html') {
+        src = src.replace(/<head>[\s\S]*?<\/head>/, (head) => head
+          .replace(OWN_URL_TAGS, '')
+          .replace(JSON_LD, (block) => block.replace(OWN_URL, '')));   // in the head, those three places only
+      }
       else src = src.replace(OWN_URL, '');
     }
     if (f === join(PUBLIC, 'index.html')) src = src.replace(SCHEMA_CONTEXT, '');   // the first one only
