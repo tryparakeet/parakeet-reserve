@@ -56,7 +56,7 @@ const REVENUECAT_LINK = '<a href="https://www.revenuecat.com/dpa">its data proce
 // so a script, stylesheet or picture at the full address still fails. The home's JSON-LD also names its
 // vocabulary, schema.org, once.
 const OWN_URL = /https:\/\/tryparakeet\.app\/[^"\s<]*/g;
-const OWN_URL_TAGS = /<link rel="canonical" href="https:\/\/tryparakeet\.app\/[^"]*">|<meta (?:property="og:url"|property="og:image"|name="twitter:image") content="https:\/\/tryparakeet\.app\/[^"]*">/g;
+const OWN_URL_TAGS = /<link rel="canonical" href="https:\/\/tryparakeet\.app\/[^"]*">|<meta property="og:url" content="https:\/\/tryparakeet\.app\/[^"]*">|<meta (?:property="og:image"|name="twitter:image") content="https:\/\/tryparakeet\.app\/media\/share-1200x630\.png">/g;
 const OWN_URL_FILES = ['index.html', 'privacy.html', 'terms.html', 'support.html', 'sitemap.xml', 'robots.txt'].map((n) => join(PUBLIC, n));
 const SCHEMA_CONTEXT = '"@context": "https://schema.org"';
 const JSON_LD = /<script type="application\/ld\+json">[\s\S]*?<\/script>/g;
