@@ -134,7 +134,7 @@ test('the first screen\'s pictures on a phone stay under 300 KB, for every set o
 
 test('every picture in public/media is logged in CREDITS.md, by its name or a pattern with *', () => {
   const credits = readFileSync(join(ROOT, 'CREDITS.md'), 'utf8');
-  const patterns = [...new Set(credits.match(/[a-z0-9*-]+\.webp/g) || [])]
+  const patterns = [...new Set(credits.match(/[a-z0-9*-]+\.(?:webp|png)/g) || [])]   // the link-preview picture is a PNG (SITE-15)
     .map((p) => new RegExp('^' + p.replace(/\./g, '\\.').replace(/\*/g, '[a-z0-9-]*') + '$'));
   for (const name of media) {
     assert.ok(patterns.some((re) => re.test(name)), `${name} has a line in CREDITS.md`);
