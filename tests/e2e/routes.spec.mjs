@@ -1,5 +1,5 @@
 // The site's routes as the harness reproduces the toml: /go (302 with the exact Location, and the landing
-// counted under sources.typed.content.endcard), /privacy, /terms, /support, /robots.txt, the CSP header on
+// counted under sources.typed.content.endcard), /privacy, /terms, /support, /robots.txt, /sitemap.xml, the CSP header on
 // /, /privacy and /support, traversal rejected, 404.
 
 import { readFileSync } from 'node:fs';
@@ -32,7 +32,7 @@ test('page.goto(/go) lands with the typed tags and is counted under sources.type
   expect(out.total.blended.uniques).toBe(1);
 });
 
-test('/privacy, /terms and /support serve their pages; /robots.txt keeps the crawlers off /admin and /api/', async ({ request }) => {
+test('/privacy, /terms and /support serve their pages; /robots.txt keeps the crawlers off /admin and /api/ and names the sitemap; /sitemap.xml serves', async ({ request }) => {
   const privacy = await request.get('/privacy');
   expect(privacy.status()).toBe(200);
   expect(privacy.headers()['content-type']).toContain('text/html');
@@ -59,7 +59,12 @@ test('/privacy, /terms and /support serve their pages; /robots.txt keeps the cra
   const robots = await request.get('/robots.txt');
   expect(robots.status()).toBe(200);
   expect(robots.headers()['content-type']).toContain('text/plain');
-  expect((await robots.text()).trim().split(/\r?\n/)).toEqual(['User-agent: *', 'Disallow: /admin', 'Disallow: /api/']);
+  expect((await robots.text()).trim().split(/\r?\n/)).toEqual(['User-agent: *', 'Disallow: /admin', 'Disallow: /api/', 'Sitemap: https://tryparakeet.app/sitemap.xml']);
+
+  const sitemap = await request.get('/sitemap.xml');
+  expect(sitemap.status()).toBe(200);
+  expect(sitemap.headers()['content-type']).toContain('xml');
+  expect(await sitemap.text()).toContain('<loc>https://tryparakeet.app/</loc>');
 });
 
 test('the CSP header is on /, /privacy and /support, is the toml\'s, and connect-src is self', async ({ request }) => {
