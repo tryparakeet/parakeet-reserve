@@ -702,6 +702,16 @@ a.chip {
   overflow-wrap: anywhere;
 }
 
+/* Under the chips (SITE-13 §2): one line that a name on the row is no endorsement, for every group on it. The
+   support line's look (.faq-more: 17/24 at ink-70, its computer size below), aligned at the left as the
+   tile's label is, with ordinary line breaks, the gap between the label and the chips above it. */
+.sources-note {
+  margin-top: 12px;
+  font-size: 17px;
+  line-height: 24px;
+  color: var(--ink-70);
+}
+
 /* The questions (faq-open-393, faq-open-375, faq-end-393; DESIGN.md §4): a white tile above the footer,
    labeled 'Questions'. Each question is the browser's own details and summary, so it opens with the script
    off too and any number can be open: a row 56 tall with a hairline between rows, the question 17/24
@@ -1851,6 +1861,13 @@ body.legal .footer {
     padding: calc((var(--chip-h) - 22px) / 2) var(--chip-px);
     border-radius: calc(var(--chip-h) / 2);
     font-size: var(--chip-fs);
+  }
+
+  /* the line under the chips (SITE-13 §2): the support line's computer size, the label's gap above it */
+  .sources-note {
+    margin-top: 14px;
+    font-size: var(--fact-fs);
+    line-height: var(--fact-lh);
   }
 
   /* The questions (faq-open-1440, faq-open-1024): one column, the words scaled up. From the 1024 board to

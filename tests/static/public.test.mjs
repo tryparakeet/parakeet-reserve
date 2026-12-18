@@ -49,18 +49,24 @@ const EULA_LINK = '<a href="https://www.apple.com/legal/internet-services/itunes
 // privacy policy.
 const REVENUECAT_LINK = '<a href="https://www.revenuecat.com/dpa">its data processing terms</a>';
 
-// The other links off the site: 'Recipes from' (SITE-10 §2.3), the seven recipe sources that said yes to being
+// The other links off the site: 'Recipes from' (SITE-10 §2.3; SITE-13), the eleven recipe sources that said yes to being
 // named on the site, in order of their dinners in the app, each a link to its own site that opens in a new tab.
 // Like Apple's, the page loads nothing from them.
 const SOURCES = [
   ['NHLBI', 'https://www.nhlbi.nih.gov/'],
   ['Dinner Tonight, Texas A&M AgriLife', 'https://dinnertonight.tamu.edu/'],
   ['Potatoes USA', 'https://potatogoodness.com/'],
+  ['Gluten Free & More', 'https://glutenfreeandmore.com/'],
   ['Bean Institute', 'https://beaninstitute.com/'],
+  ['Iowa Pork Producers Association', 'https://www.iowapork.org/'],
+  ['USDA Team Nutrition', 'https://www.fna.usda.gov/tn'],
   ['Lentils.org', 'https://www.lentils.org/'],
+  ['National Pork Board', 'https://www.pork.org/'],
   ['NutritionFacts.org', 'https://nutritionfacts.org/'],
-  ['Gluten Free & More', 'https://glutenfreeandmore.com/']
+  ['USA Pulses', 'https://usapulses.org/']
 ];
+// Under the chips (SITE-13 §2): a name on the row is no endorsement, for every group on it.
+const SOURCES_NOTE = '<p class="sources-note">Being listed here doesn’t mean a group endorses, recommends or approves of Parakeet.</p>';
 const sourceLink = ([name, url]) => `<li><a class="chip" href="${url}" target="_blank" rel="noopener">${name.replace(/&/g, '&amp;')}</a></li>`;
 
 // Text as a visitor reads it: tags removed, entities decoded, whitespace collapsed.
@@ -91,7 +97,7 @@ test('no vh, dvh or lvh unit anywhere in public/ (svh only)', () => {
   }
 });
 
-test('no external URL in public/ but the one link to Apple on Support, the one to Apple\'s license on Terms (SITE-12 §1.3), the one to RevenueCat\'s data processing terms on Privacy (SITE-11 §1.4, SITE-12) and the seven recipe sources on the home: no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
+test('no external URL in public/ but the one link to Apple on Support, the one to Apple\'s license on Terms (SITE-12 §1.3), the one to RevenueCat\'s data processing terms on Privacy (SITE-11 §1.4, SITE-12) and the eleven recipe sources on the home: no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
   for (const f of textFiles) {
     let src = readFileSync(f, 'utf8');
     if (extname(f) === '.svg' || extname(f) === '.html') src = src.replace(/\sxmlns(:[a-z]+)?="[^"]*"/g, '');
@@ -285,7 +291,7 @@ test('index.html copy, verbatim', () => {
     'Prices',
     'We use the regular price for the whole pack you’d actually buy. At some stores we read a few prices and estimate the rest. Your total at the register may come out a little different.',
     'Recipes',
-    'The recipes come from food and health groups who said yes to sharing them. Each one will show who made it and link to the original. None will be made by AI.',
+    'The recipes come from food and health groups who said yes to sharing them. Each one will show who made it, and most will link to the original. None will be made by AI.',
     'Didn’t find your answer? Visit our support page', // its period follows the link's end (the markup is matched below)
     'Parakeet is an app in development. The plan prices are what you’d pay at launch.',
     'Contact: support.parakeet@gmail.com',
@@ -827,13 +833,13 @@ const FAQ_ANDROID = {
 };
 const FAQ_RESERVE_ONLY = [1, 2, 3];   // today's charge, the cost, cancelling: hidden on an Android phone
 
-test('Recipes from (SITE-10 §2.3): after Prices and Recipes and before the questions, its label, then the seven sources in order, each a link to its site in a new tab, with no image and no count', () => {
+test('Recipes from (SITE-10 §2.3): after Prices and Recipes and before the questions, its label, then the eleven sources in order, each a link to its site in a new tab, with no image and no count, then the line that a name there is no endorsement (SITE-13)', () => {
   const m = /<div class="facts" data-reveal>[\s\S]*?<\/div>\s*<\/div>\s*<div class="sources" data-reveal>([\s\S]*?)<\/div>\s*<section class="faq" id="faq"/.exec(index);
   assert.ok(m, 'the tile, right after Prices and Recipes and before the questions');
   const tile = m[1];
   assert.match(tile, /^\s*<h2 class="label">Recipes from<\/h2>\s*<ul class="chips">/, 'its label, then the chips');
   const links = [...tile.matchAll(/<li><a ([^>]*)>([^<]*)<\/a><\/li>/g)];
-  assert.deepEqual(links.map((l) => textOf(l[2])), SOURCES.map(([name]) => name), 'the seven names, in order');
+  assert.deepEqual(links.map((l) => textOf(l[2])), SOURCES.map(([name]) => name), 'the eleven names, in order');
   assert.deepEqual(links.map((l) => (/href="([^"]*)"/.exec(l[1]) || [])[1]), SOURCES.map(([, url]) => url), 'each one\'s link, in order');
   for (const l of links) {
     assert.match(l[1], /\brel="noopener"/, `${l[2]}: rel="noopener"`);
@@ -841,8 +847,8 @@ test('Recipes from (SITE-10 §2.3): after Prices and Recipes and before the ques
     assert.match(l[1], /^class="chip" /, `${l[2]}: a chip`);
     assert.doesNotMatch(l[1], /data-tap/, `${l[2]}: never counted`);
   }
-  assert.equal(tile.replace(/<h2 class="label">Recipes from<\/h2>/, '').replace(/<ul class="chips">/, '').replace(/<\/ul>/, '').replace(/<li><a [^>]*>[^<]*<\/a><\/li>/g, '').trim(), '', 'nothing else in the tile');
-  assert.equal(tile, `\n    <h2 class="label">Recipes from</h2>\n    <ul class="chips">${SOURCES.map(sourceLink).join('')}</ul>\n  `, 'the markup, exactly');
+  assert.equal(tile.replace(/<h2 class="label">Recipes from<\/h2>/, '').replace(/<ul class="chips">/, '').replace(/<\/ul>/, '').replace(SOURCES_NOTE, '').replace(/<li><a [^>]*>[^<]*<\/a><\/li>/g, '').trim(), '', 'nothing else in the tile');
+  assert.equal(tile, `\n    <h2 class="label">Recipes from</h2>\n    <ul class="chips">${SOURCES.map(sourceLink).join('')}</ul>\n    ${SOURCES_NOTE}\n  `, 'the markup, exactly');
   assert.doesNotMatch(tile, /<(img|svg|picture|video|use)\b|url\(|background-image/i, 'no image in the tile: names only, never a logo');
   assert.equal(count(/class="sources"/g, index), 1, 'one tile, on a phone and a computer');
 });
