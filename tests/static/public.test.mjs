@@ -50,12 +50,13 @@ const EULA_LINK = '<a href="https://www.apple.com/legal/internet-services/itunes
 const REVENUECAT_LINK = '<a href="https://www.revenuecat.com/dpa">its data processing terms</a>';
 
 // The site's own address (SITE-14): what search engines read names the pages by their full URLs on
-// https://tryparakeet.app, in each page's head (the canonical, og:url, and the home's JSON-LD), in sitemap.xml
-// and on robots.txt's Sitemap line. Nothing loads from them: in a page only those three places may hold one,
+// https://tryparakeet.app, in each page's head (the canonical, og:url, og:image and twitter:image (SITE-15), and
+// the home's JSON-LD), in sitemap.xml and on robots.txt's Sitemap line. Nothing loads from them: in a page only
+// those places may hold one,
 // so a script, stylesheet or picture at the full address still fails. The home's JSON-LD also names its
 // vocabulary, schema.org, once.
 const OWN_URL = /https:\/\/tryparakeet\.app\/[^"\s<]*/g;
-const OWN_URL_TAGS = /<link rel="canonical" href="https:\/\/tryparakeet\.app\/[^"]*">|<meta property="og:url" content="https:\/\/tryparakeet\.app\/[^"]*">/g;
+const OWN_URL_TAGS = /<link rel="canonical" href="https:\/\/tryparakeet\.app\/[^"]*">|<meta (?:property="og:url"|property="og:image"|name="twitter:image") content="https:\/\/tryparakeet\.app\/[^"]*">/g;
 const OWN_URL_FILES = ['index.html', 'privacy.html', 'terms.html', 'support.html', 'sitemap.xml', 'robots.txt'].map((n) => join(PUBLIC, n));
 const SCHEMA_CONTEXT = '"@context": "https://schema.org"';
 const JSON_LD = /<script type="application\/ld\+json">[\s\S]*?<\/script>/g;
@@ -116,7 +117,7 @@ test('no external URL in public/ but the one link to Apple on Support, the one t
       if (extname(f) === '.html') {
         src = src.replace(/<head>[\s\S]*?<\/head>/, (head) => head
           .replace(OWN_URL_TAGS, '')
-          .replace(JSON_LD, (block) => block.replace(OWN_URL, '')));   // in the head, those three places only
+          .replace(JSON_LD, (block) => block.replace(OWN_URL, '')));   // in the head, those places only
       }
       else src = src.replace(OWN_URL, '');
     }
