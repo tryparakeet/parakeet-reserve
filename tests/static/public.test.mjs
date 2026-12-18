@@ -49,6 +49,15 @@ const EULA_LINK = '<a href="https://www.apple.com/legal/internet-services/itunes
 // privacy policy.
 const REVENUECAT_LINK = '<a href="https://www.revenuecat.com/dpa">its data processing terms</a>';
 
+// The site's own address (SITE-14): what search engines read names the pages by their full URLs on
+// https://tryparakeet.app, in each page's head (the canonical, og:url, and the home's JSON-LD), in sitemap.xml
+// and on robots.txt's Sitemap line. Nothing loads from them. The home's JSON-LD also names its vocabulary,
+// schema.org, once.
+const OWN_URL = /https:\/\/tryparakeet\.app\/[^"\s<]*/g;
+const OWN_URL_FILES = ['index.html', 'privacy.html', 'terms.html', 'support.html', 'sitemap.xml', 'robots.txt'].map((n) => join(PUBLIC, n));
+const SCHEMA_CONTEXT = '"@context": "https://schema.org"';
+const JSON_LD = /<script type="application\/ld\+json">[\s\S]*?<\/script>/g;
+
 // The other links off the site: 'Recipes from' (SITE-10 §2.3; SITE-13), the eleven recipe sources that said yes to being
 // named on the site, in order of their dinners in the app, each a link to its own site that opens in a new tab.
 // Like Apple's, the page loads nothing from them.
@@ -85,7 +94,7 @@ function count(re, s) {
 }
 
 test('the public dir has the expected text files', () => {
-  for (const name of ['index.html', 'styles.css', 'app.js', 'privacy.html', 'terms.html', 'support.html', 'robots.txt', 'favicon.svg']) {
+  for (const name of ['index.html', 'styles.css', 'app.js', 'privacy.html', 'terms.html', 'support.html', 'robots.txt', 'sitemap.xml', 'favicon.svg']) {
     assert.ok(files.some((f) => f === join(PUBLIC, name)), `public/${name} exists`);
   }
 });
@@ -97,10 +106,15 @@ test('no vh, dvh or lvh unit anywhere in public/ (svh only)', () => {
   }
 });
 
-test('no external URL in public/ but the one link to Apple on Support, the one to Apple\'s license on Terms (SITE-12 §1.3), the one to RevenueCat\'s data processing terms on Privacy (SITE-11 §1.4, SITE-12) and the eleven recipe sources on the home: no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
+test('no external URL in public/ but the one link to Apple on Support, the one to Apple\'s license on Terms (SITE-12 §1.3), the one to RevenueCat\'s data processing terms on Privacy (SITE-11 §1.4, SITE-12), the eleven recipe sources on the home, and the site\'s own address where search engines read it (SITE-14): no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
   for (const f of textFiles) {
     let src = readFileSync(f, 'utf8');
-    if (extname(f) === '.svg' || extname(f) === '.html') src = src.replace(/\sxmlns(:[a-z]+)?="[^"]*"/g, '');
+    if (extname(f) === '.svg' || extname(f) === '.html' || extname(f) === '.xml') src = src.replace(/\sxmlns(:[a-z]+)?="[^"]*"/g, '');
+    if (OWN_URL_FILES.includes(f)) {
+      if (extname(f) === '.html') src = src.replace(/<head>[\s\S]*?<\/head>/, (head) => head.replace(OWN_URL, ''));   // the head only
+      else src = src.replace(OWN_URL, '');
+    }
+    if (f === join(PUBLIC, 'index.html')) src = src.replace(SCHEMA_CONTEXT, '');   // the first one only
     if (f === join(PUBLIC, 'support.html')) src = src.replace(APPLE_LINK, '');   // the first one only
     if (f === join(PUBLIC, 'terms.html')) src = src.replace(EULA_LINK, '');   // the first one only
     if (f === join(PUBLIC, 'privacy.html')) src = src.replace(REVENUECAT_LINK, '');   // the first one only
@@ -127,9 +141,13 @@ test('no http(s) URL inside the binary files of public/ either: the media and th
   }
 });
 
-test('nothing inline and no Netlify Forms in any html', () => {
+test('nothing inline and no Netlify Forms in any html (but the home\'s one JSON-LD block, data the browser never runs; SITE-14)', () => {
   for (const f of textFiles.filter((x) => extname(x) === '.html')) {
-    const src = readFileSync(f, 'utf8');
+    let src = readFileSync(f, 'utf8');
+    if (f === join(PUBLIC, 'index.html')) {
+      assert.equal(count(JSON_LD, src), 1, 'the home has one JSON-LD block');
+      src = src.replace(JSON_LD, '');
+    }
     assert.doesNotMatch(src, /\sstyle\s*=/i, `${rel(f)} has an inline style attribute`);
     assert.doesNotMatch(src, /<script(?![^>]*\ssrc=)[^>]*>/i, `${rel(f)} has an inline script`);
     assert.doesNotMatch(src, /\son[a-z]+\s*=/i, `${rel(f)} has an inline event handler`);
@@ -141,8 +159,8 @@ test('nothing inline and no Netlify Forms in any html', () => {
 });
 
 test('index.html head: title, description, theme-color, viewport flags, one deferred /app.js, one /styles.css', () => {
-  assert.match(index, /<title>Parakeet<\/title>/);
-  assert.match(index, /<meta name="description" content="What’s for dinner this week\?">/);
+  assert.match(index, /<title>Parakeet: Budget Meal Planner for iPhone<\/title>/, 'SITE-14 §1');
+  assert.match(index, /<meta name="description" content="Pick your store and your budget\. Parakeet plans dinners that share ingredients, with one grocery list and the total added up before you shop\.">/, 'SITE-14 §1');
   assert.match(index, /<meta name="theme-color" content="#FBF6EC">/i, 'the browser bar is cream (DESIGN.md §4)');
   assert.match(index, /<meta name="color-scheme" content="light">/);
   const viewport = /<meta name="viewport" content="([^"]+)">/.exec(index);
@@ -150,8 +168,8 @@ test('index.html head: title, description, theme-color, viewport flags, one defe
   for (const flag of ['width=device-width', 'initial-scale=1', 'viewport-fit=cover', 'interactive-widget=resizes-content']) {
     assert.ok(viewport[1].split(/\s*,\s*/).includes(flag), `viewport has ${flag}`);
   }
-  const scripts = index.match(/<script\b[^>]*>/gi) || [];
-  assert.equal(scripts.length, 1, 'one script element');
+  const scripts = index.replace(JSON_LD, '').match(/<script\b[^>]*>/gi) || [];
+  assert.equal(scripts.length, 1, 'one script element, besides the JSON-LD data block (SITE-14)');
   assert.match(scripts[0], /\ssrc="\/app\.js"/);
   assert.match(scripts[0], /\sdefer\b/);
   assert.doesNotMatch(scripts[0], /\sasync\b|\stype="module"/);
@@ -597,9 +615,9 @@ test('styles.css: the legal pages\' words in P-393\'s and P-1440\'s sizes, a 680
   assert.match(rule(wide, '.legal-main h2'), /font-size: 19px;\s*line-height: 25px;/, 'a heading 19/25');
 });
 
-test('robots.txt keeps crawlers off /admin and /api/', () => {
+test('robots.txt keeps crawlers off /admin and /api/ and names the sitemap (SITE-14 §3)', () => {
   const lines = read('robots.txt').trim().split(/\r?\n/).map((l) => l.trim());
-  assert.deepEqual(lines, ['User-agent: *', 'Disallow: /admin', 'Disallow: /api/']);
+  assert.deepEqual(lines, ['User-agent: *', 'Disallow: /admin', 'Disallow: /api/', 'Sitemap: https://tryparakeet.app/sitemap.xml']);
 });
 
 test('app.js: the endpoint, the cookie name, the transport, no http literal, no video state, the scroll fade', () => {
