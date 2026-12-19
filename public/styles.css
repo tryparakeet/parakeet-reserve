@@ -1149,7 +1149,6 @@ html.android { --sheet-pad-bottom: max(24px, env(safe-area-inset-bottom, 0px)); 
   text-wrap: balance;
 }
 
-
 /* The email step and the done state: the field 24 under the title, the button 12 under it, the small
    print 16 under the button, or 12 under the done line once it shows */
 #email-form {
@@ -1230,7 +1229,6 @@ html.android { --sheet-pad-bottom: max(24px, env(safe-area-inset-bottom, 0px)); 
 }
 
 .done b { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
-
 
 /* The scroll lock. A classic scroll bar (Windows) goes with it, so app.js keeps its width as --sb: the body
    and the fixed bar give it back, and nothing behind the dim moves sideways */
@@ -1401,7 +1399,7 @@ body.legal .footer {
     padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   }
 
-  /* The header stays at the top, cream, with a small Reserve: drawn 40 tall, its tap area 44 */
+  /* The header stays at the top, cream, with the small sky button "Get it for iPhone": drawn 40 tall, its tap area 44 */
   .top {
     position: -webkit-sticky;
     position: sticky;
@@ -1411,7 +1409,7 @@ body.legal .footer {
     background: var(--cream);
   }
 
-  /* The header's FAQ (faq-head-1440): a text link, 15/600 in ink, in a 44 px target, the header's 10 px gap before the "Android" text button (SITE-17), which sits 18 px before Reserve.
+  /* The header's FAQ (faq-head-1440): a text link, 15/600 in ink, in a 44 px target, the header's 10 px gap before the "Android" text button (SITE-17), which sits 18 px before "Get it for iPhone".
      It jumps to the questions at once (nothing sets scroll-behavior), and it isn't counted. */
   .top-link {
     display: flex;
@@ -1919,7 +1917,7 @@ body.legal .footer {
     height: min(191.33px, 13.251vw, (100cqw - var(--giant-gap)) / 4.3 * 0.6464);
   }
 
-  /* No bottom bar on a computer: the header and the white tile hold the Reserve buttons. The stores sit
+  /* No bottom bar on a computer: the header and the white tile hold "Get it for iPhone" and Apple's badge. The stores sit
      on the first screen, so the phone's stores tile further down isn't shown. */
   .cta,
   .stores { display: none; }
