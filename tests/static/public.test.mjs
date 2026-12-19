@@ -193,8 +193,9 @@ test('index.html ids: each required id exactly once', () => {
 });
 
 // Where the page's buttons sit: the header (the computer's Reserve), the white tile (the computer's first
-// screen), the bar (the phone's) and the sheet. reserve and android each sit in the first three; the device
-// shows one of the two (for-reserve, for-android).
+// screen), the bar (the phone's) and the sheet. reserve and android each sit in the first three; an Android
+// phone shows only its own (for-android), and an iPhone and a computer show Reserve with the "Android" text
+// button on its left (for-reserve, SITE-17).
 function placeOf(html, start, end) {
   const from = html.indexOf(start);
   assert.ok(from >= 0, `${start} is on the page`);
@@ -207,7 +208,7 @@ test('index.html data-tap: each is a button of event.mjs\'s BUTTONS, every BUTTO
   const places = {
     header: placeOf(index, '<header class="top">', '</header>'),
     'white tile': placeOf(index, '<div class="first-words">', '<div class="first-tile">'),
-    bar: placeOf(index, '<div class="cta">', '</div>'),
+    bar: placeOf(index, '<div class="cta">', '<div class="lede"'),
     sheet: placeOf(index, '<div class="sheet-root" id="sheet"', '</body>')
   };
   const taps = [...index.matchAll(/<([a-z]+)\b[^>]*\sdata-tap="([^"]*)"[^>]*>/g)].map((m) => ({ tag: m[1], tap: m[2], html: m[0], at: m.index }));
@@ -219,12 +220,14 @@ test('index.html data-tap: each is a button of event.mjs\'s BUTTONS, every BUTTO
     const where = Object.keys(places).filter((p) => t.at > places[p].from && t.at < places[p].to);
     assert.equal(where.length, 1, `${t.html}: in the header, the white tile, the bar or the sheet`);
     (byPlace[where[0]] ||= []).push(t.tap);
-    if (t.tap === 'reserve' || t.tap === 'android') assert.match(t.html, new RegExp(`\\sclass="[^"]*\\bfor-${t.tap}\\b`), `${t.html}: shown for its device`);
+    if (t.tap === 'reserve') assert.match(t.html, /\sclass="[^"]*\bfor-reserve\b/, `${t.html}: shown on an iPhone and a computer`);
+    if (t.tap === 'android') assert.match(t.html, /\sclass="[^"]*\bfor-(android|reserve)\b/, `${t.html}: shown for its device`);
+    if (t.tap === 'android' && /\bfor-reserve\b/.test(t.html)) assert.match(t.html, /^<button class="alt [^"]*" type="button" data-tap="android">$/, `${t.html}: the "Android" text button`);
   }
   assert.deepEqual(byPlace, {
-    header: ['reserve', 'android'],
-    'white tile': ['reserve', 'android'],
-    bar: ['reserve', 'android'],
+    header: ['android', 'reserve', 'android'],
+    'white tile': ['android', 'reserve', 'android'],
+    bar: ['android', 'reserve', 'android'],
     sheet: ['plan_yearly', 'plan_monthly']
   });
   assert.deepEqual([...new Set(taps.map((t) => t.tap))].sort(), [...BUTTONS].filter((b) => b !== 'play').sort(), 'every BUTTON but play is on the page');
@@ -245,7 +248,7 @@ test('index.html pictures: no clip; the bird and the wordmark inline (currentCol
   assert.equal(count(/\sid="pk-word"/g, index), 1);
   assert.equal(count(/<use href="#pk-mark"\/>/g, index), 1, 'the bird once: the footer\'s whole white bird');
   assert.equal(count(/<use href="#pk-word"\/>/g, index), 2, 'the wordmark twice: the header and the footer');
-  assert.match(index, /<header class="top">\s*<img class="logo-icon" [^>]*>\s*<svg class="logo-word" role="img" aria-label="Parakeet" focusable="false"><use href="#pk-word"\/><\/svg>\s*<a class="top-link" href="#faq">FAQ<\/a>\s*<button class="top-btn for-reserve" type="button" data-tap="reserve">Reserve 2 free weeks<\/button>\s*<button class="top-btn for-android" type="button" data-tap="android">Email me when it’s on Android<\/button>\s*<\/header>/, 'the header: the icon beside the wordmark, named Parakeet, then the computer\'s FAQ and its small Reserve (Android\'s button on Android)');
+  assert.match(index, /<header class="top">\s*<img class="logo-icon" [^>]*>\s*<svg class="logo-word" role="img" aria-label="Parakeet" focusable="false"><use href="#pk-word"\/><\/svg>\s*<a class="top-link" href="#faq">FAQ<\/a>\s*<button class="alt top-alt for-reserve" type="button" data-tap="android">Android<\/button>\s*<button class="top-btn for-reserve" type="button" data-tap="reserve">Reserve 2 free weeks<\/button>\s*<button class="top-btn for-android" type="button" data-tap="android">Email me when it’s on Android<\/button>\s*<\/header>/, 'the header: the icon beside the wordmark, named Parakeet, then the computer\'s FAQ, Android and its small Reserve (Android\'s button on Android)');
   assert.match(index, /<div class="giant" aria-hidden="true">\s*<svg class="giant-bird" focusable="false"><use href="#pk-mark"\/><\/svg>\s*<svg class="giant-word" focusable="false"><use href="#pk-word"\/><\/svg>\s*<\/div>/, 'the footer: the bird beside the giant wordmark, aria-hidden');
   const imgs = index.match(/<img\b[^>]*>/gi) || [];
   assert.equal(imgs.length, 14, 'the icon, four bezels, and the phones\' nine screens');
@@ -347,7 +350,9 @@ test('index.html copy, verbatim', () => {
   assert.match(index, /<ul class="chips">(<li class="chip">[^<]+<\/li>){12}<\/ul>/, 'the twelve stores as chips, nothing else in the list');
   assert.equal(count(/<h2 class="label">Stores<\/h2>\s*<ul class="chips">(<li class="chip">[^<]+<\/li>){12}<\/ul>/g, index), 2, 'the stores twice: on a computer\'s first screen and, on a phone, further down');
   assert.match(index, /<div class="first-stores">\s*<h2 class="label">Stores<\/h2>/, 'the computer\'s stores tile');
-  assert.match(index, /<p class="android-line for-android">[^<]*<\/p>\s*<button class="btn first-btn for-reserve" type="button" data-tap="reserve">Reserve 2 free weeks<\/button>\s*<button class="btn first-btn for-android" type="button" data-tap="android">Email me when it’s on Android<\/button>\s*<p class="first-note for-reserve">We don’t charge anything today\. Reserve the yearly plan now and you will have 2 free weeks at launch\.<\/p>\s*<\/div>/, 'the computer\'s white tile: its Reserve (Android\'s button on Android) and the reserve line');
+  assert.match(index, /<p class="android-line for-android">[^<]*<\/p>\s*<div class="reserve-row first-row for-reserve">\s*<button class="alt for-reserve" type="button" data-tap="android">Android<\/button>\s*<button class="btn first-btn for-reserve" type="button" data-tap="reserve">Reserve 2 free weeks<\/button>\s*<\/div>\s*<button class="btn first-btn for-android" type="button" data-tap="android">Email me when it’s on Android<\/button>\s*<p class="first-note for-reserve">We don’t charge anything today\. Reserve the yearly plan now and you will have 2 free weeks at launch\.<\/p>\s*<\/div>/, 'the computer\'s white tile: its row, Android then Reserve (Android\'s button on Android), and the reserve line');
+  assert.match(index, /<div class="cta">\s*<div class="reserve-row for-reserve">\s*<button class="alt for-reserve" type="button" data-tap="android">Android<\/button>\s*<button class="btn for-reserve" type="button" data-tap="reserve">Reserve 2 free weeks<\/button>\s*<\/div>\s*<p class="cta-note for-reserve">/, 'the bar\'s row: Android, then Reserve, over the reserve line (SITE-17)');
+  assert.equal(count(/>Android<\/button>/g, index), 3, '"Android" beside each of the three Reserve buttons');
   assert.equal(count(/<p class="story-line">/g, index), 4, 'the story\'s four lines');
   // SITE-06: 'We plan the dinners.' alone has the swap sentence under it (S-393, S-1440)
   assert.match(index, /<div class="story-step story-step-sub"><p class="story-line">We plan the dinners\.<\/p><p class="story-sub">Don’t want one\? Swap it for any dinner that fits the night, and see what it does to your total\.<\/p><\/div>/, 'the swap sentence, under its line in its step');
@@ -471,15 +476,15 @@ test('privacy.html: each part under its heading; the part about the app, word fo
 // for each apostrophe. Deletion keeps the support address as a link. SITE-11 §1: the date under the title, as Terms
 // has one, Subscriptions. after In the app., and Deletion's line on RevenueCat. SITE-12 §2: Outside services.
 // between Subscriptions. and Deletion., the date it was built, and Subscriptions.' last words on RevenueCat's
-// data processing terms (Umyt's answer 4).
-test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, and SITE-12\'s date, outside services and Subscriptions.\' last words', () => {
+// data processing terms (Umyt's answer 4). SITE-17 §2: Android's button is tapped on every device, and its date.
+test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, and SITE-17\'s buttons and date', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   assert.deepEqual([...main[1].matchAll(/<(h1|h2|p)(?: class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Privacy'],
-    ['p', 'Last updated: December 16, 2026.'],
+    ['p', 'Last updated: December 19, 2026.'],
     ['h2', 'What this page collects.'],
-    ['p', 'A random id in a cookie named pk_v, kept 90 days, so one visitor is not counted twice. Event rows: the page viewed, which buttons were tapped (Reserve, Yearly, Monthly, and on an Android phone, Android’s), whether the plan price came into view, seconds on the page, the utm tags in the link, the website the link was opened from, the device type, the browser’s identification string, and whether the page opened inside the TikTok, Instagram or Facebook app. An email address and the plan picked, or Android, only if an email is typed in.'],
+    ['p', 'A random id in a cookie named pk_v, kept 90 days, so one visitor is not counted twice. Event rows: the page viewed, which buttons were tapped (Reserve, Yearly, Monthly, and Android’s), whether the plan price came into view, seconds on the page, the utm tags in the link, the website the link was opened from, the device type, the browser’s identification string, and whether the page opened inside the TikTok, Instagram or Facebook app. An email address and the plan picked, or Android, only if an email is typed in.'],
     ['h2', 'Why.'],
     ['p', 'To count how many visitors from our videos pick a plan, to check the page works inside the apps, to send one email when Parakeet launches, and to write to people who asked for Android.'],
     ['h2', 'What is not collected.'],
@@ -686,7 +691,7 @@ test('styles.css: the DESIGN.md tokens exactly (§2), no other colour, one gradi
   const unpinned = /@media ([^{]*)\{[^@]*?\.cta \{ position: relative;/.exec(cssNoComments);
   assert.ok(unpinned, 'the bar sits in the page under a media query');
   for (const q of unpinned[1].split(',')) assert.match(q, /max-height: \d+(\.\d+)?px/, `${q.trim()}: only in a window too short for the words, a 200 px phone and the bar`);
-  assert.match(unpinned[1], /\(scripting: none\) and \(max-width: 267\.98px\) and \(max-height: 635\.98px\)/, 'with the script off, a window where the H1 takes a third line has its own height');
+  assert.match(unpinned[1], /\(scripting: none\) and \(max-width: 267\.98px\) and \(max-height: 687\.98px\)/, 'with the script off, a window where the H1 takes a third line has its own height');
   assert.match(cssNoComments, /\nhtml\.bar-in-page \.cta \{ position: relative;/, 'or where app.js has measured the page and found the window too short');
   assert.equal(count(/\.cta \{ position: relative;/g, cssNoComments), 3, 'nowhere else: the iPhone\'s heights, Android\'s and the measured one');
   assert.match(app, /root\.classList\.toggle\('bar-in-page', short\)/, 'app.js sets it, and takes it off, as the window changes');
@@ -848,7 +853,7 @@ const FAQ_IPHONE = [
   ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home. We plan to have next week’s dinners use up what’s left.'],
   ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners. Your iPhone schedules them itself.'],
   ['Do I need an account?', 'No. There’s nothing to sign up for. Your notes, your lists and the prices you type stay on your phone.'],
-  ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. On an Android phone, you can leave your email on this page, and we’ll tell you when it’s there.'],
+  ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Android” and we’ll tell you when it’s there.'],
   ['What do you do with my email?', 'We send you one email, on launch day, and nothing else. We never share or sell it, and we delete it 90 days after launch.']
 ];
 const FAQ_ANDROID = {
@@ -927,7 +932,7 @@ test('the questions: nothing moves, and the header\'s FAQ jumps at once and isn\
   assert.equal(count(/href="#faq"/g, index), 1, 'one link to the questions');
   assert.match(index, /<a class="top-link" href="#faq">FAQ<\/a>/, 'the header\'s FAQ, not counted (no data-tap)');
   assert.match(body('.top-link'), /height: 44px;/, 'its target is 44 px tall');
-  assert.match(cssNoComments, /\.top-link, \.top-btn, \.first-btn, \.first-note, \.first-stores \{ display: none; \}/, 'a phone\'s header has no FAQ');
+  assert.match(cssNoComments, /\.top-link, \.top-alt, \.top-btn, \.first-row, \.first-btn, \.first-note, \.first-stores \{ display: none; \}/, 'a phone\'s header has no FAQ, Android or Reserve');
   for (const page of [privacy, terms, support]) assert.doesNotMatch(page, /#faq|top-link/, 'the legal pages\' header has no FAQ');
 });
 

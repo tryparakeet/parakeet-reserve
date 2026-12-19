@@ -111,11 +111,11 @@ for (const place of PLACES) {
       expect(pv.inapp).toBe('none');
       expect(await page.evaluate(() => document.documentElement.classList.contains('android'))).toBe(false);
 
-      // the reserve buttons this layout shows, and none of Android's
+      // the reserve buttons this layout shows, each with the "Android" text button on its left (SITE-17)
       const shown = await page.evaluate(() => [...document.querySelectorAll('[data-tap="reserve"], [data-tap="android"]')]
         .filter((el) => el.getClientRects().length > 0)
         .map((el) => `${el.closest('.top, .first-words, .cta').className.split(' ')[0]}:${el.getAttribute('data-tap')}`));
-      expect(shown).toEqual(place.computer ? ['top:reserve', 'first-words:reserve'] : ['cta:reserve']);
+      expect(shown).toEqual(place.computer ? ['top:android', 'top:reserve', 'first-words:android', 'first-words:reserve'] : ['cta:android', 'cta:reserve']);
 
       const reserve = page.locator(place.button);
       await expect(reserve).toHaveText('Reserve 2 free weeks');
@@ -241,7 +241,7 @@ for (const place of PLACES) {
       for (const r of blobs.rows('events')) expect(r.vid, `${r.event}: one visitor`).toBe(vid);
 
       const out = await harness.admin();
-      expect(out.version).toBe(8);
+      expect(out.version).toBe(9);
       const tt = out.total.sources.tiktok;
       expect(tt).toMatchObject({
         uniques: 1, reserve_taps: 1, tap_events_reserve: 3, plan_taps: 1, plan_yearly_taps: 1, plan_monthly_taps: 1,

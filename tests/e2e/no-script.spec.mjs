@@ -26,14 +26,14 @@ const LAYOUTS = [
   {
     name: 'a phone at 393x852',
     use: { viewport: { width: 393, height: 852 } },
-    parts: [...BOTH, '.cta', '.cta .btn.for-reserve', '.cta-note', '.stores', '.stores .label', '.stores .chip'],
-    hidden: ['.top-link', '.top-btn', '.first-btn', '.first-note', '.first-stores', '.for-android'],
+    parts: [...BOTH, '.cta', '.cta .alt.for-reserve', '.cta .btn.for-reserve', '.cta-note', '.stores', '.stores .label', '.stores .chip'],
+    hidden: ['.top-link', '.top-alt', '.top-btn', '.first-row', '.first-btn', '.first-note', '.first-stores', '.for-android'],
     order: ['.first-tile', '.lede', '.story', '.tile-yours', '.tile-left', '.stores', '.facts', '.sources', '.faq', '.faq-more', '.footer']
   },
   {
     name: 'a computer at 1440x900',
     use: { viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, userAgent: COMPUTER_UAS.safari_mac },
-    parts: [...BOTH, '.top-link', '.top-btn.for-reserve', '.first-words', '.first-btn.for-reserve', '.first-note', '.first-stores', '.first-stores .label', '.first-stores .chip'],
+    parts: [...BOTH, '.top-link', '.top-alt.for-reserve', '.top-btn.for-reserve', '.first-words', '.first-row .alt.for-reserve', '.first-btn.for-reserve', '.first-note', '.first-stores', '.first-stores .label', '.first-stores .chip'],
     hidden: ['.cta', '.stores', '.for-android'],
     order: ['.first', '.lede', '.story', '.tile-yours', '.tile-left', '.facts', '.sources', '.faq', '.faq-more', '.footer']
   }
@@ -135,9 +135,9 @@ for (const layout of LAYOUTS) {
 // Under 360 wide the line under the button takes a third line (at 320 it does in any likely face), and with
 // the script off nothing measures the bar, so its fallback height has to count that line: otherwise the
 // pinned bar covers the bottom of the phone's tile. Where the line keeps two, the gap is only wider. Under
-// 268 wide (the stand-in font's width) the fallback counts a fourth line, and in a 660 window the words, a
-// 200 px phone and the bar still fit there.
-for (const [width, height] of [[320, 640], [340, 640], [356, 640], [250, 660]]) {
+// 268 wide (the stand-in font's width) the fallback counts a fourth line and Reserve's own line above
+// "Android" (SITE-17: 52 px), and in a 700 window the words, a 200 px phone and the bar still fit there.
+for (const [width, height] of [[320, 640], [340, 640], [356, 640], [250, 700]]) {
   test.describe(`the script off, a phone at ${width}x${height}`, () => {
     test.use({ viewport: { width, height }, javaScriptEnabled: false });
 
@@ -163,7 +163,7 @@ for (const [width, height] of [[320, 640], [340, 640], [356, 640], [250, 660]]) 
 
 // At 250 wide the H1 takes three lines (it is wider than the 210 px line in any likely face) and the line
 // under the button three or more, so a 600 px window is too short for the words, a 200 px phone and the bar
-// (617 px or more): with the script off too, the bar sits in the page under the first screen, over nothing.
+// (669 px or more with Reserve on its own line over "Android", SITE-17): with the script off too, the bar sits in the page under the first screen, over nothing.
 test.describe('the script off, a phone at 250x600', () => {
   test.use({ viewport: { width: 250, height: 600 }, javaScriptEnabled: false });
 

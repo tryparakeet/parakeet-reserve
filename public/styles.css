@@ -72,13 +72,14 @@
 
 /* Under 360 wide the line under the button takes a third 18 px line, so the bar's fallback height counts
    it: with the script off the tile still ends 12 px above the bar (app.js writes the measured height).
-   Under 268 wide (a stand-in font's width) it takes a fourth. */
+   Under 268 wide (a stand-in font's width) it takes a fourth, and "Android" takes its own line above Reserve
+   (44 px and the row's 8, SITE-17). */
 @media (max-width: 359.98px) {
   :root { --cta-h: calc(133px + var(--bar-pb)); }
 }
 
 @media (max-width: 267.98px) {
-  :root { --cta-h: calc(151px + var(--bar-pb)); }
+  :root { --cta-h: calc(203px + var(--bar-pb)); }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -439,9 +440,56 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
   animation: band 1.8s 1s 3 both;
 }
 
-/* The computer's own parts: the header's FAQ and Reserve, the white tile's button and line, the first
+/* "Android" beside each Reserve on an iPhone and a computer (SITE-17; DESIGN.md §4, §5's secondary action):
+   text only, ink 16/600, no border, a pill hit area at least 44 tall that takes the row's height, only as
+   wide as its word and 12 px each side. It sits on Reserve's left, 8 px from it (the bar's gap), and Reserve
+   takes the rest of the row, so the bar keeps its height and Reserve's words stay on one line from 360 wide
+   (under 360 they may take two, inside its 56 px). Under 268 wide, where they would need three, "Android"
+   takes its own line above Reserve (the order it's read and tabbed in), 52 px more of bar, which the bar's
+   fallback height and the script-off heights below count. An Android phone never shows the row (.for-reserve). */
+.reserve-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reserve-row .btn {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+
+@media (max-width: 267.98px) {
+  .reserve-row .btn { flex-basis: 100%; }
+}
+
+.alt {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.alt:active { color: var(--ink-70); }
+
+/* The computer's own parts: the header's FAQ, Android and Reserve, the white tile's row and line, the first
    screen's stores. A phone never shows them (the bar and the stores further down are its own). */
-.top-link, .top-btn, .first-btn, .first-note, .first-stores { display: none; }
+.top-link, .top-alt, .top-btn, .first-row, .first-btn, .first-note, .first-stores { display: none; }
 
 /* ---------- Below the first screen (Main) ---------- */
 
@@ -928,15 +976,15 @@ a.chip {
    360, a two-line answer line and a three-line line under the button (586). Android's: 581, 548 and 570.
    Narrower still the H1 takes a third line, under 278 wide in the stand-in (about 262 in SF Pro), and under
    268 the line under the button a fourth, so no height above holds: there app.js measures the page itself
-   and sets html.bar-in-page (below), and with the script off two more heights hold, 618 and 636, at the
-   stand-in's widths. These heights count each width's worst case, so once app.js has measured the page
+   and sets html.bar-in-page (below), and with the script off two more heights hold, 618 and 688 (636 and
+   the 52 px of Reserve's own line over "Android", SITE-17), at the stand-in's widths. These heights count each width's worst case, so once app.js has measured the page
    (html.bar-measured) its measure alone decides, both ways, and where the words take fewer lines the bar
    stays pinned. Android's heights hold only where app.js has set html.android and could not measure the bar. */
 @media (min-width: 390px) and (max-width: 899.98px) and (max-height: 582.98px),
        (min-width: 360px) and (max-width: 389.98px) and (max-height: 545.98px),
        (max-width: 359.98px) and (max-height: 585.98px),
        (scripting: none) and (min-width: 268px) and (max-width: 277.98px) and (max-height: 617.98px),
-       (scripting: none) and (max-width: 267.98px) and (max-height: 635.98px) {
+       (scripting: none) and (max-width: 267.98px) and (max-height: 687.98px) {
   html:not(.android):not(.bar-measured) .first { height: auto; }
   html:not(.android):not(.bar-measured) .cta { position: relative; z-index: auto; border-bottom: 1px solid var(--ink-10); border-radius: 24px; }
   html:not(.android):not(.bar-measured) .story-pin { position: relative; }
@@ -1490,7 +1538,7 @@ body.legal .footer {
     background: var(--cream);
   }
 
-  /* The header's FAQ (faq-head-1440): a text link, 15/600 in ink, in a 44 px target 18 px before Reserve (8 px and the header's 10 px gap).
+  /* The header's FAQ (faq-head-1440): a text link, 15/600 in ink, in a 44 px target, the header's 10 px gap before the "Android" text button (SITE-17), which sits 18 px before Reserve.
      It jumps to the questions at once (nothing sets scroll-behavior), and it isn't counted. */
   .top-link {
     display: flex;
@@ -1505,6 +1553,15 @@ body.legal .footer {
     line-height: 20px;
     text-decoration: none;
     white-space: nowrap;
+  }
+
+  /* The header's Android (SITE-17): FAQ's look, 15/600 in ink in a 44 px target, between FAQ and Reserve, in
+     the header's 10 px gap; Reserve keeps its 8 px and its place at the end */
+  .top-alt {
+    display: flex;
+    height: 44px;
+    padding: 0 14px;
+    font-size: 15px;
   }
 
   .top-btn {
@@ -1602,6 +1659,21 @@ body.legal .footer {
     width: auto;
     margin-top: var(--btn-mt);
     padding: 0 32px;
+  }
+
+  /* The white tile's row (SITE-17): Android, then Reserve at its own width, where the button was. The word
+     "Android" lines up with the words above and below it; its hit area runs 12 px into the tile's padding. */
+  .first-row {
+    display: flex;
+    flex-wrap: nowrap;
+    margin-top: var(--btn-mt);
+  }
+
+  .first-row .alt { margin-left: -12px; }
+
+  .first-row .first-btn {
+    flex: none;
+    margin-top: 0;
   }
 
   /* The reserve line under the button; on Android its iPhone-only line takes that place and look */

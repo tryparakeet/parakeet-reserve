@@ -25,7 +25,7 @@ const IPHONE = [
   ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home. We plan to have next week’s dinners use up what’s left.'],
   ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners. Your iPhone schedules them itself.'],
   ['Do I need an account?', 'No. There’s nothing to sign up for. Your notes, your lists and the prices you type stay on your phone.'],
-  ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. On an Android phone, you can leave your email on this page, and we’ll tell you when it’s there.'],
+  ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Android” and we’ll tell you when it’s there.'],
   ['What do you do with my email?', 'We send you one email, on launch day, and nothing else. We never share or sell it, and we delete it 90 days after launch.']
 ];
 const ANDROID = [
@@ -180,18 +180,22 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }])
     test.describe(`a computer at ${size.width}x${size.height}, the script ${js ? 'on' : 'off'}`, () => {
       test.use({ viewport: size, ...MAC, javaScriptEnabled: js });
 
-      test('the header\'s FAQ, a 44 px target before Reserve, jumps at once and lands Questions 16 px under the header', async ({ page }) => {
+      test('the header\'s FAQ, a 44 px target before Android and Reserve, jumps at once and lands Questions 16 px under the header', async ({ page }) => {
         await page.goto(TAGGED_QS);
         const link = page.locator('.top .top-link');
         await expect(link).toHaveText('FAQ');
         const box = await link.evaluate((a) => {
           const r = a.getBoundingClientRect();
           const btn = [...document.querySelectorAll('.top-btn')].find((b) => b.getClientRects().length).getBoundingClientRect();
+          const alt = document.querySelector('.top-alt').getBoundingClientRect();
           const cs = getComputedStyle(a);
-          return { h: r.height, before: btn.left - r.right, font: `${cs.fontSize} ${cs.fontWeight}`, color: cs.color, line: cs.textDecorationLine, tap: a.hasAttribute('data-tap') };
+          return { h: r.height, beforeAlt: alt.left - r.right, altBefore: btn.left - alt.right, font: `${cs.fontSize} ${cs.fontWeight}`, color: cs.color, line: cs.textDecorationLine, tap: a.hasAttribute('data-tap') };
         });
         expect(box.h, 'a 44 px target').toBeCloseTo(44, 1);
-        expect(box.before, 'just before Reserve, as faq-head-1440 draws it (8 px and the header\'s 10 px gap)').toBeCloseTo(18, 1);
+        // SITE-17: "Android" sits between FAQ and Reserve, in the header's 10 px gap after FAQ; Reserve keeps the
+        // 18 px before it that faq-head-1440 draws (8 px and the header's 10 px gap)
+        expect(box.beforeAlt, 'FAQ, then Android in the header\'s 10 px gap').toBeCloseTo(10, 1);
+        expect(box.altBefore, 'Android just before Reserve: 8 px and the header\'s 10 px gap').toBeCloseTo(18, 1);
         expect(box).toMatchObject({ font: '15px 600', color: 'rgb(14, 27, 38)', line: 'none', tap: false });
 
         await link.click();

@@ -137,7 +137,7 @@ test('tagged visit: reserve, seen, plan rows, Hold my spot, email, the done stat
 
   // the summary the admin reads for this visit
   const out = await harness.admin();
-  expect(out.version).toBe(8);
+  expect(out.version).toBe(9);
   expect(out.partial).toBe(false);
   expect(out.pending).toEqual([]);
   const tt = out.total.sources.tiktok;

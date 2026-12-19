@@ -574,7 +574,8 @@
 
   /* Reserve opens the sheet on its plans. Android's button opens it straight on its email step, with
      Android's words and its plan, android (SITE-03 §1), and focuses the field inside the tap, so the
-     keyboard opens; the panel then doesn't take the focus back. */
+     keyboard opens; the panel then doesn't take the focus back. On an iPhone and a computer both buttons
+     show (SITE-17), so Reserve after Android goes back to the plan whose card is checked. */
   function openSheet(emailFirst) {
     if (sheetOpen) return;
     sheetOpen = true;
@@ -594,6 +595,11 @@
       sheetRoot.setAttribute('data-picked', 'android');
       showStep(2);
     } else {
+      if (selectedPlan === 'android') {
+        var checked = doc.querySelector('.plan[aria-checked="true"]');
+        selectedPlan = (checked && checked.getAttribute('data-plan')) || 'yearly';
+        sheetRoot.setAttribute('data-picked', selectedPlan);
+      }
       showStep(1);   // always step 1 for Reserve; the plan choice is kept across a reopen
     }
     emailInput.value = '';
