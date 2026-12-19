@@ -3,7 +3,7 @@
 // screen) with the real Instagram in-app browser not a bot, prestart visits with the clock before
 // GATE_START (same day, cross-day after advance(4 d), the boundary minute), and the closed-hour cache.
 
-import { test, expect, TAGGED_QS, SMOKE_QS, waitForRows, rowsOf, HOUR, MINUTE, DAY, GATE_START_ISO } from './fixtures.mjs';
+import { test, expect, TAGGED_QS, SMOKE_QS, waitForRows, rowsOf, HOUR, MINUTE, DAY, GATE_START_ISO, stopAppStore } from './fixtures.mjs';
 import { BOT_UAS, REAL_UAS } from '../fixtures/user-agents.mjs';
 
 const GATE_START = Date.parse(GATE_START_ISO);
@@ -25,11 +25,12 @@ test.describe('smoke', () => {
     const [tagged] = rowsOf(blobs, { event: 'pageview', utm_source: 'tiktok' });
     expect(tagged.vid).toBe(pv.vid);
     expect(tagged.flag, 'stored as gate; the visitor is resolved to smoke at read').toBe('gate');
-    await page.locator('.cta [data-tap="reserve"]').click();
-    await waitForRows(blobs, { event: 'tap', button: 'reserve' });
+    await stopAppStore(page);   // the App Store page answered here, so the visit stays on the site
+    await page.locator('.cta .badge').click();
+    await waitForRows(blobs, { event: 'tap', button: 'app_store' });
     out = await harness.admin();
     expect(out.total.excluded.smoke.uniques).toBe(1);
-    expect(out.total.excluded.smoke.reserve_taps).toBe(1);
+    expect(out.total.excluded.smoke.app_store_taps).toBe(1);
     expect((out.total.sources.tiktok && out.total.sources.tiktok.uniques) || 0).toBe(0);
     expect((out.total.sources.tiktok && out.total.sources.tiktok.plan_taps) || 0).toBe(0);
     expect(out.total.blended.uniques).toBe(0);
@@ -61,13 +62,14 @@ test.describe('bots', () => {
     await page.goto(TAGGED_QS);
     const [pv] = await waitForRows(blobs, { event: 'pageview' });
     expect(pv.wd).toBe(true);
-    await page.locator('.cta [data-tap="reserve"]').click();
-    await waitForRows(blobs, { event: 'tap', button: 'reserve' });
+    await stopAppStore(page);   // the App Store page answered here, so the visit stays on the site
+    await page.locator('.cta .badge').click();
+    await waitForRows(blobs, { event: 'tap', button: 'app_store' });
     const out = await harness.admin();
     expect(out.total.excluded.bot.uniques).toBe(1);
-    expect(out.total.excluded.bot.reserve_taps).toBe(1);
+    expect(out.total.excluded.bot.app_store_taps).toBe(1);
     expect((out.total.sources.tiktok && out.total.sources.tiktok.uniques) || 0).toBe(0);
-    expect((out.total.sources.tiktok && out.total.sources.tiktok.reserve_taps) || 0).toBe(0);
+    expect((out.total.sources.tiktok && out.total.sources.tiktok.app_store_taps) || 0).toBe(0);
   });
 
   test.describe('screen 2000x2000', () => {
@@ -136,15 +138,16 @@ test.describe('prestart', () => {
       const pvs = await waitForRows(blobs, { event: 'pageview' }, { count: 2 });
       expect(pvs[1].vid).toBe(pv.vid);
       expect(pvs[1].received, 'sorted by received: the later visit').toBe('2026-10-25T12:00:00.000Z');
-      await page.locator('.cta [data-tap="reserve"]').click();
-      await waitForRows(blobs, { event: 'tap', button: 'reserve' });
+      await stopAppStore(page);   // the App Store page answered here, so the visit stays on the site
+      await page.locator('.cta .badge').click();
+      await waitForRows(blobs, { event: 'tap', button: 'app_store' });
 
       out = await harness.admin();
       expect(out.days.map((d) => d.day)).toEqual(['2026-10-21', '2026-10-25']);
       expect(out.total.excluded.prestart.uniques).toBe(1);
-      expect(out.total.excluded.prestart.reserve_taps).toBe(1);
+      expect(out.total.excluded.prestart.app_store_taps).toBe(1);
       expect((out.total.sources.tiktok && out.total.sources.tiktok.uniques) || 0).toBe(0);
-      expect((out.total.sources.tiktok && out.total.sources.tiktok.reserve_taps) || 0).toBe(0);
+      expect((out.total.sources.tiktok && out.total.sources.tiktok.app_store_taps) || 0).toBe(0);
       expect(out.total.blended.uniques).toBe(0);
 
       // the same with day params: the prestart ids come from every earlier day
@@ -186,8 +189,9 @@ test.describe('closed-hour cache', () => {
     const { blobs, clock } = harness;
     await page.goto(TAGGED_QS);
     const [pv] = await waitForRows(blobs, { event: 'pageview' });
-    await page.locator('.cta [data-tap="reserve"]').click();
-    await waitForRows(blobs, { event: 'tap', button: 'reserve' });
+    await stopAppStore(page);   // the App Store page answered here, so the visit stays on the site
+    await page.locator('.cta .badge').click();
+    await waitForRows(blobs, { event: 'tap', button: 'app_store' });
     expect(Object.keys(blobs.dump('summaries'))).toEqual([]);
 
     let out = await harness.admin();
@@ -199,11 +203,11 @@ test.describe('closed-hour cache', () => {
     expect(out.generated).toBe('2026-10-25T14:05:00.000Z');
     const cached = blobs.dump('summaries');
     expect(Object.keys(cached)).toEqual(['2026-10-25/12']);
-    expect(cached['2026-10-25/12'].v).toBe(9);
+    expect(cached['2026-10-25/12'].v).toBe(10);
     expect(cached['2026-10-25/12'].gs).toBe(GATE_START);
     expect(cached['2026-10-25/12'].rows).toBe(blobs.rows('events').length);
     expect(out.total.sources.tiktok.uniques).toBe(1);
-    expect(out.total.sources.tiktok.reserve_taps).toBe(1);
+    expect(out.total.sources.tiktok.app_store_taps).toBe(1);
 
     // a row written straight into the cached hour is not read again
     const extra = { ...pv, vid: 'zzzzzzzzzzzzzzzzzzzzzzzz', received: '2026-10-25T12:30:00.000Z', ts: '2026-10-25T12:30:00.000Z' };

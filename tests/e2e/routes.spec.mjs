@@ -46,7 +46,7 @@ test('/privacy, /terms and /support serve their pages; /robots.txt keeps the cra
   expect(terms.headers()['content-type']).toContain('text/html');
   const termsText = await terms.text();
   expect(termsText).toContain('<title>Terms');
-  expect(termsText).toContain('Nothing is sold or charged');
+  expect(termsText).toContain('App Store is a service mark of Apple Inc.');
 
   const support = await request.get('/support');
   expect(support.status()).toBe(200);
