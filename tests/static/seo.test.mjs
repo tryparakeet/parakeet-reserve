@@ -1,6 +1,7 @@
 // What search engines read (parakeet-app's docs/SITE-14-THE-SEARCH-BASICS.md): each page's one title and one
 // canonical on https://tryparakeet.app; the home's title and description, Umyt's words; the home's JSON-LD, a
-// WebSite named Parakeet with nothing Google's app result would need real ratings for; the sitemap's four URLs,
+// WebSite named Parakeet, its Organization and (SITE-16) the iPhone app with its two prices, with no rating or
+// review; the sitemap's four URLs,
 // one per page; robots.txt's two Disallow lines and its Sitemap line; and (SITE-15) the link-preview picture on
 // every page, the file Umyt said yes to, at 1200 x 630.
 
@@ -107,7 +108,12 @@ function keys(v, out = []) {
   return out;
 }
 
-test('the home\'s JSON-LD: one block in the head that parses, a WebSite named Parakeet at the canonical, its Organization, and no ratings, reviews, offers, prices or @ in a value', () => {
+// From launch day (SITE-16 §3): the Organization's sameAs is the App Store page, and a MobileApplication node
+// names Parakeet as an iPhone app in the App Store's Shopping, published by the Organization, with its two
+// prices in USD. Still no rating and no review, since there are none.
+const APP_STORE = 'https://apps.apple.com/us/app/id6837571317';
+
+test('the home\'s JSON-LD: one block in the head that parses, a WebSite named Parakeet at the canonical, its Organization with the App Store page, the iPhone app with its two prices, and no ratings, reviews or @ in a value', () => {
   const html = read('index.html');
   const blocks = all(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g, html);
   assert.equal(blocks.length, 1, 'one JSON-LD block');
@@ -116,7 +122,7 @@ test('the home\'s JSON-LD: one block in the head that parses, a WebSite named Pa
   assert.equal(data['@context'], 'https://schema.org');
   const graph = data['@graph'];
   assert.ok(Array.isArray(graph), 'a @graph');
-  assert.deepEqual(graph.map((n) => n['@type']), ['WebSite', 'Organization'], 'two nodes, a WebSite and an Organization');
+  assert.deepEqual(graph.map((n) => n['@type']), ['WebSite', 'Organization', 'MobileApplication'], 'three nodes: a WebSite, an Organization and the app');
 
   const canonical = /<link rel="canonical" href="([^"]+)">/.exec(html)[1];
   const site = graph.find((n) => n['@type'] === 'WebSite');
@@ -125,6 +131,7 @@ test('the home\'s JSON-LD: one block in the head that parses, a WebSite named Pa
   assert.equal(site['@id'], `${ORIGIN}/#website`);
   assert.deepEqual(site.alternateName, ['Parakeet: Budget Meal Planner']);
   assert.deepEqual(site.publisher, { '@id': `${ORIGIN}/#organization` });
+  assert.ok(!('sameAs' in site), 'the WebSite has no sameAs');
 
   const org = graph.find((n) => n['@type'] === 'Organization');
   assert.equal(org['@id'], `${ORIGIN}/#organization`);
@@ -132,17 +139,30 @@ test('the home\'s JSON-LD: one block in the head that parses, a WebSite named Pa
   assert.equal(org.url, `${ORIGIN}/`);
   assert.equal(org.logo, `${ORIGIN}/assets/apple-touch-icon.png`);
   assert.ok(existsSync(join(PUBLIC, 'assets', 'apple-touch-icon.png')), 'the logo is the icon already there');
+  assert.deepEqual(org.sameAs, [APP_STORE], 'sameAs: the App Store page only (TikTok and Instagram join once Umyt gives their addresses)');
 
-  const banned = ['aggregateRating', 'review', 'offers', 'price'];
-  for (const k of keys(data)) {
-    for (const b of banned) assert.ok(!k.toLowerCase().includes(b.toLowerCase()), `no ${b} (found the key ${k})`);
-  }
+  const app = graph.find((n) => n['@type'] === 'MobileApplication');
+  assert.deepEqual(Object.keys(app), ['@type', '@id', 'name', 'operatingSystem', 'applicationCategory', 'description', 'installUrl', 'publisher', 'offers'], 'the app\'s fields, and nothing else');
+  assert.equal(app['@id'], `${ORIGIN}/#app`);
+  assert.equal(app.name, 'Parakeet: Budget Meal Planner');
+  assert.equal(app.operatingSystem, 'iOS');
+  assert.equal(app.applicationCategory, 'ShoppingApplication', 'the App Store\'s Shopping');
+  assert.equal(app.description, DESCRIPTION, 'the home\'s description');
+  assert.equal(app.installUrl, APP_STORE);
+  assert.deepEqual(app.publisher, { '@id': `${ORIGIN}/#organization` });
+  assert.deepEqual(app.offers, [
+    { '@type': 'Offer', name: 'Yearly', price: '29.99', priceCurrency: 'USD' },
+    { '@type': 'Offer', name: 'Monthly', price: '9.99', priceCurrency: 'USD' }
+  ], 'two offers in USD: Yearly 29.99 and Monthly 9.99');
+
+  // a rating or a review as a key or a type (operatingSystem only looks like one)
+  const banned = /^(aggregateRating|rating|ratingValue|ratingCount|bestRating|worstRating|contentRating)$|review/i;
+  for (const k of keys(data)) assert.doesNotMatch(k, banned, `no rating or review (found the key ${k})`);
   for (const s of strings(data)) {
     assert.ok(!s.includes('@'), `no @ inside a value (an email): ${s}`);
-    for (const b of banned) assert.ok(!s.toLowerCase().includes(b.toLowerCase()), `no ${b} (found the value ${s})`);
-    assert.notEqual(s, 'SoftwareApplication', 'no SoftwareApplication markup');
+    assert.doesNotMatch(s, /\b(Aggregate)?Rating\b|review/i, `no rating or review (found the value ${s})`);
+    assert.notEqual(s, 'SoftwareApplication', 'the app is a MobileApplication');
   }
-  assert.ok(!('sameAs' in site) && !('sameAs' in org), 'no sameAs before launch day');
 });
 
 test('sitemap.xml parses and lists exactly the four canonical URLs, each one a page in public/ that names it as its canonical', () => {
