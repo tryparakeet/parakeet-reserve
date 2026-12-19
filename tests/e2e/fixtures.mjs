@@ -171,10 +171,13 @@ export async function viewportSize(page) {
 // Answers every request for the App Store page with a 204, so a tap on Apple's badge or "Get it for iPhone"
 // stays on the page, as SITE-16 §5 asks ("stop the navigation to apple.com in the test"), and records each in
 // order. Only the specs that tap those links set it: a route makes Playwright intercept the page's requests,
-// which can drop a beacon sent as a frame navigates (see leave.spec, above).
+// which can drop a beacon sent as a frame navigates (see leave.spec, above). Each request it answers is
+// marked, so the same-origin guard below lets it pass, and only it.
+const stoppedByRoute = new WeakSet();
 export async function stopAppStore(page) {
   const seen = [];
   await page.route('https://apps.apple.com/**', (route) => {
+    stoppedByRoute.add(route.request());
     seen.push({ url: route.request().url(), navigation: route.request().isNavigationRequest() });
     return route.fulfill({ status: 204, body: '' });
   });
@@ -196,16 +199,19 @@ export const test = base.extend({
   },
 
   // The same-origin guard (passive: it records, never blocks) and the CSP console guard on every test. The
-  // App Store page (SITE-16) is the one other address a request may go to: a spec that taps a link to it first
-  // answers it with stopAppStore() above, so it is never sent.
+  // App Store page (SITE-16) is the one other address a request may go to, and only when stopAppStore() above
+  // answered it, so it was never sent: a tap on the badge without it counts as foreign.
   context: async ({ context, harness }, use) => {
     const foreign = [];
     const cspErrors = [];
     const pageErrors = [];
+    const appStore = [];
     const okPrefixes = [harness.url + '/', 'about:', 'data:', 'blob:', 'chrome-error:'];
     context.on('request', (req) => {
       const u = req.url();
-      if (!okPrefixes.some((p) => u.startsWith(p)) && u !== APP_STORE) foreign.push(u);
+      if (okPrefixes.some((p) => u.startsWith(p))) return;
+      if (u === APP_STORE) appStore.push(req);
+      else foreign.push(u);
     });
     const watch = (page) => {
       page.on('console', (msg) => {
@@ -218,6 +224,7 @@ export const test = base.extend({
     context.on('page', watch);
     for (const p of context.pages()) watch(p);
     await use(context);
+    for (const req of appStore) if (!stoppedByRoute.has(req)) foreign.push(`${req.url()} (not answered by stopAppStore)`);
     expect(foreign, 'every request stayed on the harness origin').toEqual([]);
     expect(cspErrors, 'no CSP violation was logged').toEqual([]);
     expect(pageErrors, 'no uncaught exception in the page').toEqual([]);
