@@ -1981,7 +1981,7 @@ body.legal .footer {
 @media (prefers-reduced-motion: reduce) {
   .answer-1, .answer-2, .answer-3 { animation: none; }
   .answer-1, .answer-2 { visibility: hidden; }
-  .first-words, .first-words > *, .first-tile, .first-stores { animation: none; }
+  .first-words, .first-words > *, .first-words > :not(.first-row), .first-tile, .first-stores { animation: none; }
   .story-line, .story-sub, .story .shot { transition: none; }
   [data-reveal].in { animation: none; }
   .sheet, .sheet-backdrop { transition: none; }
