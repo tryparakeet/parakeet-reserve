@@ -188,7 +188,9 @@ for (const v of VISITORS) {
       expect(android.color, 'ink').toBe('rgb(14, 27, 38)');
       expect(android.font, '16/600').toEqual(['16px', '600']);
       expect(android.border).toEqual(['0px', '0px', '0px', '0px']);
+      expect(android.radius, 'a pill hit area, as SITE-17 left it').toBe('999px');
       expect(android.box.height, 'its hit area takes the row\'s 56 px').toBeCloseTo(56, 1);
+      expect(android.box.height).toBeGreaterThanOrEqual(44);
       expect(android.box.right, `on the badge's left, its hit area ${space} px clear of it`).toBeLessThanOrEqual(badge.box.left - space + 0.5);
       expect(Math.abs((android.box.top + android.box.bottom) / 2 - (badge.box.top + badge.box.bottom) / 2), 'in the badge\'s row').toBeLessThan(0.5);
 
@@ -211,6 +213,9 @@ for (const v of VISITORS) {
         const faq = await lookOf(page.locator('.top-link'));
         const headerAndroid = await lookOf(page.locator('.top .alt[data-tap="android"]'));
         expect(headerAndroid.box.left).toBeGreaterThan(faq.box.right);
+        expect([headerAndroid.text, headerAndroid.tag, headerAndroid.background, headerAndroid.border, headerAndroid.radius], 'the header\'s "Android" as SITE-17 left it').toEqual(['Android', 'BUTTON', ['rgba(0, 0, 0, 0)', 'none'], ['0px', '0px', '0px', '0px'], '999px']);
+        expect([headerAndroid.font, headerAndroid.box.height, headerAndroid.color], 'FAQ\'s 15/600, its 44 px target, ink').toEqual([faq.font, faq.box.height, faq.color]);
+        expect(headerAndroid.font).toEqual(['15px', '600']);
         expect(look.box.left).toBeGreaterThan(headerAndroid.box.right);
         expect(await page.locator('.top img').count(), 'the header\'s one picture is the icon').toBe(1);
         // the white tile: the word "Android" lines up with the H1 and the line under the badge
@@ -342,25 +347,30 @@ for (const v of VISITORS) {
     });
 
     test('the badge never fades, scales or moves on its own: it only rises with its tile at load, no hover or press look, a focus ring outside it', async ({ page }) => {
-      // every animation that plays on the badge, its link or a box that holds them, from the first frame
+      // every animation that plays on the badge, its link or a box that holds them, looked for at every frame
+      // from the first one through the first 1.5 s (the rise ends at 600 ms), each counted once
       await page.addInitScript(() => {
         window.__badgeMotion = [];
+        const counted = new WeakSet();
         const look = () => {
           const img = document.querySelector(matchMedia('(min-width: 900px)').matches ? '.first-words .badge img' : '.cta .badge img');
           if (!img) return;
           for (const a of document.getAnimations()) {
             const t = a.effect && a.effect.target;
-            if (!t || !(t === img || t.contains(img))) continue;
+            if (!t || !(t === img || t.contains(img)) || counted.has(a)) continue;
+            counted.add(a);
             const props = new Set();
             for (const k of a.effect.getKeyframes()) for (const p of Object.keys(k)) if (!['offset', 'computedOffset', 'easing', 'composite'].includes(p)) props.add(p);
             window.__badgeMotion.push({ on: t.className || t.tagName, props: [...props].sort() });
           }
         };
-        document.addEventListener('DOMContentLoaded', look);
+        const start = performance.now();
+        const frame = () => { look(); if (performance.now() - start < 1500) requestAnimationFrame(frame); else window.__badgeLooked = true; };
+        document.addEventListener('DOMContentLoaded', frame);
       });
       const stopped = await stopAppStore(page);
       await page.goto(TAGGED_QS);
-      await page.waitForFunction(() => document.readyState === 'complete');
+      await page.waitForFunction(() => window.__badgeLooked === true);
       const motion = await page.evaluate(() => window.__badgeMotion);
       if (v.computer) {
         expect(motion, 'the white tile rises at load, transform only, and the badge with it').toEqual([{ on: 'first-words', props: ['transform'] }]);
@@ -436,6 +446,14 @@ for (const [who, use] of [['an iPhone', { userAgent: REAL_UAS.safari_ios }], ['a
         expect(badge.box.height, '48 tall').toBeCloseTo(48, 1);
         expect(badge.box.width).toBeCloseTo(48 * BADGE_RATIO, 0);
         expect(android.box.top, 'one row').toBeCloseTo(badge.box.top - 4, 1);
+        expect(android.font, '16/600 at every width').toEqual(['16px', '600']);
+        // "Android" only as wide as its word and its hit area, as SITE-17 left it
+        const word = await page.locator('.cta .alt[data-tap="android"]').evaluate((el) => {
+          const r = document.createRange();
+          r.selectNodeContents(el);
+          return r.getBoundingClientRect().width;
+        });
+        expect(android.box.width, 'its word and 12 px each side').toBeCloseTo(word + 24, 0);
         expect(android.box.right).toBeLessThanOrEqual(badge.box.left - 12 + 0.5);
         expect(android.box.left - bar.left, 'inside the bar\'s 20 px gutter').toBeGreaterThanOrEqual(21 - 0.5);
         expect(bar.right - badge.box.right).toBeGreaterThanOrEqual(21 - 0.5);
