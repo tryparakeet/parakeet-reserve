@@ -801,6 +801,8 @@ a.chip {
 .faq-list { margin-top: 4px; }
 
 .faq details + details { border-top: 1px solid var(--ink-10); }
+/* On an Android phone the two price questions at the top hide (SITE-16), so the first question it shows has no line */
+html.android .faq details.for-reserve + details:not(.for-reserve) { border-top: 0; }
 
 .faq summary {
   display: flex;
