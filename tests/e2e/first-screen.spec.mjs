@@ -80,19 +80,6 @@ function measure(page) {
   });
 }
 
-// WCAG relative luminance contrast of two rgb() strings (no alpha)
-function contrast(a, b) {
-  const lum = (s) => {
-    const [r, g, bl] = s.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number).map((c) => {
-      const v = c / 255;
-      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-  };
-  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
-
 /* ---------- the first screen fits ---------- */
 
 // 375 x 667 is C-375's window and 393 x 852 C-393's (§6.4); the others are the windows the paid links open
@@ -106,7 +93,7 @@ const FITS = [
   { width: 375, height: 553, note: 'iPhone SE, Safari with its bars' }
 ];
 
-const FIRST_SCREEN = ['.top .logo-icon', '.top .logo-word', 'h1', '.answer-line.answer-3', '.first-tile .phone', '.cta .btn', '.cta-note'];
+const FIRST_SCREEN = ['.top .logo-icon', '.top .logo-word', 'h1', '.answer-line.answer-3', '.first-tile .phone', '.cta .alt', '.cta .badge img', '.cta-note'];
 
 for (const vp of FITS) {
   test(`the first screen fits at ${vp.width}x${vp.height} with no scroll (${vp.note})`, async ({ page }) => {
@@ -179,9 +166,8 @@ for (const vp of FITS) {
         bar: cta.backgroundColor,
         barBorder: [cta.borderTopWidth, cta.borderTopStyle, cta.borderTopColor, cta.borderBottomWidth],
         barRadius: [cta.borderTopLeftRadius, cta.borderTopRightRadius, cta.borderBottomRightRadius, cta.borderBottomLeftRadius],
-        button: cs('.cta .btn').backgroundColor,
-        buttonColor: cs('.cta .btn').color,
-        buttonHeight: document.querySelector('.cta .btn').getBoundingClientRect().height,
+        badge: [document.querySelector('.cta .badge img').getAttribute('src'), document.querySelector('.cta .badge img').getBoundingClientRect().height],
+        row: document.querySelector('.cta .reserve-row').getBoundingClientRect().height,
         note: [cs('.cta-note').fontSize, cs('.cta-note').lineHeight, cs('.cta-note').color, cs('.cta-note').textAlign],
         fontFaces
       };
@@ -199,10 +185,8 @@ for (const vp of FITS) {
     expect(styles.bar).toBe(WHITE);
     expect(styles.barBorder, 'a hairline with no bottom edge').toEqual(['1px', 'solid', INK_10, '0px']);
     expect(styles.barRadius, 'top corners 24').toEqual(['24px', '24px', '0px', '0px']);
-    expect(styles.button).toBe(SKY);
-    expect(styles.buttonColor, 'the button label is ink').toBe(INK);
-    expect(contrast(styles.buttonColor, styles.button), 'the button label passes 4.5:1').toBeGreaterThanOrEqual(4.5);
-    expect(styles.buttonHeight).toBe(56);
+    expect(styles.badge, 'Apple\'s badge, 48 tall (SITE-16)').toEqual(['/download-on-the-app-store.svg', 48]);
+    expect(styles.row, 'in Reserve\'s 56 px row').toBe(56);
     expect(styles.note).toEqual(['13px', '18px', INK_70, 'center']);
     expect(styles.fontFaces, 'no @font-face').toBe(0);
   });
@@ -270,7 +254,7 @@ test.describe('Android', () => {
       const got = await sizesOf(page);
       expectSet(got, s);
       const { m, css } = got;
-      await expect(page.locator('.first-words .android-line')).toHaveText('Parakeet is iPhone only for now. We plan to bring it to Android.');
+      await expect(page.locator('.first-words .android-line')).toHaveText('Parakeet is iPhone only for now. We plan to bring it to Android. Leave your email and you’ll get 2 free weeks when it’s there.');
       expect(m.androidLine.top - m.answer.bottom, 'AN1: the line sits 12 under the answer line').toBeCloseTo(12, 1);
       expect(css.androidLine, 'AN1: 15/20, 600, ink').toEqual(['15px', '20px', '600', INK]);
       expect(m.tile.top - m.androidLine.bottom, `${s.board}: the tile's margin`).toBeCloseTo(s.tileMt, 1);
@@ -841,7 +825,7 @@ test('on a phone the first screen\'s pictures (the icon, the bezel, the three sc
 
 /* ---------- the bar while the page scrolls, and the sheet ---------- */
 
-test('the bar stays pinned while the page scrolls; at the page\'s end the footer\'s giant row ends 28 px above it, and its Reserve opens the plans', async ({ page }) => {
+test('the bar stays pinned while the page scrolls; at the page\'s end the footer\'s giant row ends 28 px above it, and its "Android" opens the email step', async ({ page }) => {
   await load(page, { width: 375, height: 667 });
   const before = await bbox(page.locator('.cta'));
   await page.mouse.wheel(0, 400);
@@ -857,15 +841,15 @@ test('the bar stays pinned while the page scrolls; at the page\'s end the footer
   const copy = await bbox(page.locator('.foot-copy'));
   expect(copy.bottom, '© 2026 Parakeet. ends above the bar').toBeLessThanOrEqual(end.top);
   expect(end.top - giant.bottom, 'the sky shows 28 px under the giant row').toBeCloseTo(28, 0);
-  await page.locator('.cta [data-tap="reserve"]').click();
-  await expect(page.locator('#step-1')).toBeVisible();
+  await page.locator('.cta .alt[data-tap="android"]').click();
+  await expect(page.locator('#step-2')).toBeVisible();
 });
 
 test('keyboard proxy: with the sheet open at 375x380, --vvh follows innerHeight and the panel and its button stay in view', async ({ page }) => {
   await page.goto(TAGGED_QS);
-  await page.locator('.cta [data-tap="reserve"]').click();
+  await page.locator('.cta .alt[data-tap="android"]').click();
   await sheetSettled(page);
-  await expect(page.locator('#step-1')).toBeVisible();
+  await expect(page.locator('#step-2')).toBeVisible();
   await page.setViewportSize({ width: 375, height: 380 });
   await frames(page, 3);
   const vvh = await page.evaluate(() => ({
@@ -877,14 +861,14 @@ test('keyboard proxy: with the sheet open at 375x380, --vvh follows innerHeight 
   const panel = await bbox(page.locator('#sheet-panel'));
   expect(panel.top).toBeGreaterThanOrEqual(0);
   expect(panel.bottom).toBeLessThanOrEqual(380 + 0.5);
-  const hold = await bbox(page.locator('#hold'));
-  expect(hold.top).toBeGreaterThanOrEqual(0);
-  expect(hold.bottom).toBeLessThanOrEqual(380 + 0.5);
-  expect(hold.height).toBeGreaterThan(0);
+  const send = await bbox(page.locator('#email-form button[type="submit"]'));
+  expect(send.top).toBeGreaterThanOrEqual(0);
+  expect(send.bottom).toBeLessThanOrEqual(380 + 0.5);
+  expect(send.height).toBeGreaterThan(0);
 });
 
 // A pinch zoom shrinks the visual viewport. The phone's bottom sheet sits on what it leaves (its bottom
-// offset), but the computer's dialog stays in the middle of the window, its title and plans in reach.
+// offset), but the computer's dialog stays in the middle of the window, its title and field in reach.
 test.describe('a computer zoomed in by a pinch', () => {
   test.use({ viewport: { width: 1180, height: 820 }, isMobile: false, hasTouch: false, userAgent: MAC_UA });
 
@@ -894,13 +878,13 @@ test.describe('a computer zoomed in by a pinch', () => {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
     await page.waitForFunction(() => window.visualViewport.height < window.innerHeight);
-    await page.evaluate(() => document.querySelector('.top-btn[data-tap="reserve"]').click());
+    await page.evaluate(() => document.querySelector('.top .alt[data-tap="android"]').click());
     await sheetSettled(page);
     await atRest(page);
     const got = await page.evaluate(() => {
       const panel = document.getElementById('sheet-panel');
       const r = panel.getBoundingClientRect();
-      return { bottom: panel.style.bottom, top: r.top, end: r.bottom, title: document.getElementById('sheet-title-1').getBoundingClientRect().top, inner: window.innerHeight };
+      return { bottom: panel.style.bottom, top: r.top, end: r.bottom, title: document.getElementById('sheet-title-2').getBoundingClientRect().top, inner: window.innerHeight };
     });
     expect(got.bottom, 'no bottom offset on the dialog').toBe('');
     expect(got.title, 'its title inside the window').toBeGreaterThanOrEqual(0);
@@ -911,7 +895,7 @@ test.describe('a computer zoomed in by a pinch', () => {
 test('the sheet closes without Reduce Motion (after its slide down) and the page is left as it was', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(TAGGED_QS);
-  await page.locator('.cta [data-tap="reserve"]').click();
+  await page.locator('.cta .alt[data-tap="android"]').click();
   await sheetSettled(page);
   expect(await page.evaluate(() => document.documentElement.classList.contains('sheet-open'))).toBe(true);
   await page.locator('.sheet-x').click();
@@ -921,15 +905,15 @@ test('the sheet closes without Reduce Motion (after its slide down) and the page
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
-test('the sheet closes with Reduce Motion (no transition to wait for) and reopens on its plans', async ({ page }) => {
+test('the sheet closes with Reduce Motion (no transition to wait for) and reopens on its email step', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(TAGGED_QS);
-  await page.locator('.cta [data-tap="reserve"]').click();
+  await page.locator('.cta .alt[data-tap="android"]').click();
   await expect(page.locator('#sheet')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#sheet')).toBeHidden({ timeout: 1000 });
   expect(await page.evaluate(() => document.documentElement.classList.contains('sheet-open'))).toBe(false);
-  await page.locator('.cta [data-tap="reserve"]').click();
+  await page.locator('.cta .alt[data-tap="android"]').click();
   await expect(page.locator('#sheet')).toBeVisible();
-  await expect(page.locator('#step-1')).toBeVisible();
+  await expect(page.locator('#step-2')).toBeVisible();
 });
