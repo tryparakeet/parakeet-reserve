@@ -54,7 +54,7 @@ curl -sI "$S/go/"     | grep -iE '^(HTTP|location)'
 
 # admin: 401 with a wrong key
 curl -s -o /dev/null -w '%{http_code}\n' "$S/admin?key=wrong"          # 401
-# 503 before ADMIN_KEY is set, then 200 (the empty summary: version 8, gate_start, days [])
+# 503 before ADMIN_KEY is set, then 200 (the empty summary: version 9, gate_start, days [])
 curl -s -o /dev/null -w '%{http_code}\n' "$S/admin?key=$KEY"           # 503 on the first deploy, 200 after the env var + redeploy
 curl -s "$S/admin?key=$KEY" | head -20
 
