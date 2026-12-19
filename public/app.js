@@ -543,12 +543,15 @@
 
   /* The sheet slides in under the spot where "Android" was pressed, so the second half of a double tap would
      land on "Send" or the field. A press anywhere inside the sheet during its first SETTLE_MS is dropped
-     here, in the capture phase, before any handler runs: no row, no step change, no close. Keyboard presses
-     are not affected. */
+     here, in the capture phase, before any handler runs: no row, no step change, no close. Its mousedown is
+     dropped too, so the press doesn't take the focus from the field. Keyboard presses are not affected. */
   sheetRoot.addEventListener('click', function (ev) {
     if (!sheetOpen || Date.now() - openedAt >= SETTLE_MS) return;
     ev.stopPropagation();
     ev.preventDefault();
+  }, true);
+  sheetRoot.addEventListener('mousedown', function (ev) {
+    if (sheetOpen && Date.now() - openedAt < SETTLE_MS) ev.preventDefault();
   }, true);
 
   sheetRoot.addEventListener('click', function (ev) {
