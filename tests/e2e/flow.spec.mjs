@@ -1,17 +1,21 @@
-// The whole visit through the browser, asserted from the store: pageview with the tags and the evidence,
-// reserve, seen once, the plan rows (press and keyboard), Hold my spot, the email step, the done state, the
-// three ways to close, the leave beacon, and the summary the admin would read for it. The lines that depend
-// on the plan picked, once per plan. Then Hold my spot without
-// a card press (via: hold, and the via column of the raw CSV), the leave max across hides, and the double
-// tap on "Reserve 2 free weeks": the second tap lands inside the sheet and is dropped (no plan row).
+// The whole visit through the browser on launch day (SITE-16), asserted from the store: pageview with the
+// tags and the evidence, a tap on Apple's badge (app_store, the App Store page answered by stopAppStore so the
+// test stays on the site), "Android", the email step, the done state, the three ways to close, the leave
+// beacon, and the summary the admin would read for it; the raw CSV with the app_store row. Then the leave max
+// across hides, the double tap on "Android" (the second tap lands inside the sheet and is dropped), and the
+// email step's words.
 //
 // Every in-sheet click that follows an open awaits sheetSettled(): presses inside the sheet during its
 // first 500 ms are dropped on purpose (see fixtures.mjs).
 
-import { test, expect, TAGGED, TAGGED_QS, waitForRows, rowsOf, settle, hide, show, sheetSettled, ADMIN_KEY } from './fixtures.mjs';
+import { test, expect, TAGGED, TAGGED_QS, APP_STORE, waitForRows, rowsOf, settle, hide, show, sheetSettled, stopAppStore, ADMIN_KEY } from './fixtures.mjs';
 
-test('tagged visit: reserve, seen, plan rows, Hold my spot, email, the done state, close paths, leave, summary', async ({ page, harness }) => {
+const SMALL = 'We’ll email you when it’s on Android, with your 2 free weeks, and maybe once before, to ask if you’d like to try it early. Nothing else.';
+const DONE = (email) => `We’ll email ${email} when Parakeet is on Android, with your 2 free weeks.`;
+
+test('tagged visit: the badge, "Android", email, the done state, close paths, leave, summary', async ({ page, harness }) => {
   const { blobs } = harness;
+  const apple = await stopAppStore(page);
   await page.goto(TAGGED_QS);
 
   // pageview
@@ -30,59 +34,25 @@ test('tagged visit: reserve, seen, plan rows, Hold my spot, email, the done stat
   expect(pv.received).toBe('2026-10-25T12:00:00.000Z');
   const vid = pv.vid;
 
-  // reserve -> tap row, sheet open, seen once
-  const reserve = page.locator('.cta [data-tap="reserve"]');
-  await reserve.click();
-  const [tapReserve] = await waitForRows(blobs, { event: 'tap', button: 'reserve' });
-  expect(tapReserve.vid).toBe(vid);
-  expect(tapReserve.via).toBeUndefined();
+  // the badge -> an app_store tap row, the App Store page asked for in the same tab
+  await page.locator('.cta .badge').click();
+  const [tapApp] = await waitForRows(blobs, { event: 'tap', button: 'app_store' });
+  expect(tapApp.vid).toBe(vid);
+  expect(tapApp.via).toBeUndefined();
+  await expect.poll(() => apple.length).toBe(1);
+  expect(apple[0]).toEqual({ url: APP_STORE, navigation: true });
+  expect(page.url(), 'the test stays on the site').toContain(TAGGED_QS);
+
+  // "Android" -> a tap row, the sheet on its email step
+  const android = page.locator('.cta .alt[data-tap="android"]');
+  await android.click();
+  const [tapAndroid] = await waitForRows(blobs, { event: 'tap', button: 'android' });
+  expect(tapAndroid.vid).toBe(vid);
   await expect(page.locator('#sheet')).toBeVisible();
-  await expect(page.locator('#step-1')).toBeVisible();
-  await expect(page.locator('#sheet-title-1')).toHaveText('Parakeet is coming soon. Which plan do you want?');
-  const [seen] = await waitForRows(blobs, { event: 'seen' });
-  expect(seen.vid).toBe(vid);
-  await sheetSettled(page);
-
-  // reopen sends no second seen
-  await page.locator('.sheet-x').click();
-  await expect(page.locator('#sheet')).toBeHidden();
-  await reserve.click();
-  await waitForRows(blobs, { event: 'tap', button: 'reserve' }, { count: 2 });
-  await expect(page.locator('#sheet')).toBeVisible();
-  await sheetSettled(page);
-  expect((await settle(blobs, { event: 'seen' })).length).toBe(1);
-
-  // Monthly card -> tap plan_monthly via card, aria flips
-  const yearly = page.locator('[data-tap="plan_yearly"]');
-  const monthly = page.locator('[data-tap="plan_monthly"]');
-  await expect(yearly).toHaveAttribute('aria-checked', 'true');
-  await expect(monthly).toHaveAttribute('aria-checked', 'false');
-  await monthly.click();
-  const [tapMonthly] = await waitForRows(blobs, { event: 'tap', button: 'plan_monthly' });
-  expect(tapMonthly.via).toBe('card');
-  expect(tapMonthly.vid).toBe(vid);
-  await expect(monthly).toHaveAttribute('aria-checked', 'true');
-  await expect(yearly).toHaveAttribute('aria-checked', 'false');
-  await expect(monthly).toHaveAttribute('tabindex', '0');
-  await expect(yearly).toHaveAttribute('tabindex', '-1');
-
-  // ArrowUp from Monthly -> the Yearly card is clicked: tap plan_yearly via card
-  await monthly.focus();
-  await page.keyboard.press('ArrowUp');
-  const [tapYearly] = await waitForRows(blobs, { event: 'tap', button: 'plan_yearly' });
-  expect(tapYearly.via).toBe('card');
-  await expect(yearly).toHaveAttribute('aria-checked', 'true');
-  await expect(monthly).toHaveAttribute('aria-checked', 'false');
-  await expect(yearly).toBeFocused();
-
-  // Hold my spot -> step 2, email focused, no new row (a plan tap was already sent this load)
-  const before = blobs.rows('events').length;
-  await page.locator('#hold').click();
   await expect(page.locator('#step-2')).toBeVisible();
-  await expect(page.locator('#step-1')).toBeHidden();
   await expect(page.locator('#email')).toBeFocused();
   await expect(page.locator('#sheet-panel')).toHaveAttribute('aria-labelledby', 'sheet-title-2');
-  expect((await settle(blobs)).length).toBe(before);
+  await sheetSettled(page);
 
   // bad email -> aria-invalid, no row
   await page.locator('#email').fill('nope');
@@ -91,38 +61,35 @@ test('tagged visit: reserve, seen, plan rows, Hold my spot, email, the done stat
   expect((await settle(blobs, { event: 'email' })).length).toBe(0);
   await expect(page.locator('#step-2')).toBeVisible();
 
-  // a good one -> email row with the plan, step 3
+  // a good one -> email row with plan android, step 3
   await page.locator('#email').fill('test@example.com');
   await page.locator('#email-form button[type="submit"]').click();
   const [emailRow] = await waitForRows(blobs, { event: 'email' });
-  expect(emailRow.email).toBe('test@example.com');
-  expect(emailRow.plan).toBe('yearly');
-  expect(emailRow.vid).toBe(vid);
-  expect(emailRow.flag).toBe('gate');
+  expect(emailRow).toMatchObject({ email: 'test@example.com', plan: 'android', vid, flag: 'gate' });
   await expect(page.locator('#step-3')).toBeVisible();
   await expect(page.locator('#step-2'), 'the done state sits under the email step, as on the boards').toBeVisible();
   await expect(page.locator('#sheet-panel')).toHaveAttribute('aria-labelledby', 'sheet-title-2');
-  await expect(page.getByText('Your 2 free weeks are reserved for test@example.com. We’ll email you once, when Parakeet is live.')).toBeVisible();
+  await expect(page.getByText(DONE('test@example.com'), { exact: true })).toBeVisible();
   await expect(page.locator('#email')).toHaveValue('');
   await expect(page.locator('#email')).toBeDisabled();
   await expect(page.locator('#email-form button[type="submit"]')).toBeDisabled();
 
-  // the close button closes; focus returns to the reserve button
+  // the close button closes; focus returns to "Android"
   await page.locator('.sheet-x').click();
   await expect(page.locator('#sheet')).toBeHidden();
-  await expect(reserve).toBeFocused();
+  await expect(android).toBeFocused();
 
-  // Escape closes
-  await reserve.click();
+  // Escape closes; reopened, the empty email step
+  await android.click();
   await expect(page.locator('#sheet')).toBeVisible();
-  await expect(page.locator('#step-1'), 'reopen starts at step 1').toBeVisible();
+  await expect(page.locator('#step-2'), 'reopen starts on the email step').toBeVisible();
   await expect(page.locator('#step-3')).toBeHidden();
   await expect(page.locator('#email')).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(page.locator('#sheet')).toBeHidden();
 
   // the backdrop closes (once the sheet has settled; earlier presses are dropped, see the last cases)
-  await reserve.click();
+  await android.click();
   await sheetSettled(page);
   await page.locator('.sheet-backdrop').click({ position: { x: 12, y: 12 } });
   await expect(page.locator('#sheet')).toBeHidden();
@@ -137,80 +104,50 @@ test('tagged visit: reserve, seen, plan rows, Hold my spot, email, the done stat
 
   // the summary the admin reads for this visit
   const out = await harness.admin();
-  expect(out.version).toBe(9);
+  expect(out.version).toBe(10);
   expect(out.partial).toBe(false);
   expect(out.pending).toEqual([]);
   const tt = out.total.sources.tiktok;
-  expect(tt.uniques).toBe(1);
-  expect(tt.reserve_taps).toBe(1);
-  expect(tt.plan_taps).toBe(1);
-  expect(tt.plan_yearly_taps).toBe(1);
-  expect(tt.plan_monthly_taps).toBe(1);
-  expect(tt.plan_rate).toBe(1);
-  expect(tt.emails).toBe(1);
-  expect(tt.seen).toBe(1);
-  expect(tt.pageviews).toBe(1);
-  expect(tt.tap_events_reserve, 'the sheet was opened four times').toBe(4);
+  expect(tt).toMatchObject({
+    uniques: 1, pageviews: 1, app_store_taps: 1, app_store_rate: 1, tap_events_app_store: 1,
+    android_taps: 1, tap_events_android: 3, android_emails: 1, email_events_android: 1,
+    reserve_taps: 0, tap_events_reserve: 0, plan_taps: 0, plan_rate: 0, emails: 0, email_events: 0, seen: 0
+  });
   expect(tt.leave.n).toBe(1);
   expect(tt.content.sat24.uniques).toBe(1);
-  expect(tt.content.sat24.plan_rate).toBe(1);
+  expect(tt.content.sat24.app_store_taps).toBe(1);
   expect(out.total.blended.uniques).toBe(1);
-  expect(out.total.blended.plan_rate).toBe(1);
+  expect(out.total.blended.app_store_rate).toBe(1);
   for (const k of ['smoke', 'no_utm', 'bot', 'prestart']) expect(out.total.excluded[k].uniques, `excluded.${k}`).toBe(0);
   expect(out.days.length).toBe(1);
   expect(out.days[0].day).toBe('2026-10-25');
-  expect(out.emails.length).toBe(1);
-  expect(out.emails[0].email).toBe('test@example.com');
-  expect(out.emails[0].plan).toBe('yearly');
+  expect(out.emails.map((e) => `${e.email} ${e.plan}`)).toEqual(['test@example.com android']);
 });
 
-test('Hold my spot without a card press records the preselected plan with via: hold; the raw CSV has the via column', async ({ page, harness }) => {
+test('the computer\'s "Get it for iPhone" counts as the badge does; the raw CSV lists both app_store rows', async ({ page, harness }) => {
   const { blobs } = harness;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const apple = await stopAppStore(page);
   await page.goto(TAGGED_QS);
   await waitForRows(blobs, { event: 'pageview' });
-  await page.locator('.cta [data-tap="reserve"]').click();
-  await waitForRows(blobs, { event: 'tap', button: 'reserve' });
-  await sheetSettled(page);
-  await expect(page.locator('[data-tap="plan_yearly"]')).toHaveAttribute('aria-checked', 'true');
-  expect(rowsOf(blobs, (r) => r.event === 'tap' && String(r.button).startsWith('plan_')).length, 'no plan row before Hold my spot').toBe(0);
-
-  await page.locator('#hold').click();
-  const [planTap] = await waitForRows(blobs, { event: 'tap', button: 'plan_yearly' });
-  expect(planTap.via).toBe('hold');
-  await expect(page.locator('#step-2')).toBeVisible();
-  await expect(page.locator('#email')).toBeFocused();
-  expect(rowsOf(blobs, (r) => r.event === 'tap' && String(r.button).startsWith('plan_')).length).toBe(1);
-
-  // pressing Hold my spot again (back at step 1 after a reopen) sends no second plan row
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#sheet')).toBeHidden();
-  await page.locator('.cta [data-tap="reserve"]').click();
-  await expect(page.locator('#step-1')).toBeVisible();
-  await sheetSettled(page);
-  await page.locator('#hold').click();
-  await expect(page.locator('#step-2')).toBeVisible();
-  expect((await settle(blobs, (r) => r.event === 'tap' && String(r.button).startsWith('plan_'))).length).toBe(1);
+  await page.locator('.top-btn[data-tap="app_store"]').click();
+  await page.locator('.first-words .badge').click();
+  await waitForRows(blobs, { event: 'tap', button: 'app_store' }, { count: 2 });
+  await expect.poll(() => apple.length).toBe(2);
 
   const res = await harness.adminResponse({ table: 'raw', day: '2026-10-25', format: 'csv' });
   expect(res.status).toBe(200);
   expect(res.headers.get('content-type')).toContain('text/csv');
   expect(res.headers.get('content-disposition')).toContain('parakeet-raw-2026-10-25.csv');
-  const csv = await res.text();
-  const lines = csv.split('\r\n');
+  const lines = (await res.text()).split('\r\n');
   const header = lines[0].split(',');
-  expect(header).toContain('via');
-  expect(header).toContain('plan');
-  const viaIdx = header.indexOf('via');
   const buttonIdx = header.indexOf('button');
   const eventIdx = header.indexOf('event');
-  const planRows = lines.slice(1).filter(Boolean).map((l) => l.split(',')).filter((c) => c[eventIdx] === 'tap' && c[buttonIdx] === 'plan_yearly');
-  expect(planRows.length).toBe(1);
-  expect(planRows[0][viaIdx]).toBe('hold');
+  const rows = lines.slice(1).filter(Boolean).map((l) => l.split(',')).filter((c) => c[eventIdx] === 'tap');
+  expect(rows.map((c) => c[buttonIdx])).toEqual(['app_store', 'app_store']);
 
   const out = await harness.admin();
-  expect(out.total.sources.tiktok.plan_taps).toBe(1);
-  expect(out.total.sources.tiktok.plan_yearly_taps).toBe(1);
-  expect(out.total.sources.tiktok.plan_rate).toBe(1);
+  expect(out.total.sources.tiktok).toMatchObject({ uniques: 1, app_store_taps: 1, tap_events_app_store: 2, app_store_rate: 1 });
 });
 
 test('hidden, visible, hidden: one leave per visitor in the summary with the larger seconds', async ({ page, harness }) => {
@@ -237,19 +174,16 @@ test('hidden, visible, hidden: one leave per visitor in the summary with the lar
   expect(tt.uniques).toBe(1);
 });
 
-// A double tap on "Reserve 2 free weeks": the sheet's button and the plan cards slide in under the same
-// spot, so without the guard the second tap would press "Hold my spot" (or a card) and record a plan the
-// visitor never chose. Three gaps, timed from the first tap: at ~60 ms the second tap meets a sliding
-// card, at 250 and 400 ms the settled "Hold my spot". Touch taps at the CTA's centre, as on a phone.
-const isPlanTap = (r) => r.event === 'tap' && String(r.button).startsWith('plan_');
-
+// A double tap on "Android" in the bar: the sheet rises under the same spot, so without the guard the second
+// tap would press into the email step. Three gaps, timed from the first tap: at ~60 ms the second tap meets
+// the rising sheet, at 250 and 400 ms the settled one. Touch taps at the button's centre, as on a phone.
 for (const gap of [60, 250, 400]) {
-  test(`double tap on Reserve 2 free weeks, ${gap} ms apart: the second tap is dropped, no plan row, step 1 stays`, async ({ page, harness }) => {
+  test(`double tap on "Android", ${gap} ms apart: the second tap is dropped, the email step stays as it opened`, async ({ page, harness }) => {
     const { blobs } = harness;
     await page.setViewportSize({ width: 375, height: 553 });
     await page.goto(TAGGED_QS);
-    const [pv] = await waitForRows(blobs, { event: 'pageview' });
-    const box = await page.locator('.cta .btn').boundingBox();
+    await waitForRows(blobs, { event: 'pageview' });
+    const box = await page.locator('.cta .alt[data-tap="android"]').boundingBox();
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
 
@@ -266,25 +200,12 @@ for (const gap of [60, 250, 400]) {
     await page.touchscreen.tap(x, y);
 
     await expect(page.locator('#sheet')).toBeVisible();
-    await expect(page.locator('#step-1')).toBeVisible();
-    await expect(page.locator('#step-2')).toBeHidden();
-    await waitForRows(blobs, { event: 'tap', button: 'reserve' });
-    expect(await settle(blobs, isPlanTap, 600), 'no plan row from the dropped tap').toEqual([]);
-    expect(rowsOf(blobs, { event: 'tap', button: 'reserve' }).length, 'one reserve row').toBe(1);
-    await expect(page.locator('[data-tap="plan_yearly"]')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('[data-tap="plan_monthly"]')).toHaveAttribute('aria-checked', 'false');
-
-    // once settled, a press on Hold my spot is the visitor's own and counts as before
-    await sheetSettled(page);
-    await page.locator('#hold').click();
-    const [planTap] = await waitForRows(blobs, { event: 'tap', button: 'plan_yearly' });
-    expect(planTap.via).toBe('hold');
-    expect(planTap.vid).toBe(pv.vid);
     await expect(page.locator('#step-2')).toBeVisible();
-    expect(rowsOf(blobs, isPlanTap).length).toBe(1);
-    const out = await harness.admin();
-    expect(out.total.sources.tiktok.plan_taps).toBe(1);
-    expect(out.total.sources.tiktok.plan_rate).toBe(1);
+    await expect(page.locator('#step-3')).toBeHidden();
+    await expect(page.locator('#email'), 'the dropped press leaves the focus in the field').toBeFocused();
+    await waitForRows(blobs, { event: 'tap', button: 'android' });
+    expect(await settle(blobs, { event: 'tap' }, 600), 'one tap row').toHaveLength(1);
+    expect(rowsOf(blobs, { event: 'email' })).toEqual([]);
   });
 }
 
@@ -294,75 +215,46 @@ test('a backdrop press in the first frames after opening is dropped too: the she
   await waitForRows(blobs, { event: 'pageview' });
   // the second click of a dblclick hits the backdrop (the panel is still off-screen); before the guard it
   // closed the sheet while the pending open frame re-added the class: #sheet.open[hidden]
-  await page.locator('.cta .btn').dblclick();
+  await page.locator('.cta .alt[data-tap="android"]').dblclick();
   await page.waitForTimeout(600);
   const state = await page.evaluate(() => {
     const s = document.getElementById('sheet');
     return { open: s.classList.contains('open'), hidden: s.hidden, settled: s.classList.contains('settled') };
   });
   expect(state).toEqual({ open: true, hidden: false, settled: true });
-  await expect(page.locator('#hold')).toBeVisible();
-  await expect(page.locator('#sheet-panel')).toBeFocused();
-  expect(rowsOf(blobs, { event: 'tap', button: 'reserve' }).length).toBe(1);
-  expect(rowsOf(blobs, isPlanTap)).toEqual([]);
+  await expect(page.locator('#step-2')).toBeVisible();
+  await expect(page.locator('#email'), 'the dropped press leaves the focus in the field').toBeFocused();
+  expect(rowsOf(blobs, { event: 'tap', button: 'android' }).length).toBe(1);
 
   // settled: the backdrop closes it, and it reopens cleanly
   await sheetSettled(page);
   await page.locator('.sheet-backdrop').click({ position: { x: 12, y: 12 } });
   await expect(page.locator('#sheet')).toBeHidden();
-  await page.locator('.cta .btn').click();
+  await page.locator('.cta .alt[data-tap="android"]').click();
   await sheetSettled(page);
-  await expect(page.locator('#step-1')).toBeVisible();
+  await expect(page.locator('#step-2')).toBeVisible();
 });
 
-// The two lines that depend on the plan picked (the small print under the email field and the done message),
-// once per plan; the email row carries the plan as before.
-const PLAN_LINES = {
-  yearly: {
-    small: 'One email when we launch. Your 2 free weeks are tied to this email.',
-    done: (email) => `Your 2 free weeks are reserved for ${email}. We’ll email you once, when Parakeet is live.`
-  },
-  monthly: {
-    small: 'One email when we launch, nothing else.',
-    done: (email) => `Your spot is saved for ${email}. We’ll email you once, when Parakeet is live.`
-  }
-};
+test('the email step\'s words: its heading, the field, the Send button\'s two looks, the small line and the done line with the two free weeks', async ({ page, harness }) => {
+  const { blobs } = harness;
+  await page.goto(TAGGED_QS);
+  await waitForRows(blobs, { event: 'pageview' });
+  await page.locator('.cta .alt[data-tap="android"]').click();
+  await sheetSettled(page);
+  await expect(page.getByRole('heading', { name: 'Where should we send it?' })).toBeVisible();
+  await expect(page.locator('#email')).toHaveAttribute('placeholder', 'Your email address');
+  const send = page.locator('#email-form button[type="submit"]');
+  await expect(send).toHaveText('Send');
+  const fill = () => send.evaluate((b) => getComputedStyle(b).backgroundColor);
+  expect(await fill(), 'nothing to send yet: the button looks disabled').toBe('rgba(14, 27, 38, 0.1)');
+  await expect(page.getByText(SMALL, { exact: true })).toBeVisible();
 
-for (const [plan, lines] of Object.entries(PLAN_LINES)) {
-  const other = plan === 'yearly' ? PLAN_LINES.monthly : PLAN_LINES.yearly;
-  test(`${plan}: the email step's small print and the done message are the ${plan} lines`, async ({ page, harness }) => {
-    const { blobs } = harness;
-    await page.goto(TAGGED_QS);
-    await waitForRows(blobs, { event: 'pageview' });
-    await page.locator('.cta [data-tap="reserve"]').click();
-    await sheetSettled(page);
-    // each row's accessible name is its visible text; no plan names on the rows
-    await expect(page.getByRole('radio', { name: '2 free weeks 14 days free, then just $29.99/year.' })).toHaveAttribute('data-plan', 'yearly');
-    await expect(page.getByRole('radio', { name: 'No free weeks $9.99/month, starts at launch.' })).toHaveAttribute('data-plan', 'monthly');
-    if (plan === 'monthly') {
-      await page.locator('[data-tap="plan_monthly"]').click();
-      await waitForRows(blobs, { event: 'tap', button: 'plan_monthly' });
-    }
-    await page.locator('#hold').click();
-    await expect(page.locator('#step-2')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Where should we send it?' })).toBeVisible();
-    await expect(page.locator('#email')).toHaveAttribute('placeholder', 'Your email address');
-    const send = page.locator('#email-form button[type="submit"]');
-    const fill = () => send.evaluate((b) => getComputedStyle(b).backgroundColor);
-    expect(await fill(), 'nothing to send yet: the button looks disabled').toBe('rgba(14, 27, 38, 0.1)');
-    await expect(page.getByText(lines.small, { exact: true })).toBeVisible();
-    await expect(page.getByText(other.small, { exact: true })).toBeHidden();
-
-    const address = `${plan}@example.com`;
-    await page.locator('#email').fill(address);
-    expect(await fill()).toBe('rgb(79, 168, 232)');
-    await send.click();
-    const [row] = await waitForRows(blobs, { event: 'email' });
-    expect(row.plan).toBe(plan);
-    expect(row.email).toBe(address);
-    await expect(page.locator('#step-3')).toBeVisible();
-    await expect(page.getByText(lines.done(address), { exact: true })).toBeVisible();
-    await expect(page.getByText(other.done(address), { exact: true })).toBeHidden();
-    await expect(page.getByText(lines.small, { exact: true }), 'the small print stays under the done message').toBeVisible();
-  });
-}
+  await page.locator('#email').fill('words@example.com');
+  expect(await fill()).toBe('rgb(79, 168, 232)');
+  await send.click();
+  const [row] = await waitForRows(blobs, { event: 'email' });
+  expect(row).toMatchObject({ plan: 'android', email: 'words@example.com' });
+  await expect(page.locator('#step-3')).toBeVisible();
+  await expect(page.getByText(DONE('words@example.com'), { exact: true })).toBeVisible();
+  await expect(page.getByText(SMALL, { exact: true }), 'the small print stays under the done message').toBeVisible();
+});
