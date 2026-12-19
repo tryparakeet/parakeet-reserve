@@ -188,7 +188,10 @@ a { color: inherit; }
 /* At load the first screen rises 16 px into place once, 600 ms on the standard curve, 100 ms apart: the
    words fade in as they rise, and the phone's tile only rises, so the bezel never fades (DESIGN.md §6; on a
    computer the stores' tile follows, below). Plain CSS, as the answer line is: it plays and ends at rest
-   with the script off too, and nothing waits on the script. The header and the bar stay still. */
+   with the script off too, and nothing waits on the script. The header and the bar stay still.
+   Apple's badge never fades (SITE-16): the words' part only rises, and each of its words fades in as it
+   rises with it, but the row that holds the badge (the computer's white tile) rises without fading, as the
+   bezel does; so the white tile itself rises unfaded too. */
 @keyframes first-in {
   from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: none; }
@@ -199,7 +202,13 @@ a { color: inherit; }
   to { transform: none; }
 }
 
-.first-words { animation: first-in 600ms var(--curve) both; }
+@keyframes first-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.first-words { animation: first-rise 600ms var(--curve) both; }
+.first-words > :not(.first-row) { animation: first-fade 600ms var(--curve) both; }
 .first-tile { animation: first-rise 600ms var(--curve) 100ms both; }
 
 /* The H1 and the answer line: ink and ink-70, left-aligned on the cream (DESIGN.md §4) */
@@ -328,7 +337,7 @@ html.android .for-reserve { display: none; }
 .story .shot, .tile-yours .shot { opacity: 0; }
 .story .shot.on, .tile-yours .shot.on { opacity: 1; }
 
-/* ---------- The bottom bar (C-393, C-375): the Reserve button and Umyt's line, pinned ----------
+/* ---------- The bottom bar (C-393, C-375): Apple's badge with "Android", and the line under them, pinned ----------
    White, a hairline with no bottom edge, top corners 24, in the 430 column. */
 .cta {
   position: fixed;
@@ -440,27 +449,39 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
   animation: band 1.8s 1s 3 both;
 }
 
-/* "Android" beside each Reserve on an iPhone and a computer (SITE-17; DESIGN.md §4, §5's secondary action):
-   text only, ink 16/600, no border, a pill hit area at least 44 tall that takes the row's height, only as
-   wide as its word and 12 px each side. It sits on Reserve's left, 8 px from it (the bar's gap), and Reserve
-   takes the rest of the row, so the bar keeps its height and Reserve's words stay on one line from 360 wide
-   (under 360 they may take two, inside its 56 px). Under 268 wide, where they would need three, "Android"
-   takes its own line above Reserve (the order it's read and tabbed in), 52 px more of bar, which the bar's
-   fallback height and the script-off heights below count. An Android phone never shows the row (.for-reserve). */
+/* The row on an iPhone and a computer (SITE-17, SITE-16; DESIGN.md §4): "Android" (§5's secondary action),
+   then Apple's badge in Reserve's place, the two together in the middle of the 56 px row Reserve had, so the
+   bar keeps its height. The badge is 48 tall, 4 px inside the row above and below, so the line under it is
+   4 + the bar's 8 = 12 px below it; "Android"'s hit area ends 12 px from it (a quarter of its height, Apple's
+   clear space), so nothing but the bar's white is inside that space. Where the two don't fit side by side
+   (under about 268 wide, no real phone), "Android" takes its own line above the badge, the order it's read
+   and tabbed in, which the bar's fallback height and the script-off heights below count. An Android phone
+   never shows the row (.for-reserve, the name kept from before launch for what an Android phone hides). */
 .reserve-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  gap: 0 12px;
+  min-height: 56px;
 }
 
-.reserve-row .btn {
-  flex: 1 1 0;
+.reserve-row .alt { align-self: stretch; min-height: 56px; }
+
+/* Apple's badge (SITE-16): Apple's own file, unchanged, sized only by its height, its width following its
+   proportions. A plain link to the App Store page in the same tab. It never fades, scales or moves on its
+   own: no band, no press shade, no hover change; the focus ring is the page's own, outside it. */
+.badge {
+  display: block;
+  flex: none;
+  line-height: 0;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+.badge img {
   width: auto;
-  min-width: 0;
-}
-
-@media (max-width: 267.98px) {
-  .reserve-row .btn { flex-basis: 100%; }
+  height: 48px;
 }
 
 .alt {
@@ -487,8 +508,8 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
 
 .alt:active { color: var(--ink-70); }
 
-/* The computer's own parts: the header's FAQ, Android and Reserve, the white tile's row and line, the first
-   screen's stores. A phone never shows them (the bar and the stores further down are its own). */
+/* The computer's own parts: the header's FAQ, Android and "Get it for iPhone", the white tile's row and line,
+   the first screen's stores. A phone never shows them (the bar and the stores further down are its own). */
 .top-link, .top-alt, .top-btn, .first-row, .first-btn, .first-note, .first-stores { display: none; }
 
 /* ---------- Below the first screen (Main) ---------- */
@@ -1009,10 +1030,10 @@ html.bar-in-page .story-pin { position: relative; }
 html.bar-in-page .story-tile { height: clamp(244px, var(--window-h) - 24px, 404px); }
 html.bar-in-page .footer { padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
 
-/* ---------- The sheet: plan, email, done (R1, R2, R3) ----------
+/* ---------- The sheet: Android's email step and its done line (R2, R3) ----------
    On a phone it rises from the bottom, corners 28 (the dialog on a computer is below). The page behind dims
-   to ink at 48%. The motion hooks: .sheet-root.open on the root, the step's hidden attribute, a plan's
-   aria-checked, and .tick inside it. */
+   to ink at 48%. The motion hooks: .sheet-root.open on the root and the done line's hidden attribute. Its
+   plan step closed with the reservations on launch day (SITE-16). */
 html.android { --sheet-pad-bottom: max(24px, env(safe-area-inset-bottom, 0px)); }
 
 .sheet-root {
@@ -1094,32 +1115,14 @@ html.android { --sheet-pad-bottom: max(24px, env(safe-area-inset-bottom, 0px)); 
 .step { padding-top: 0; }
 .step[hidden] { display: none; }
 
-/* Moving on (DESIGN.md §6): the next step crossfades in over 200 ms with a 4 px rise on the standard curve,
-   and the done line rises in the same way under the emptied field. The step it replaces fades out where it
-   was, out of the flow (app.js places it), so the sheet takes the new step's height at once; the sheet
-   clips it meanwhile, so no scroll bar comes and goes. */
+/* Moving on (DESIGN.md §6): the done line fades in over 200 ms with a 4 px rise on the standard curve, under
+   the emptied field. */
 @keyframes step-in {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
 
-@keyframes step-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
 .step.step-in { animation: step-in 200ms var(--curve) both; }
-
-.step.step-out {
-  position: absolute;
-  pointer-events: none;
-  animation: step-out 200ms linear both;
-}
-
-.sheet.stepping { overflow: hidden; }
-
-/* Hold my spot fades with its step where it showed (app.js places it), not stuck to the shorter sheet's bottom */
-.step.step-out #hold { position: absolute; margin-top: 0; }
 
 /* The sheet's title and small print are centred (Umyt's "center them all", DESIGN.md §4) */
 .sheet-title {
@@ -1140,136 +1143,6 @@ html.android { --sheet-pad-bottom: max(24px, env(safe-area-inset-bottom, 0px)); 
   text-wrap: balance;
 }
 
-/* Selection rows (DESIGN.md §5), corners 20 on the website: white with a hairline; selected = sky-soft
-   fill, a 1.5 px sky ring and a sky tick with a white check. Each row is a tag over one line. The selected
-   look is a layer over the hairline (both rows stay 84 tall), so a row's ring and fill change in 150 ms by
-   its opacity alone, and so does the tick's fill; a tick turning on pops (app.js adds .pop): 80% to 112%
-   at 60% of the way, then 100%, in 260 ms on the standard curve, as the app's ticks do (DESIGN.md §6). */
-.plans {
-  display: grid;
-  row-gap: 10px;
-  margin-top: 24px;
-}
-
-.plan {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 76px;
-  margin: 0;
-  padding: 16px 18px;
-  border: 1px solid var(--ink-10);
-  border-radius: 20px;
-  background: var(--white);
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
-
-.plan::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  right: -1px;
-  bottom: -1px;
-  left: -1px;
-  z-index: -1;
-  border-radius: 20px;
-  background: var(--sky-soft);
-  box-shadow: inset 0 0 0 1.5px var(--sky);
-  opacity: 0;
-  transition: opacity 150ms linear;
-}
-
-.plan[aria-checked="true"]::before { opacity: 1; }
-
-.plan-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-}
-
-.tag {
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: var(--sky);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 16px;
-}
-
-.tag-none {
-  padding: 3px 7px;
-  border: 1px dashed var(--ink);
-  background: none;
-}
-
-.plan-price {
-  margin-top: 6px;
-  font-size: 15px;
-  line-height: 20px;
-  color: var(--ink-70);
-}
-
-.tick {
-  position: relative;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 1.5px solid var(--ink-22);
-  border-radius: 999px;
-  color: var(--white);
-}
-
-.tick::before {
-  content: "";
-  position: absolute;
-  top: -1.5px;
-  right: -1.5px;
-  bottom: -1.5px;
-  left: -1.5px;
-  border-radius: 999px;
-  background: var(--sky);
-  opacity: 0;
-  transition: opacity 150ms linear;
-}
-
-.tick svg {
-  position: relative;
-  opacity: 0;
-  transition: opacity 150ms linear;
-}
-
-.plan[aria-checked="true"] .tick::before,
-.plan[aria-checked="true"] .tick svg { opacity: 1; }
-
-@keyframes tick-pop {
-  0% { transform: scale(0.8); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
-  60% { transform: scale(1.12); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
-  100% { transform: none; }
-}
-
-.tick.pop { animation: tick-pop 260ms both; }
-
-#hold { margin-top: 12px; }
-
-/* The step's primary button stays inside the visible panel when the panel has to scroll (short
-   viewport, open keyboard); the white halo hides text passing beneath. */
-#hold {
-  position: -webkit-sticky;
-  position: sticky;
-  bottom: 0;
-  box-shadow: 0 0 0 8px var(--white);
-}
 
 /* The email step and the done state: the field 24 under the title, the button 12 under it, the small
    print 16 under the button, or 12 under the done line once it shows */
@@ -1352,12 +1225,6 @@ html.android { --sheet-pad-bottom: max(24px, env(safe-area-inset-bottom, 0px)); 
 
 .done b { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 
-/* The words that depend on the plan picked, or on Android's list: app.js keeps data-picked on the sheet,
-   yearly, monthly or android, and each .if- line shows only for its own; .if-reserve is either plan's */
-#sheet:not([data-picked="yearly"]) .if-yearly,
-#sheet:not([data-picked="monthly"]) .if-monthly,
-#sheet:not([data-picked="android"]) .if-android,
-#sheet[data-picked="android"] .if-reserve { display: none; }
 
 /* The scroll lock. A classic scroll bar (Windows) goes with it, so app.js keeps its width as --sb: the body
    and the fixed bar give it back, and nothing behind the dim moves sideways */
@@ -1555,8 +1422,8 @@ body.legal .footer {
     white-space: nowrap;
   }
 
-  /* The header's Android (SITE-17): FAQ's look, 15/600 in ink in a 44 px target, between FAQ and Reserve, in
-     the header's 10 px gap; Reserve keeps its 8 px and its place at the end */
+  /* The header's Android (SITE-17): FAQ's look, 15/600 in ink in a 44 px target, between FAQ and the sky
+     button, in the header's 10 px gap; the sky button keeps its 8 px and its place at the end */
   .top-alt {
     display: flex;
     height: 44px;
@@ -1564,6 +1431,9 @@ body.legal .footer {
     font-size: 15px;
   }
 
+  /* The header's small sky button: "Get it for iPhone" on an iPhone's and a computer's page, a link to the
+     App Store page counted as the badge is (SITE-16; the header holds no badge, as Apple allows one per
+     layout and the first tile has it); "Email me when it's on Android" on an Android phone's */
   .top-btn {
     position: relative;
     display: flex;
@@ -1579,6 +1449,7 @@ body.legal .footer {
     font-size: 15px;
     font-weight: 600;
     line-height: 20px;
+    text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -1661,22 +1532,22 @@ body.legal .footer {
     padding: 0 32px;
   }
 
-  /* The white tile's row (SITE-17): Android, then Reserve at its own width, where the button was. The word
-     "Android" lines up with the words above and below it; its hit area runs 12 px into the tile's padding. */
+  /* The white tile's row (SITE-17, SITE-16): Android, then Apple's badge, 56 tall, where Reserve was. The
+     word "Android" lines up with the words above and below it; its hit area runs 12 px into the tile's
+     padding and ends 14 px from the badge (a quarter of its height, Apple's clear space). */
   .first-row {
     display: flex;
     flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 14px;
     margin-top: var(--btn-mt);
   }
 
   .first-row .alt { margin-left: -12px; }
 
-  .first-row .first-btn {
-    flex: none;
-    margin-top: 0;
-  }
+  .first-badge img { height: 56px; }
 
-  /* The reserve line under the button; on Android its iPhone-only line takes that place and look */
+  /* The line under the badge; on Android its iPhone-only line takes that place and look */
   .first-note,
   .first-words .android-line {
     display: block;
@@ -1690,6 +1561,9 @@ body.legal .footer {
     color: var(--ink-70);
     text-wrap: wrap;
   }
+
+  /* 14 px under the badge: a quarter of its height, Apple's clear space */
+  .first-note { margin-top: 14px; }
 
   .first-tile {
     display: flex;
@@ -2107,13 +1981,11 @@ body.legal .footer {
 @media (prefers-reduced-motion: reduce) {
   .answer-1, .answer-2, .answer-3 { animation: none; }
   .answer-1, .answer-2 { visibility: hidden; }
-  .first-words, .first-tile, .first-stores { animation: none; }
+  .first-words, .first-words > *, .first-tile, .first-stores { animation: none; }
   .story-line, .story-sub, .story .shot { transition: none; }
   [data-reveal].in { animation: none; }
   .sheet, .sheet-backdrop { transition: none; }
-  .step.step-in, .step.step-out { animation: none; }
-  .plan::before, .tick::before, .tick svg { transition: none; }
-  .tick.pop { animation: none; }
+  .step.step-in { animation: none; }
   .btn-final.band::after { display: none; animation: none; }
   .field input.shake { animation: none; }
 }

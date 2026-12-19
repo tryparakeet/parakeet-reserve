@@ -30,7 +30,7 @@
     win.addEventListener('orientationchange', setScreenH);
   }
 
-  /* ---------- --cta-h: the pinned Reserve sheet's measured height (styles.css has a fallback) ---------- */
+  /* ---------- --cta-h: the pinned bar's measured height (styles.css has a fallback) ---------- */
 
   var cta = doc.querySelector('.cta');
   function setCtaH() {
@@ -193,10 +193,10 @@
     post(body);
   }
 
-  /* ---------- taps: the row goes first, then the action, inside the gesture ---------- */
-
-  var selectedPlan = 'yearly';   // Yearly is preselected in the markup; no row on load
-  var planTapped = false;        // a plan tap was sent this load (card or Hold my spot)
+  /* ---------- taps: the row goes first, then the action, inside the gesture ----------
+     Apple's badge and the computer's "Get it for iPhone" (app_store, SITE-16) are plain links to the App Store
+     page: the row is sent with keepalive (post, above), so it outlives the page, and the link then leaves in
+     the same tab as it would with the script off. "Android" opens the sheet on its email step. */
 
   var tapButtons = doc.querySelectorAll('[data-tap]');
   for (var b = 0; b < tapButtons.length; b++) {
@@ -205,14 +205,9 @@
 
   function onTap() {
     var button = this.getAttribute('data-tap') || '';
-    var plan = this.getAttribute('data-plan') || '';
-    var extra = { button: button };
-    if (plan) { extra.via = 'card'; planTapped = true; }
-    try { send('tap', extra); } catch (e) {}
+    try { send('tap', { button: button }); } catch (e) {}
     try {
-      if (button === 'reserve') openSheet(false);
-      else if (button === 'android') openSheet(true);
-      else if (plan) selectPlan(plan);
+      if (button === 'android') openSheet();
     } catch (e) {}
   }
 
@@ -242,20 +237,8 @@
     if (doc.visibilityState === 'hidden') leave(); else left = false;
   });
 
-  var price = doc.getElementById('price');
-  try { if (price && 'IntersectionObserver' in win) {
-    var seen = false;
-    var seenObs = new IntersectionObserver(function (entries) {
-      for (var i = 0; i < entries.length; i++) {
-        if (entries[i].isIntersecting && !seen) {
-          seen = true;
-          seenObs.disconnect();
-          send('seen');
-        }
-      }
-    }, { threshold: 0.5 });
-    seenObs.observe(price);
-  } } catch (e) {}
+  /* The seen event watched the yearly plan's price in the sheet's plan step, which closed on launch day
+     (SITE-16), so the page no longer sends it */
 
   var reduced = false;   // closeSheet, the sheet's steps and the rise below the first screen read it
   try { reduced = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
@@ -448,9 +431,8 @@
 
   var sheetRoot = doc.getElementById('sheet');
   var panel = doc.getElementById('sheet-panel');
-  var steps = [doc.getElementById('step-1'), doc.getElementById('step-2'), doc.getElementById('step-3')];
-  var planCards = doc.querySelectorAll('.plan[data-plan]');
-  var holdButton = doc.getElementById('hold');
+  var emailStep = doc.getElementById('step-2');
+  var doneStep = doc.getElementById('step-3');
   var emailForm = doc.getElementById('email-form');
   var emailInput = doc.getElementById('email');
   var sendButton = emailForm.querySelector('button[type="submit"]');
@@ -463,62 +445,15 @@
   var openedAt = 0;
   var settleTimer = 0;
 
-  /* Step 3 (done) sits inside the email step, as on the boards: it shows under the emptied field.
-     Moving on (animate), the next step crossfades in 200 ms with a 4 px rise while the step it replaces
-     fades out where it was in the sheet, scrolled or not, out of the flow, so the sheet takes its new height
-     at once; the done line rises in the same way (styles.css). Opening shows its step at once: the sheet
-     itself moves. */
-  var leaving = null;
-  var leaveTimer = 0;
-
-  function endLeave() {
-    if (leaveTimer) { clearTimeout(leaveTimer); leaveTimer = 0; }
-    if (!leaving) return;
-    leaving.classList.remove('step-out');
-    leaving.removeAttribute('inert');
-    leaving.style.top = '';
-    leaving.style.left = '';
-    leaving.style.width = '';
-    holdButton.style.top = '';
-    holdButton.style.left = '';
-    holdButton.style.width = '';
-    leaving.hidden = true;
-    leaving = null;
-    panel.classList.remove('stepping');
-  }
-
+  /* The sheet holds only Android's email step (SITE-16): the plan step closed with the reservations. The done
+     line (step 3) sits inside it, as on the boards, and shows under the emptied field, rising in 200 ms with
+     a 4 px rise (styles.css). Opening shows the email step at once: the sheet itself moves. */
   function showStep(n, animate) {
-    endLeave();
-    var move = !!animate && !reduced;
-    var show = [];
-    for (var i = 0; i < steps.length; i++) show[i] = (i + 1) === n || (n === 3 && i === 1);
-    for (var j = 0; j < steps.length; j++) {
-      var step = steps[j];
-      step.classList.remove('step-in');
-      if (move && !show[j] && !step.hidden) {
-        // Hold my spot is held where it shows, stuck to the sheet's bottom or not, before its step leaves the
-        // flow: stuck again to the bottom of the shorter sheet, it would jump up over the next step
-        var held = step.contains(holdButton) ? holdButton.getBoundingClientRect() : null;
-        var from = held ? step.getBoundingClientRect() : null;
-        step.style.top = (step.offsetTop - panel.scrollTop) + 'px';   // as the sheet showed it: its scroll goes to 0 below
-        step.style.left = step.offsetLeft + 'px';
-        step.style.width = step.offsetWidth + 'px';
-        step.setAttribute('inert', '');
-        step.classList.add('step-out');
-        if (held) {
-          holdButton.style.top = (held.top - from.top) + 'px';
-          holdButton.style.left = (held.left - from.left) + 'px';
-          holdButton.style.width = held.width + 'px';
-        }
-        panel.classList.add('stepping');
-        leaving = step;
-        continue;
-      }
-      if (move && show[j] && step.hidden) step.classList.add('step-in');
-      step.hidden = !show[j];
-    }
-    if (leaving) leaveTimer = setTimeout(endLeave, 200);
-    panel.setAttribute('aria-labelledby', 'sheet-title-' + (n === 3 ? 2 : n));
+    var done = n === 3;
+    emailStep.hidden = false;
+    doneStep.classList.remove('step-in');
+    if (done && doneStep.hidden && animate && !reduced) doneStep.classList.add('step-in');
+    doneStep.hidden = !done;
     panel.scrollTop = 0;
   }
 
@@ -529,54 +464,10 @@
     sendButton.disabled = done;
   }
 
-  function selectPlan(plan) {
-    selectedPlan = plan;
-    sheetRoot.setAttribute('data-picked', plan);   // the lines that depend on the plan (styles.css)
-    for (var i = 0; i < planCards.length; i++) {
-      var on = planCards[i].getAttribute('data-plan') === plan;
-      var was = planCards[i].getAttribute('aria-checked') === 'true';
-      planCards[i].setAttribute('aria-checked', on ? 'true' : 'false');
-      planCards[i].setAttribute('tabindex', on ? '0' : '-1');
-      if (on && !was && !reduced) popTick(planCards[i]);
-    }
-  }
-
-  /* A tick pops only as it turns on: never on the row turning off, nor on the preselected row as the
-     sheet opens, nor with Reduce Motion (DESIGN.md §6) */
-  function popTick(card) {
-    var tick = card.querySelector('.tick');
-    if (!tick) return;
-    tick.classList.remove('pop');
-    void tick.offsetWidth;   // restarts it on a quick second turn
-    tick.classList.add('pop');
-  }
-
-  for (var tk = 0; tk < planCards.length; tk++) {
-    planCards[tk].addEventListener('animationend', function (ev) {
-      if (ev.target.classList && ev.target.classList.contains('tick')) ev.target.classList.remove('pop');
-    });
-  }
-
-  function onPlanKey(ev) {
-    var k = ev.key;
-    var forward = k === 'ArrowDown' || k === 'ArrowRight' || k === 'Down' || k === 'Right';
-    var back = k === 'ArrowUp' || k === 'ArrowLeft' || k === 'Up' || k === 'Left';
-    if (!forward && !back) return;
-    ev.preventDefault();
-    var idx = -1;
-    for (var i = 0; i < planCards.length; i++) if (planCards[i] === this) idx = i;
-    if (idx < 0 || planCards.length < 2) return;
-    var next = planCards[(idx + (forward ? 1 : planCards.length - 1)) % planCards.length];
-    next.click();   // a keyboard choice is recorded exactly like a press
-    try { next.focus(); } catch (e) {}
-  }
-  for (var c = 0; c < planCards.length; c++) planCards[c].addEventListener('keydown', onPlanKey);
-
-  /* Reserve opens the sheet on its plans. Android's button opens it straight on its email step, with
-     Android's words and its plan, android (SITE-03 §1), and focuses the field inside the tap, so the
-     keyboard opens; the panel then doesn't take the focus back. On an iPhone and a computer both buttons
-     show (SITE-17), so Reserve after Android goes back to the plan whose card is checked. */
-  function openSheet(emailFirst) {
+  /* "Android" opens the sheet straight on its email step, with Android's words and its plan, android (SITE-03
+     §1), and focuses the field inside the tap, so the keyboard opens; the panel then doesn't take the focus
+     back. */
+  function openSheet() {
     if (sheetOpen) return;
     sheetOpen = true;
     openedAt = Date.now();
@@ -590,18 +481,7 @@
     lastFocus = doc.activeElement;
     scrollY = win.pageYOffset || root.scrollTop || 0;
     doc.body.style.top = -scrollY + 'px';
-    if (emailFirst) {
-      selectedPlan = 'android';
-      sheetRoot.setAttribute('data-picked', 'android');
-      showStep(2);
-    } else {
-      if (selectedPlan === 'android') {
-        var checked = doc.querySelector('.plan[aria-checked="true"]');
-        selectedPlan = (checked && checked.getAttribute('data-plan')) || 'yearly';
-        sheetRoot.setAttribute('data-picked', selectedPlan);
-      }
-      showStep(1);   // always step 1 for Reserve; the plan choice is kept across a reopen
-    }
+    showStep(2);
     emailInput.value = '';
     emailInput.removeAttribute('aria-invalid');
     emailInput.classList.remove('shake');
@@ -611,13 +491,11 @@
     try { root.style.setProperty('--sb', Math.max(0, win.innerWidth - root.clientWidth) + 'px'); } catch (e) {}
     root.classList.add('sheet-open');
     fitSheet();
-    if (emailFirst) { try { emailInput.focus({ preventScroll: true }); } catch (e) { emailInput.focus(); } }
+    try { emailInput.focus({ preventScroll: true }); } catch (e) { emailInput.focus(); }
     win.requestAnimationFrame(function () {
       win.requestAnimationFrame(function () {
-        if (!sheetOpen) return;   // closed in the meantime: nothing to show or focus
-        sheetRoot.classList.add('open');
-        if (emailFirst) return;   // the field has the focus
-        try { panel.focus({ preventScroll: true }); } catch (e) { panel.focus(); }
+        if (!sheetOpen) return;   // closed in the meantime: nothing to show
+        sheetRoot.classList.add('open');   // the field has the focus
       });
     });
   }
@@ -663,11 +541,10 @@
     win.visualViewport.addEventListener('scroll', onViewport);
   }
 
-  /* The sheet's button and the plan cards slide in under the spot where "Reserve 2 free weeks"
-     was pressed, so the second half of a double tap would land on "Hold my spot" (or a card) and
-     record a plan the visitor never chose. A press anywhere inside the sheet during its first
-     SETTLE_MS is dropped here, in the capture phase, before any handler runs: no row, no step
-     change, no close. Keyboard presses are not affected. */
+  /* The sheet slides in under the spot where "Android" was pressed, so the second half of a double tap would
+     land on "Send" or the field. A press anywhere inside the sheet during its first SETTLE_MS is dropped
+     here, in the capture phase, before any handler runs: no row, no step change, no close. Keyboard presses
+     are not affected. */
   sheetRoot.addEventListener('click', function (ev) {
     if (!sheetOpen || Date.now() - openedAt >= SETTLE_MS) return;
     ev.stopPropagation();
@@ -702,16 +579,6 @@
     }
   });
 
-  /* Hold my spot: counts the preselected plan when no card was pressed this load */
-  holdButton.addEventListener('click', function () {
-    if (!planTapped) {
-      planTapped = true;
-      try { send('tap', { button: 'plan_' + selectedPlan, via: 'hold' }); } catch (e) {}
-    }
-    showStep(2, true);
-    try { emailInput.focus(); } catch (e) {}   // inside the click: opens the iOS keyboard; fitSheet follows the viewport
-  });
-
   function validEmail(v) {
     if (!v || v.length > 254) return false;
     if (emailInput.checkValidity && !emailInput.checkValidity()) return false;
@@ -730,7 +597,7 @@
       return;
     }
     emailInput.removeAttribute('aria-invalid');
-    send('email', { email: v, plan: selectedPlan });
+    send('email', { email: v, plan: 'android' });
     try { emailInput.blur(); } catch (e) {}
     for (var d = 0; d < doneEmails.length; d++) doneEmails[d].textContent = v;
     emailInput.value = '';
