@@ -739,7 +739,9 @@ test('styles.css: the DESIGN.md tokens exactly (§2), no other colour, one gradi
   const unpinned = /@media ([^{]*)\{[^@]*?\.cta \{ position: relative;/.exec(cssNoComments);
   assert.ok(unpinned, 'the bar sits in the page under a media query');
   for (const q of unpinned[1].split(',')) assert.match(q, /max-height: \d+(\.\d+)?px/, `${q.trim()}: only in a window too short for the words, a 200 px phone and the bar`);
-  assert.match(unpinned[1], /\(scripting: none\) and \(max-width: 267\.98px\) and \(max-height: 687\.98px\)/, 'with the script off, a window where the H1 takes a third line has its own height');
+  assert.match(unpinned[1], /\(scripting: none\) and \(max-width: 267\.98px\) and \(max-height: 683\.98px\)/, 'with the script off, a window where the H1 takes a third line has its own height');
+  assert.match(unpinned[1], /\(scripting: none\) and \(min-width: 278px\) and \(max-width: 289\.98px\) and \(max-height: 633\.98px\)/, 'and one where "Android" takes its own line over the badge (SITE-16)');
+  assert.match(cssNoComments, /@media \(max-width: 289\.98px\) \{\s*:root \{ --cta-h: calc\(181px \+ var\(--bar-pb\)\); \}/, 'the bar\'s fallback height counts "Android" on its own line over the badge (SITE-16)');
   assert.match(cssNoComments, /\nhtml\.bar-in-page \.cta \{ position: relative;/, 'or where app.js has measured the page and found the window too short');
   assert.equal(count(/\.cta \{ position: relative;/g, cssNoComments), 3, 'nowhere else: the iPhone\'s heights, Android\'s and the measured one');
   assert.match(app, /root\.classList\.toggle\('bar-in-page', short\)/, 'app.js sets it, and takes it off, as the window changes');
