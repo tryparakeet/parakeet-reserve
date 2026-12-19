@@ -827,7 +827,8 @@ test('styles.css: the DESIGN.md tokens exactly (§2), no other colour, one gradi
     assert.match(css, new RegExp(`\\.answer-${n}\\s*\\{\\s*animation:\\s*answer-${n} 5\\.8s ease-in-out 0\\.3s both;`), `answer ${n}: the one 5.8 s pass from 0.3 s, as the boards run it`);
   }
   assert.match(css, /@keyframes answer-3\s*\{\s*0%, 93\.1%\s*\{\s*opacity:\s*0;\s*\}\s*100%\s*\{\s*opacity:\s*1;\s*\}/, 'the last answer fades in at the end and stays');
-  assert.match(css, /\.first-words\s*\{\s*animation:\s*first-rise 600ms var\(--curve\) both;\s*\}\s*\.first-words > :not\(\.first-row\)\s*\{\s*animation:\s*first-fade 600ms var\(--curve\) both;/, 'at load the words rise 16 px and fade in, but the row with Apple\'s badge only rises (SITE-16)');
+  assert.match(css, /\.first-words\s*\{\s*animation:\s*first-in 600ms var\(--curve\) both;/, 'at load the words rise 16 px and fade in');
+  assert.match(css, /@media \(min-width: 900px\) \{[^@]*\.first-words\s*\{\s*animation-name:\s*first-rise;\s*\}\s*\.first-words > :not\(\.first-row\)\s*\{\s*animation:\s*first-fade 600ms var\(--curve\) both;/, 'on a computer the white tile only rises, its words fade in, and the row with Apple\'s badge only rises (SITE-16)');
   assert.match(css, /@keyframes first-fade\s*\{\s*from\s*\{\s*opacity:\s*0;\s*\}\s*to\s*\{\s*opacity:\s*1;\s*\}\s*\}/, 'the words\' fade, apart from their rise');
   assert.match(css, /\.first-tile\s*\{\s*animation:\s*first-rise 600ms var\(--curve\) 100ms both;/, 'the phone\'s tile rises 100 ms later');
   assert.match(css, /@keyframes first-rise\s*\{\s*from\s*\{\s*transform:\s*translateY\(16px\);\s*\}\s*to\s*\{\s*transform:\s*none;\s*\}\s*\}/, 'the phone\'s tile only rises: the bezel never fades');
