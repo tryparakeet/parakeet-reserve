@@ -1,6 +1,7 @@
 // The differential: the shared fixture through the frozen summary version 6 (tests/previous/summary-v6.mjs,
-// the copied instrument before any count change) and the live version 9, which counts as 8 did (SITE-17 only
-// takes the Android rows from every device, as 8 already did). Everything v6 counted must be unchanged; the v6 -> v9 mapping is explicit; the one intended divergence (the video state carried by
+// the copied instrument before any count change) and the live version (10 since SITE-16, imported as v9), which
+// counts as 8 did (SITE-17 only takes the Android rows from every device, as 8 already did; SITE-16 only adds the
+// App Store taps, which the fixture doesn't hold, so their fields are 0 here). Everything v6 counted must be unchanged; the v6 -> v9 mapping is explicit; the one intended divergence (the video state carried by
 // leave rows, which v6 never saw) is documented by the second case. The shared fixture holds no Android
 // rows (the function refused the android tap and plan until version 8), so the Android fields are 0 there.
 // The third case adds the Android rows: they show only in v9's new fields, and the one v6 field they move
@@ -19,6 +20,8 @@ const SAME = ['uniques', 'taps', 'emails', 'pageviews', 'tap_events', 'email_eve
 const GONE = ['answers', 'answer_events', 'tap_events_card', 'tap_events_bar'];
 // v9's Android fields: 0 without Android rows
 const ANDROID = ['android_taps', 'tap_events_android', 'android_emails', 'email_events_android'];
+// The App Store taps (SITE-16): 0, since the fixture holds none
+const APP_STORE = ['app_store_taps', 'app_store_rate', 'tap_events_app_store'];
 // v6 counted every email; v9's emails and email_events are the reservations, the Android ones apart
 const EMAILS = ['emails', 'email_events'];
 
@@ -33,7 +36,8 @@ function compareBucket(b6, b8, path, { videoEvents, android = false }) {
   assert.ok(b8.plan_taps <= b8.taps, `${path}.plan_taps`);
   assert.ok(b8.play_taps <= b8.taps, `${path}.play_taps`);
   assert.ok(b8.android_taps <= b8.taps, `${path}.android_taps`);
-  assert.equal(b8.tap_events, b8.tap_events_reserve + b8.tap_events_android + b8.tap_events_play + b8.tap_events_plan_yearly + b8.tap_events_plan_monthly, `${path}: the button counters add up`);
+  for (const k of APP_STORE) assert.equal(b8[k], 0, `${path}.${k}: no App Store rows`);
+  assert.equal(b8.tap_events, b8.tap_events_reserve + b8.tap_events_app_store + b8.tap_events_android + b8.tap_events_play + b8.tap_events_plan_yearly + b8.tap_events_plan_monthly, `${path}: the button counters add up`);
   if (android) {
     // the explicit mapping: v6's email rows are v9's reservation rows plus its Android rows; the same for
     // visitors, as no visitor in the fixture leaves both kinds of address
@@ -85,7 +89,7 @@ const withoutLeaveVideo = ALL_ROWS.map((r) => {
 
 test('the baseline is what it says it is', () => {
   assert.equal(v6.SUMMARY_VERSION, 6);
-  assert.equal(v9.SUMMARY_VERSION, 9);
+  assert.equal(v9.SUMMARY_VERSION, 10);
   assert.equal(v6.GATE_START, v9.GATE_START);
   assert.equal(String(v6.BOT_UA), String(v9.BOT_UA));
   assert.equal(String(v6.APP_LABEL_UA), String(v9.APP_LABEL_UA));

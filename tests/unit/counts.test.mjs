@@ -26,7 +26,7 @@ test('every button has a vid set and a counter; the core sets exist', () => {
   assert.deepEqual(b.bots, []);
   assert.deepEqual(b.content, {});
   assert.deepEqual(b.leave, {});
-  assert.deepEqual(BUTTONS, new Set(['reserve', 'play', 'plan_yearly', 'plan_monthly', 'android']));
+  assert.deepEqual(BUTTONS, new Set(['reserve', 'play', 'plan_yearly', 'plan_monthly', 'android', 'app_store']));
 });
 
 // The vid sets and counters that belong to no button.
@@ -81,8 +81,9 @@ test('an android tap is counted apart: android_taps and tap_events_android, neve
   assert.equal(row.tap_events_android, 2);
   assert.equal(row.android, 2, 'android stays the device count');
   const cols = mod.SUMMARY_COLUMNS;
-  assert.equal(cols.indexOf('android_taps'), cols.indexOf('reserve_rate') + 1);
-  assert.equal(cols.indexOf('tap_events_android'), cols.indexOf('tap_events_reserve') + 1);
+  // SITE-16's App Store columns sit between the reserve columns and the Android ones
+  assert.equal(cols.indexOf('android_taps'), cols.indexOf('reserve_rate') + 3);
+  assert.equal(cols.indexOf('tap_events_android'), cols.indexOf('tap_events_reserve') + 2);
   assert.equal(cols.filter((c) => c === 'android').length, 1);
   assert.ok(!cols.includes('android_rate'), 'no android_rate');
   assert.ok(!('android_rate' in total.blended), 'no android_rate');
@@ -250,6 +251,51 @@ test('reserve, play and plan taps are distinct visitors; the event counters coun
   assert.equal(tt.tap_events_plan_monthly, 2);
   assert.deepEqual(tt.content.sun25.plan_taps, 2);
   assert.deepEqual(tt.content.sun25.tap_events, 10);
+});
+
+test('SITE-16: an app_store tap is counted apart: app_store_taps, app_store_rate and tap_events_app_store, never the reserve, plan or Android taps', () => {
+  const a = vid('app-a'), b = vid('app-b'), c = vid('app-c'), d = vid('app-d');
+  const rows = [
+    // a: an iPhone in TikTok's browser taps the badge twice (back from the App Store, then again)
+    pageview(a, T(0), { ...C, device: 'ios', inapp: 'tiktok' }),
+    tap(a, 'app_store', T(1), { ...C, device: 'ios', inapp: 'tiktok' }),
+    tap(a, 'app_store', T(2), { ...C, device: 'ios', inapp: 'tiktok' }),
+    // b: a computer taps "Get it for iPhone" in the header
+    pageview(b, T(10), { ...C, device: 'other' }), tap(b, 'app_store', T(11), { ...C, device: 'other' }),
+    // c: a page kept from before launch: Reserve and a plan, as before
+    pageview(c, T(20), C), tap(c, 'reserve', T(21), C), tap(c, 'plan_yearly', T(22), C),
+    // d: an Android phone taps its button
+    pageview(d, T(30), { ...C, device: 'android' }), tap(d, 'android', T(31), { ...C, device: 'android' })
+  ];
+  const { total } = run(mod, rows);
+  for (const f of [total.sources.tiktok, total.sources.tiktok.content.sun25, total.blended]) {
+    assert.equal(f.uniques, 4);
+    assert.equal(f.app_store_taps, 2, 'visitors: a and b');
+    assert.equal(f.app_store_rate, 0.5, 'over uniques, as reserve_rate is');
+    assert.equal(f.tap_events_app_store, 3, 'rows');
+    assert.equal(f.reserve_taps, 1, 'only c');
+    assert.equal(f.reserve_rate, 0.25);
+    assert.equal(f.tap_events_reserve, 1);
+    assert.equal(f.plan_taps, 1, 'only c');
+    assert.equal(f.plan_rate, 0.25);
+    assert.equal(f.android_taps, 1, 'only d');
+    assert.equal(f.tap_events_android, 1);
+    assert.equal(f.taps, 4, 'a button like every other');
+    assert.equal(f.tap_events, 6, 'every tap row');
+    assert.equal(f.tap_events, f.tap_events_reserve + f.tap_events_app_store + f.tap_events_android + f.tap_events_play + f.tap_events_plan_yearly + f.tap_events_plan_monthly);
+  }
+  // the CSV carries the three beside the reserve columns
+  const row = mod.summaryRows({ days: [], total }).find((r) => r.scope === 'gate' && r.source === 'blended');
+  assert.equal(row.app_store_taps, 2);
+  assert.equal(row.app_store_rate, 0.5);
+  assert.equal(row.tap_events_app_store, 3);
+  const cols = mod.SUMMARY_COLUMNS;
+  assert.deepEqual(cols.slice(cols.indexOf('reserve_taps'), cols.indexOf('reserve_taps') + 4), ['reserve_taps', 'reserve_rate', 'app_store_taps', 'app_store_rate']);
+  assert.equal(cols.indexOf('tap_events_app_store'), cols.indexOf('tap_events_reserve') + 1);
+  // an app_store tap only, with no pageview, still makes its visitor a unique
+  const lone = run(mod, [tap(vid('app-e'), 'app_store', T(40), C)]).total.blended;
+  assert.equal(lone.uniques, 1);
+  assert.equal(lone.app_store_rate, 1);
 });
 
 test('plan_rate and reserve_rate: 4 decimals, 0 when there are no uniques', () => {
