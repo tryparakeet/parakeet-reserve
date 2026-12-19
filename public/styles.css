@@ -73,18 +73,18 @@
 /* Under 360 wide the line under the badge takes a third 18 px line, so the bar's fallback height counts
    it: with the script off the tile still ends 12 px above the bar (app.js writes the measured height).
    Under 290 wide "Android" takes its own line above Apple's badge (its 44 px target, the badge's 12 px of
-   clear space and the badge's 144 no longer fit side by side: 48 px more, SITE-16; under 283 in a stand-in
-   font, so where it still fits the gap is only wider), and under 268 the line takes a fourth. */
+   clear space and the badge's 144 no longer fit side by side: its 56 px line and the 8 px between, 64 px
+   more, SITE-16; under 283 in a stand-in font, so where it still fits the gap is only wider), and under 268 the line takes a fourth. */
 @media (max-width: 359.98px) {
   :root { --cta-h: calc(133px + var(--bar-pb)); }
 }
 
 @media (max-width: 289.98px) {
-  :root { --cta-h: calc(181px + var(--bar-pb)); }
+  :root { --cta-h: calc(197px + var(--bar-pb)); }
 }
 
 @media (max-width: 267.98px) {
-  :root { --cta-h: calc(199px + var(--bar-pb)); }
+  :root { --cta-h: calc(215px + var(--bar-pb)); }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -456,17 +456,22 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
    bar keeps its height. The badge is 48 tall, 4 px inside the row above and below, so the line under it is
    4 + the bar's 8 = 12 px below it; "Android"'s hit area ends 12 px from it (a quarter of its height, Apple's
    clear space), so nothing but the bar's white is inside that space. Where the two don't fit side by side
-   (under about 268 wide, no real phone), "Android" takes its own line above the badge, the order it's read
-   and tabbed in, which the bar's fallback height and the script-off heights below count. An Android phone
+   (under about 283 wide in the stand-in font, no real phone; a computer at 400% zoom), "Android" takes its
+   own line above the badge, the order it's read and tabbed in: the badge's 4 px above and below go with it
+   as its margin, so with the row's 8 px between the lines its hit area still ends 12 px above the badge
+   and the line under it stays 12 below; the bar's fallback height and the script-off heights below count
+   the 64 px it adds. An Android phone
    never shows the row (.for-reserve, the name kept from before launch for what an Android phone hides). */
 .reserve-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0 12px;
+  gap: 8px 12px;
   min-height: 56px;
 }
+
+.cta .badge { margin: 4px 0; }
 
 .reserve-row .alt { align-self: stretch; min-height: 56px; }
 
@@ -1002,16 +1007,16 @@ html.android .faq details.for-reserve + details:not(.for-reserve) { border-top: 
    Narrower still the H1 takes a third line, under 278 wide in the stand-in (about 262 in SF Pro), and under
    268 the line under the badge a fourth, so no height above holds: there app.js measures the page itself
    and sets html.bar-in-page (below), and with the script off three more heights hold, at the stand-in's
-   widths, each with the 48 px of "Android" on its own line over the badge (SITE-16): 634 under 290 (586
-   and the 48), 666 under 278 (618 and the 48) and 684 under 268. These heights count each width's worst case, so once app.js has measured the page
+   widths, each with the 64 px of "Android" on its own line over the badge (SITE-16): 650 under 290 (586
+   and the 64), 682 under 278 (618 and the 64) and 700 under 268. These heights count each width's worst case, so once app.js has measured the page
    (html.bar-measured) its measure alone decides, both ways, and where the words take fewer lines the bar
    stays pinned. Android's heights hold only where app.js has set html.android and could not measure the bar. */
 @media (min-width: 390px) and (max-width: 899.98px) and (max-height: 582.98px),
        (min-width: 360px) and (max-width: 389.98px) and (max-height: 545.98px),
        (max-width: 359.98px) and (max-height: 585.98px),
-       (scripting: none) and (min-width: 278px) and (max-width: 289.98px) and (max-height: 633.98px),
-       (scripting: none) and (min-width: 268px) and (max-width: 277.98px) and (max-height: 665.98px),
-       (scripting: none) and (max-width: 267.98px) and (max-height: 683.98px) {
+       (scripting: none) and (min-width: 278px) and (max-width: 289.98px) and (max-height: 649.98px),
+       (scripting: none) and (min-width: 268px) and (max-width: 277.98px) and (max-height: 681.98px),
+       (scripting: none) and (max-width: 267.98px) and (max-height: 699.98px) {
   html:not(.android):not(.bar-measured) .first { height: auto; }
   html:not(.android):not(.bar-measured) .cta { position: relative; z-index: auto; border-bottom: 1px solid var(--ink-10); border-radius: 24px; }
   html:not(.android):not(.bar-measured) .story-pin { position: relative; }

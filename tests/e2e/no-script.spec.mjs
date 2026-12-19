@@ -153,10 +153,12 @@ for (const layout of LAYOUTS) {
 // Under 360 wide the line under the badge takes a third line (at 320 it does in any likely face), and with
 // the script off nothing measures the bar, so its fallback height has to count that line: otherwise the
 // pinned bar covers the bottom of the phone's tile. Where the line keeps two, the gap is only wider. Under
-// 290 wide the fallback counts "Android" on its own line over the badge (SITE-16: 48 px; under 283 in the
-// stand-in font, so at 286 the gap is only wider), and under 268 a fourth line; in a 700 window the words, a
-// 200 px phone and the bar still fit there.
-for (const [width, height] of [[320, 640], [340, 640], [356, 640], [286, 700], [275, 700], [250, 700]]) {
+// 290 wide the fallback counts "Android" on its own line over the badge (SITE-16: 64 px; under 283 in the
+// stand-in font, so at 286 the gap is only wider), and under 268 a fourth line; in a 700 window (712 under
+// 268, the same 12 px past its threshold the 700 was past main's 688) the words, a 200 px phone and the bar
+// still fit there. Where it wraps, the badge keeps its 12 px of clear space above
+// (to "Android"'s hit area) and below (to the line under it).
+for (const [width, height] of [[320, 640], [340, 640], [356, 640], [286, 700], [275, 700], [250, 712]]) {
   test.describe(`the script off, a phone at ${width}x${height}`, () => {
     test.use({ viewport: { width, height }, javaScriptEnabled: false });
 
@@ -166,11 +168,16 @@ for (const [width, height] of [[320, 640], [340, 640], [356, 640], [286, 700], [
       await page.evaluate(() => { for (const a of document.getAnimations()) a.finish(); });
       const got = await page.evaluate(() => {
         const r = (sel) => document.querySelector(sel).getBoundingClientRect();
-        return { tile: r('.first-tile').bottom, phone: r('.first-tile .phone').height, bar: r('.cta').top, barBottom: r('.cta').bottom, lines: Math.round(r('.cta-note').height / 18), wrapped: r('.cta .reserve-row').height > 60, position: getComputedStyle(document.querySelector('.cta')).position };
+        return { tile: r('.first-tile').bottom, phone: r('.first-tile .phone').height, bar: r('.cta').top, barBottom: r('.cta').bottom, lines: Math.round(r('.cta-note').height / 18), wrapped: r('.cta .reserve-row').height > 60, androidBottom: r('.cta .alt[data-tap="android"]').bottom, badgeTop: r('.cta .badge').top, badgeBottom: r('.cta .badge').bottom, noteTop: r('.cta-note').top, position: getComputedStyle(document.querySelector('.cta')).position };
       });
       expect(got.position, 'the bar is pinned').toBe('fixed');
       expect(got.barBottom).toBeCloseTo(height, 0);
       expect(got.bar - got.tile, `the tile ends 12 or more above the bar (its line in ${got.lines} lines)`).toBeGreaterThanOrEqual(11.5);
+      expect(got.wrapped, '"Android" over the badge only under 283 wide (the stand-in font)').toBe(width < 283);
+      if (got.wrapped) {
+        expect(got.badgeTop - got.androidBottom, 'the badge 12 px under "Android"\'s hit area').toBeCloseTo(12, 1);
+        expect(got.noteTop - got.badgeBottom, 'and the line 12 px under the badge').toBeCloseTo(12, 1);
+      }
       const counted = width < 268 ? 4 : 3;
       if (got.lines === counted && got.wrapped === width < 290) expect(got.bar - got.tile, `with ${counted} lines${got.wrapped ? ' and "Android" over the badge' : ''}, exactly the 12`).toBeCloseTo(12, 0);
       expect(got.phone, 'the bezel at least 200 px').toBeGreaterThanOrEqual(199.99);
@@ -182,7 +189,7 @@ for (const [width, height] of [[320, 640], [340, 640], [356, 640], [286, 700], [
 
 // At 250 wide the H1 takes three lines (it is wider than the 210 px line in any likely face) and the line
 // under the button three or more, so a 600 px window is too short for the words, a 200 px phone and the bar
-// (684 px or more with "Android" on its own line over the badge, SITE-16): with the script off too, the bar sits in the page under the first screen, over nothing.
+// (700 px or more with "Android" on its own line over the badge, SITE-16): with the script off too, the bar sits in the page under the first screen, over nothing.
 test.describe('the script off, a phone at 250x600', () => {
   test.use({ viewport: { width: 250, height: 600 }, javaScriptEnabled: false });
 
