@@ -9,6 +9,9 @@
 // first 500 ms are dropped on purpose (see fixtures.mjs).
 
 import { test, expect, TAGGED, TAGGED_QS, APP_STORE, waitForRows, rowsOf, settle, hide, show, sheetSettled, stopAppStore, ADMIN_KEY } from './fixtures.mjs';
+import { COMPUTER_UAS } from '../fixtures/user-agents.mjs';
+
+const MAC = { isMobile: false, hasTouch: false, deviceScaleFactor: 1, userAgent: COMPUTER_UAS.safari_mac, viewport: { width: 1440, height: 900 } };
 
 const SMALL = 'We’ll email you when it’s on Android, with your 2 free weeks, and maybe once before, to ask if you’d like to try it early. Nothing else.';
 const DONE = (email) => `We’ll email ${email} when Parakeet is on Android, with your 2 free weeks.`;
@@ -124,30 +127,34 @@ test('tagged visit: the badge, "Android", email, the done state, close paths, le
   expect(out.emails.map((e) => `${e.email} ${e.plan}`)).toEqual(['test@example.com android']);
 });
 
-test('the computer\'s "Get it for iPhone" counts as the badge does; the raw CSV lists both app_store rows', async ({ page, harness }) => {
-  const { blobs } = harness;
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const apple = await stopAppStore(page);
-  await page.goto(TAGGED_QS);
-  await waitForRows(blobs, { event: 'pageview' });
-  await page.locator('.top-btn[data-tap="app_store"]').click();
-  await page.locator('.first-words .badge').click();
-  await waitForRows(blobs, { event: 'tap', button: 'app_store' }, { count: 2 });
-  await expect.poll(() => apple.length).toBe(2);
+test.describe('a computer at 1440x900', () => {
+  test.use(MAC);
 
-  const res = await harness.adminResponse({ table: 'raw', day: '2026-10-25', format: 'csv' });
-  expect(res.status).toBe(200);
-  expect(res.headers.get('content-type')).toContain('text/csv');
-  expect(res.headers.get('content-disposition')).toContain('parakeet-raw-2026-10-25.csv');
-  const lines = (await res.text()).split('\r\n');
-  const header = lines[0].split(',');
-  const buttonIdx = header.indexOf('button');
-  const eventIdx = header.indexOf('event');
-  const rows = lines.slice(1).filter(Boolean).map((l) => l.split(',')).filter((c) => c[eventIdx] === 'tap');
-  expect(rows.map((c) => c[buttonIdx])).toEqual(['app_store', 'app_store']);
+  test('the computer\'s "Get it for iPhone" counts as the badge does; the raw CSV lists both app_store rows', async ({ page, harness }) => {
+    const { blobs } = harness;
+    const apple = await stopAppStore(page);
+    await page.goto(TAGGED_QS);
+    await waitForRows(blobs, { event: 'pageview' });
+    await page.locator('.top-btn[data-tap="app_store"]').click();
+    await page.locator('.first-words .badge').click();
+    const taps = await waitForRows(blobs, { event: 'tap', button: 'app_store' }, { count: 2 });
+    expect(taps.map((r) => r.device), 'a computer\'s rows').toEqual(['other', 'other']);
+    await expect.poll(() => apple.length).toBe(2);
 
-  const out = await harness.admin();
-  expect(out.total.sources.tiktok).toMatchObject({ uniques: 1, app_store_taps: 1, tap_events_app_store: 2, app_store_rate: 1 });
+    const res = await harness.adminResponse({ table: 'raw', day: '2026-10-25', format: 'csv' });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/csv');
+    expect(res.headers.get('content-disposition')).toContain('parakeet-raw-2026-10-25.csv');
+    const lines = (await res.text()).split('\r\n');
+    const header = lines[0].split(',');
+    const buttonIdx = header.indexOf('button');
+    const eventIdx = header.indexOf('event');
+    const rows = lines.slice(1).filter(Boolean).map((l) => l.split(',')).filter((c) => c[eventIdx] === 'tap');
+    expect(rows.map((c) => c[buttonIdx])).toEqual(['app_store', 'app_store']);
+
+    const out = await harness.admin();
+    expect(out.total.sources.tiktok).toMatchObject({ uniques: 1, app_store_taps: 1, tap_events_app_store: 2, app_store_rate: 1 });
+  });
 });
 
 test('hidden, visible, hidden: one leave per visitor in the summary with the larger seconds', async ({ page, harness }) => {
