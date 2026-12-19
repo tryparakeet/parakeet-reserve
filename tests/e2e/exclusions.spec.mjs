@@ -199,7 +199,7 @@ test.describe('closed-hour cache', () => {
     expect(out.generated).toBe('2026-10-25T14:05:00.000Z');
     const cached = blobs.dump('summaries');
     expect(Object.keys(cached)).toEqual(['2026-10-25/12']);
-    expect(cached['2026-10-25/12'].v).toBe(8);
+    expect(cached['2026-10-25/12'].v).toBe(9);
     expect(cached['2026-10-25/12'].gs).toBe(GATE_START);
     expect(cached['2026-10-25/12'].rows).toBe(blobs.rows('events').length);
     expect(out.total.sources.tiktok.uniques).toBe(1);

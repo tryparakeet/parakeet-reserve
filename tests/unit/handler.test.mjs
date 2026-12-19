@@ -112,6 +112,37 @@ test('the Android button: a tap named android is taken and stored as it came, wi
   assert.equal((await one({ event: 'tap', ...tagged, button: 'android' })).button, 'android', 'taken from any device');
 });
 
+// SITE-17 §3: an iPhone and a computer show an "Android" text button beside each Reserve, the same counted
+// tap; its tap and its address are taken as an Android phone's are, each row keeping the device it was sent
+// with. Nothing new is allowed: a button or plan the function doesn't know is still refused, from any device.
+test('SITE-17: an android tap and a plan android email from an iPhone and a computer are taken, with the device as sent', async () => {
+  for (const device of ['ios', 'other']) {
+    const tap = await one({ event: 'tap', ...tagged, device, inapp: 'none', button: 'android' });
+    assert.equal(tap.button, 'android', device);
+    assert.equal(tap.device, device, `${device}: the row keeps its device`);
+    assert.equal(tap.via, undefined, `${device}: no via`);
+    assert.equal(tap.flag, 'gate', device);
+    const email = await one({ event: 'email', ...tagged, device, inapp: 'none', email: `${device}@example.com`, plan: 'android' });
+    assert.equal(email.plan, 'android', device);
+    assert.equal(email.email, `${device}@example.com`, device);
+    assert.equal(email.device, device, `${device}: the row keeps its device`);
+    assert.equal(email.flag, 'gate', device);
+  }
+  const tiktok = await one({ event: 'tap', ...tagged, device: 'ios', inapp: 'tiktok', button: 'android' });
+  assert.deepEqual([tiktok.device, tiktok.inapp, tiktok.button], ['ios', 'tiktok', 'android'], 'TikTok\'s browser on an iPhone');
+});
+
+test('SITE-17: a button or plan the function doesn\'t know is still refused from an iPhone and a computer', async () => {
+  for (const device of ['ios', 'other']) {
+    for (const button of ['Android', 'android ', 'android_ios', 'ios', 'email', '']) {
+      await rejected({ event: 'tap', vid: V, device, button }, 400, 'bad button');
+    }
+    for (const plan of ['Android', 'android ', 'ios', 'weekly', 'plan_android']) {
+      await rejected({ event: 'email', vid: V, device, email: 'a@example.com', plan }, 400, 'bad plan');
+    }
+  }
+});
+
 test('via is stored on plan taps (card / hold), empty when absent, ignored on reserve and play', async () => {
   assert.equal((await one({ event: 'tap', ...tagged, button: 'plan_yearly', via: 'card' })).via, 'card');
   assert.equal((await one({ event: 'tap', ...tagged, button: 'plan_monthly', via: 'hold' })).via, 'hold');

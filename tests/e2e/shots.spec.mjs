@@ -20,6 +20,8 @@
 // - An Android phone in Chrome at 412 x 915 and 360 x 800: the page at rest (the band has crossed), the
 //   email step with an address typed, the done line, and its questions with 'Is it on Android?' open; and
 //   from SITE-06 its eight questions with 'Can it remind me?' open (Q-412), and the support line under them.
+// - SITE-17: an iPhone at 375 x 667, 393 x 852 and 430 x 932 (the page with the bar's row, the email step from
+//   "Android", Android's done line) and a computer at 1024 x 768 and 1440 x 900 (the header and the first tile).
 // - Privacy's top at 393 x 852 and 1440 x 900.
 // - §6.4's windows, 375 x 550, 1440 x 780 and 1024 x 660: the first screen, and the story with its tile held
 //   (on the phone a whole line between the tile and the pinned bar, on a computer the tile under the header).
@@ -280,10 +282,10 @@ for (const win of [{ width: 412, height: 915 }, { width: 360, height: 800 }]) {
       const shot = shooter(page, `android-${win.width}x${win.height}`);
       await load(page);
       expect(await page.evaluate(() => document.documentElement.classList.contains('android'))).toBe(true);
-      await expect(page.locator('.cta [data-tap="android"]')).toBeVisible();
+      await expect(page.locator('.cta .btn-final')).toBeVisible();
       await shot('1-page');
 
-      await page.locator('.cta [data-tap="android"]').click();
+      await page.locator('.cta .btn-final').click();
       await sheetSettled(page);
       await expect(page.locator('#step-2')).toBeVisible();
       await expect(page.locator('#step-1')).toBeHidden();
@@ -306,6 +308,50 @@ for (const win of [{ width: 412, height: 915 }, { width: 360, height: 800 }]) {
       await faq(page, shot, '5-faq', 'Can it remind me?');
       await part(page, '.faq-more');
       await shot('6-support-line');
+    });
+  });
+}
+
+/* ---------- SITE-17: the "Android" button beside Reserve on an iPhone and a computer ---------- */
+
+// An iPhone (Safari) at 375 x 667, 393 x 852 and 430 x 932: the page at rest with the bar's row, the sheet's
+// email step opened from "Android" with an address typed, and Android's done line. A computer at 1024 x 768
+// and 1440 x 900: the first screen, which holds the header and the first tile, each with its row. An
+// Android phone's page (412 x 915) is the Android shots' above, unchanged.
+for (const size of [
+  { width: 375, height: 667, use: {} },
+  { width: 393, height: 852, use: {} },
+  { width: 430, height: 932, use: {} },
+  { width: 1024, height: 768, use: MAC, computer: true },
+  { width: 1440, height: 900, use: MAC, computer: true }
+]) {
+  test.describe(`SITE-17 shots at ${size.width}x${size.height}`, () => {
+    test.use({ viewport: { width: size.width, height: size.height }, ...size.use });
+
+    test(size.computer ? 'the header and the first tile, each with "Android" on Reserve\'s left' : 'the page at rest with the bar\'s row, the email step from "Android", Android\'s done line', async ({ page }) => {
+      const shot = shooter(page, `site17-${size.width}x${size.height}`);
+      await load(page);
+      expect(await page.evaluate(() => document.documentElement.classList.contains('android'))).toBe(false);
+      const android = page.locator(size.computer ? '.first-words .alt[data-tap="android"]' : '.cta .alt[data-tap="android"]');
+      await expect(android).toBeVisible();
+      if (size.computer) await expect(page.locator('.top .alt[data-tap="android"]')).toBeVisible();
+      await shot(size.computer ? '1-first-screen' : '1-page');
+      if (size.computer) return;
+
+      await android.click();
+      await sheetSettled(page);
+      await expect(page.locator('#step-2')).toBeVisible();
+      await expect(page.locator('#step-1')).toBeHidden();
+      await expect(page.locator('#email')).toBeFocused();
+      await page.locator('#email').fill(ADDRESS);
+      await settleMotion(page);
+      await shot('2-email');
+
+      await page.locator('#email-form button[type="submit"]').click();
+      await expect(page.locator('.done.if-android')).toBeVisible();
+      await expect(page.locator('.done.if-android .done-email')).toHaveText(ADDRESS);
+      await settleMotion(page);
+      await shot('3-done');
     });
   });
 }

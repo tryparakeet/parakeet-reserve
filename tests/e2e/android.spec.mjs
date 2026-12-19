@@ -88,7 +88,7 @@ for (const browser of BROWSERS) {
         expect(await page.evaluate(() => document.documentElement.classList.contains('android'))).toBe(true);
 
         // the words: the bar's ink button and the iPhone-only line, no reserve button or line anywhere
-        const button = page.locator('.cta [data-tap="android"]');
+        const button = page.locator('.cta .btn-final[data-tap="android"]');
         await expect(button).toBeVisible();
         await expect(button).toHaveText(BUTTON);
         expect(await button.evaluate((el) => [el.tagName, el.type, el.classList.contains('btn-final')]), 'a button in the final button\'s look').toEqual(['BUTTON', 'button', true]);
@@ -192,7 +192,7 @@ for (const browser of BROWSERS) {
         expect(rowsOf(blobs, { event: 'tap', button: 'android' }).length).toBe(3);
 
         const out = await harness.admin();
-        expect(out.version).toBe(8);
+        expect(out.version).toBe(9);
         const tt = out.total.sources.tiktok;
         expect(tt).toMatchObject({
           uniques: 1, android_taps: 1, tap_events_android: 3, android_emails: 1, email_events_android: 1,
@@ -278,9 +278,11 @@ const WIDE = { viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch
 // The computer's first screen's buttons and line, their look and their place in the tile.
 function firstScreenLook(page, kind) {
   return page.evaluate((k) => {
+    // the shown one: an iPhone's and a computer's "Android" text button (SITE-17) is in the markup too
+    const shown = (sel) => [...document.querySelectorAll(sel)].find((el) => el.getClientRects().length > 0) || null;
     const look = (sel) => {
-      const el = document.querySelector(sel);
-      if (!el || !el.getClientRects().length) return null;
+      const el = shown(sel);
+      if (!el) return null;
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
       return {
@@ -299,7 +301,7 @@ function firstScreenLook(page, kind) {
       tileButton,
       line,
       lineLeft: Math.round(document.querySelector(k === 'android' ? '.first-words .android-line' : '.first-note').getBoundingClientRect().left - tile.left),
-      buttonLeft: Math.round(document.querySelector(`.first-words [data-tap="${k}"]`).getBoundingClientRect().left - tile.left),
+      buttonLeft: Math.round(shown(`.first-words [data-tap="${k}"]`).getBoundingClientRect().left - tile.left),
       buttonUnderAnswer: Math.round((tileButton.top - document.querySelector('.first-words .answer').getBoundingClientRect().bottom) * 100) / 100,
       lineUnderButton: Math.round((line.top - (tileButton.top + tileButton.height)) * 100) / 100,
       shownTaps: [...document.querySelectorAll('[data-tap]')].filter((el) => el.getClientRects().length > 0).map((el) => el.getAttribute('data-tap')),
@@ -335,19 +337,25 @@ test.describe('an Android device at 1440x900', () => {
       const reserve = await firstScreenLook(macPage, 'reserve');
 
       expect(android.shownTaps, 'the header and the tile hold Android\'s button').toEqual(['android', 'android']);
-      expect(reserve.shownTaps).toEqual(['reserve', 'reserve']);
+      expect(reserve.shownTaps, 'a computer\'s Reserve buttons, each with "Android" on its left (SITE-17)').toEqual(['android', 'reserve', 'android', 'reserve']);
       expect([android.header.text, android.tileButton.text]).toEqual([BUTTON, BUTTON]);
       expect(android.line.text).toBe(LINE);
       expect(reserve.line.text).toBe(RESERVE_LINE);
+      // the tile's Reserve sits in SITE-17's row, which holds the space above it (so its own margin is 0); its
+      // place is checked below
+      const MARGIN_TOP = 9;
       for (const part of ['header', 'tileButton', 'line']) {
-        expect(android[part].css, `${part}: the reserve words' look`).toEqual(reserve[part].css);
+        const css = (look) => (part === 'tileButton' ? look.css.filter((_, i) => i !== MARGIN_TOP) : look.css);
+        expect(css(android[part]), `${part}: the reserve words' look`).toEqual(css(reserve[part]));
       }
       expect(android.header.css[0], 'the header\'s button stays sky').toBe('rgb(79, 168, 232)');
       expect(android.tileButton.css[1], 'no gradient on the tile\'s button').toBe('none');
       expect([android.header.top, android.header.height], 'the header\'s button where the reserve one is').toEqual([reserve.header.top, reserve.header.height]);
       // the tile's words are centred up and down, so a shorter line moves them all; the button keeps its place
-      // under the answer line and its height, and the line its place under the button
-      expect([android.buttonUnderAnswer, android.tileButton.height, android.buttonLeft], 'the tile\'s button where the reserve one is').toEqual([reserve.buttonUnderAnswer, reserve.tileButton.height, reserve.buttonLeft]);
+      // under the answer line and its height, and the line its place under the button. On a computer's page
+      // Reserve has "Android" on its left (SITE-17), so the Android device's button starts where that row's
+      // words do, at the words' left edge, as the line under it does
+      expect([android.buttonUnderAnswer, android.tileButton.height, android.buttonLeft], 'the tile\'s button where the reserve one is').toEqual([reserve.buttonUnderAnswer, reserve.tileButton.height, reserve.lineLeft]);
       expect([android.lineLeft, android.lineUnderButton], 'the line where the reserve line is').toEqual([reserve.lineLeft, reserve.lineUnderButton]);
       expect([android.bar, reserve.bar], 'no bottom bar on a computer').toEqual(['none', 'none']);
     } finally {
@@ -360,7 +368,7 @@ test.describe('an Android device at 1440x900', () => {
     expect(await page.evaluate(() => document.getAnimations().filter((a) => a.animationName === 'band').length)).toBe(0);
 
     // the header's button: an android tap, the dialog in the middle on its email step, plan android
-    const header = page.locator('.top [data-tap="android"]');
+    const header = page.locator('.top .top-btn[data-tap="android"]');
     await header.click();
     await waitForRows(blobs, { event: 'tap', button: 'android' });
     await expect(page.locator('#step-2')).toBeVisible();

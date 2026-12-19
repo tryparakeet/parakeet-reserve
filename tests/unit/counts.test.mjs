@@ -123,6 +123,53 @@ test('an email with plan android is counted apart: android_emails and email_even
   assert.equal(cols.indexOf('email_events_android'), cols.indexOf('email_events') + 1);
 });
 
+// SITE-17 §3, §4: the "Android" text button beside Reserve on an iPhone and a computer is the same counted tap
+// as an Android phone's button, and its address the same plan android: both are counted with the Android
+// ones, apart from the reserves, whatever the device. The device count stays the pageviews.
+test('SITE-17: an android tap and a plan android email from ios and from other are counted with the Android ones, apart from the reserves', () => {
+  const a = vid('s17-a'), b = vid('s17-b'), c = vid('s17-c'), d = vid('s17-d');
+  const IOS = { ...C, device: 'ios', inapp: 'tiktok' };
+  const MAC = { ...C, device: 'other', inapp: 'none' };
+  const AND = { ...C, device: 'android', inapp: 'tiktok' };
+  const rows = [
+    // a: an iPhone taps "Android" and leaves its address, then reserves the yearly plan too
+    pageview(a, T(0), IOS), tap(a, 'android', T(1), IOS), email(a, T(2), { ...IOS, plan: 'android' }),
+    tap(a, 'reserve', T(3), IOS), tap(a, 'plan_yearly', T(4), { ...IOS, via: 'hold' }), email(a, T(5), { ...IOS, plan: 'yearly' }),
+    // b: a computer taps "Android" twice and leaves its address
+    pageview(b, T(10), MAC), tap(b, 'android', T(11), MAC), tap(b, 'android', T(12), MAC), email(b, T(13), { ...MAC, plan: 'android' }),
+    // c: an Android phone, as before
+    pageview(c, T(20), AND), tap(c, 'android', T(21), AND), email(c, T(22), { ...AND, plan: 'android' }),
+    // d: an iPhone that only reserves
+    pageview(d, T(30), IOS), tap(d, 'reserve', T(31), IOS)
+  ];
+  const { total } = run(mod, rows);
+  for (const f of [total.sources.tiktok, total.sources.tiktok.content.sun25, total.blended]) {
+    assert.equal(f.uniques, 4);
+    assert.equal(f.android_taps, 3, 'a, b and c: every device');
+    assert.equal(f.tap_events_android, 4, 'rows');
+    assert.equal(f.android_emails, 3, 'a, b and c');
+    assert.equal(f.email_events_android, 3);
+    assert.equal(f.reserve_taps, 2, 'a and d only');
+    assert.equal(f.tap_events_reserve, 2);
+    assert.equal(f.reserve_rate, 0.5);
+    assert.equal(f.plan_taps, 1, 'a only');
+    assert.equal(f.plan_rate, 0.25);
+    assert.equal(f.emails, 1, 'the reservation only: a\'s yearly address');
+    assert.equal(f.email_events, 1);
+    assert.equal(f.taps, 4, 'every visitor tapped');
+    assert.equal(f.tap_events, f.tap_events_reserve + f.tap_events_android + f.tap_events_play + f.tap_events_plan_yearly + f.tap_events_plan_monthly);
+    assert.deepEqual(f.device, { ios: 2, android: 1, other: 1 }, 'the device count is the pageviews');
+  }
+  // the same rows as a computer's and an iPhone's alone: the Android counts don't ask for an Android phone
+  const solo = run(mod, rows.filter((r) => r.vid === b)).total.blended;
+  assert.deepEqual([solo.android_taps, solo.tap_events_android, solo.android_emails, solo.reserve_taps, solo.emails], [1, 2, 1, 0, 0]);
+  const iphone = run(mod, rows.filter((r) => r.vid === a)).total.blended;
+  assert.deepEqual([iphone.android_taps, iphone.android_emails, iphone.reserve_taps, iphone.plan_taps, iphone.emails], [1, 1, 1, 1, 1]);
+  const row = mod.summaryRows({ days: [], total }).find((r) => r.scope === 'gate' && r.source === 'blended');
+  assert.deepEqual([row.android_taps, row.tap_events_android, row.android_emails, row.email_events_android], [3, 4, 3, 3]);
+  assert.deepEqual([row.ios, row.android, row.other], [2, 1, 1], 'the CSV\'s device columns stay the pageviews');
+});
+
 test('an android tap moves with its visitor at read: an untagged return joins the paid creative', () => {
   const a = vid('and-return');
   const rows = [
