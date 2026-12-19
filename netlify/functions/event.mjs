@@ -23,12 +23,14 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 // version (see hourSummary).
 export const GATE_START = Date.parse('2026-10-24T05:00:00.000Z');
 export const EVENTS = new Set(['pageview', 'tap', 'email', 'video', 'seen', 'leave']);
-// android is the Android phone's one button ("Email me when it's on Android"), counted apart from the reserves.
+// android is the Android list's button: an Android phone's one button ("Email me when it's on Android"), and the
+// "Android" text button beside Reserve on an iPhone and a computer (SITE-17), counted apart from the reserves
+// whatever the device.
 export const BUTTONS = new Set(['reserve', 'play', 'plan_yearly', 'plan_monthly', 'android']);
 // How a plan tap happened: the card was pressed, or "Hold my spot" was pressed with the preselected plan.
 export const VIAS = new Set(['card', 'hold']);
-// The plan chosen when the email was typed in; android is an Android phone's address, left for the day
-// Parakeet is on Android, and is counted apart from the reservations.
+// The plan chosen when the email was typed in; android is an address left for the day Parakeet is on Android,
+// from any device since SITE-17, and is counted apart from the reservations.
 export const PLANS = new Set(['yearly', 'monthly', 'android']);
 const DEVICES = new Set(['ios', 'android', 'other']);
 const INAPPS = new Set(['tiktok', 'instagram', 'facebook', 'none']);
@@ -42,8 +44,10 @@ const MAX_BODY = 8192;
 // a shorter cap would defeat the bot rule and the raw-ua check.
 const UA_MAX = 400;
 const COOKIE_MAX_AGE = 90 * 24 * 60 * 60;
-// Version of the per-hour summary cache: every change to what a summary counts bumps it.
-export const SUMMARY_VERSION = 8;
+// Version of the per-hour summary cache: every change to what a summary counts bumps it. 9 (SITE-17): an
+// iPhone's and a computer's Android taps and addresses now arrive and are counted with an Android phone's;
+// the counting itself never looked at the device and is unchanged, so 9 only rebuilds every cached hour once.
+export const SUMMARY_VERSION = 9;
 // A pageview is a bot's on positive evidence only: wd true (navigator.webdriver), scr 0x0 or 2000x2000, a
 // user agent that starts with "Instagram " plus a digit (Meta's link checkers carry the Instagram app's
 // network label; every real in-app browser starts "Mozilla/5.0"), see APP_LABEL_UA, or a user agent
@@ -466,8 +470,8 @@ export function mergeSummary(target, s) {
 // The read contract. Per-visitor numbers come from the vid lists, per-row numbers from the counters.
 // plan_rate is the measured number of Gate 0. The Android button's taps (android_taps, tap_events_android)
 // sit beside the reserve taps and never in them or in the plan taps; like every button they are in taps and
-// tap_events. emails and email_events are the reservation emails only; an Android phone's addresses
-// (plan android) are android_emails and email_events_android beside them, and still make their visitor a
+// tap_events. emails and email_events are the reservation emails only; the Android addresses
+// (plan android, from any device) are android_emails and email_events_android beside them, and still make their visitor a
 // unique. video is per visitor and playing wins: a visitor whose clip played on any load counts as
 // playing; blocked is the visitors with only blocked loads; both is the overlap. video_events counts the
 // rows (about one per load) beside it.
