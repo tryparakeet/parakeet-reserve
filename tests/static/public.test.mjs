@@ -359,7 +359,7 @@ test('index.html copy, verbatim', () => {
     'Prices',
     'We use the regular price for the whole pack you’d actually buy. At some stores we read a few prices and estimate the rest. Your total at the register may come out a little different.',
     'Recipes',
-    'The recipes come from food and health groups who said yes to sharing them. Each one will show who made it, and most will link to the original. None will be made by AI.',
+    'The recipes come from food and health groups who said yes to sharing them. Each one shows who made it, and most link to the original. None will be made by AI.',
     'Didn’t find your answer? Visit our support page', // its period follows the link's end (the markup is matched below)
     'Parakeet is on the App Store.',
     'Contact: support.parakeet@gmail.com',
