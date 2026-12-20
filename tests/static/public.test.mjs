@@ -686,6 +686,14 @@ test('app.js: the endpoint, the cookie name, the transport, no http literal, no 
   for (const s of ['sendBeacon', 'keepalive', 'visibilitychange', 'pagehide', 'pageshow', 'IntersectionObserver', 'visualViewport']) {
     assert.ok(app.includes(s), `app.js uses ${s}`);
   }
+  // post() sends every row with keepalive: true. On a computer Apple's badge and "Get it for iPhone" leave
+  // the page at once, so keepalive is what keeps the app_store row (SITE-16).
+  const post = /function post\(body, attempt\) \{[\s\S]*?\n  \}\n/.exec(app);
+  assert.ok(post, 'app.js has post()');
+  const options = /win\.fetch\(ENDPOINT, \{([\s\S]*?)\n {6}\}\)/.exec(post[0]);
+  assert.ok(options, 'post() sends its row with fetch');
+  assert.match(options[1], /\n {8}keepalive: true,\n/, 'post() sends keepalive: true');
+  assert.doesNotMatch(app, /keepalive\s*:\s*false/, 'and app.js never sends keepalive: false');
   assert.doesNotMatch(app, /http/, 'no http literal in app.js');
   assert.doesNotMatch(app, /'answer'/, 'the answer event is gone');
   assert.doesNotMatch(app, /'video'|'blocked'|'playing'/, 'hero B has no clip: no video row, no video state');
