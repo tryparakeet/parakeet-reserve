@@ -5,6 +5,7 @@
 // and transport.
 
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -59,6 +60,12 @@ const OWN_URL = /https:\/\/tryparakeet\.app\/[^"\s<]*/g;
 const OWN_URL_TAGS = /<link rel="canonical" href="https:\/\/tryparakeet\.app\/[^"]*">|<meta property="og:url" content="https:\/\/tryparakeet\.app\/[^"]*">|<meta (?:property="og:image"|name="twitter:image") content="https:\/\/tryparakeet\.app\/media\/share-1200x630\.png">/g;
 const OWN_URL_FILES = ['index.html', 'privacy.html', 'terms.html', 'support.html', 'sitemap.xml', 'robots.txt'].map((n) => join(PUBLIC, n));
 const SCHEMA_CONTEXT = '"@context": "https://schema.org"';
+// The App Store page (SITE-16): Apple's badge in the white tile and the bar and the header's "Get it for iPhone"
+// link to it, in the same tab with nothing added, and the search graph names it twice (sameAs, installUrl)
+const APP_STORE = 'https://apps.apple.com/us/app/id6837571317';
+const APP_STORE_HREF = `href="${APP_STORE}" data-tap="app_store"`;
+const BADGE_IMG = '<img src="/download-on-the-app-store.svg" width="120" height="40" alt="Download on the App Store">';
+const NOTE = 'Free for the first week on the yearly plan, then $29.99 a year. Monthly is $9.99, with no free week.';
 const JSON_LD = /<script type="application\/ld\+json">[\s\S]*?<\/script>/g;
 
 // The other links off the site: 'Recipes from' (SITE-10 §2.3; SITE-13), the eleven recipe sources that said yes to being
@@ -109,7 +116,7 @@ test('no vh, dvh or lvh unit anywhere in public/ (svh only)', () => {
   }
 });
 
-test('no external URL in public/ but the one link to Apple on Support, the one to Apple\'s license on Terms (SITE-12 §1.3), the one to RevenueCat\'s data processing terms on Privacy (SITE-11 §1.4, SITE-12), the eleven recipe sources on the home, and the site\'s own address where search engines read it (SITE-14): no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
+test('no external URL in public/ but the App Store page on the home (SITE-16), the one link to Apple on Support, the one to Apple\'s license on Terms (SITE-12 §1.3), the one to RevenueCat\'s data processing terms on Privacy (SITE-11 §1.4, SITE-12), the eleven recipe sources on the home, and the site\'s own address where search engines read it (SITE-14): no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
   for (const f of textFiles) {
     let src = readFileSync(f, 'utf8');
     if (extname(f) === '.svg' || extname(f) === '.html' || extname(f) === '.xml') src = src.replace(/\sxmlns(:[a-z]+)?="[^"]*"/g, '');
@@ -117,11 +124,12 @@ test('no external URL in public/ but the one link to Apple on Support, the one t
       if (extname(f) === '.html') {
         src = src.replace(/<head>[\s\S]*?<\/head>/, (head) => head
           .replace(OWN_URL_TAGS, '')
-          .replace(JSON_LD, (block) => block.replace(OWN_URL, '')));   // in the head, those places only
+          .replace(JSON_LD, (block) => block.replace(OWN_URL, '').split(`"${APP_STORE}"`).join('')));   // in the head, those places only
       }
       else src = src.replace(OWN_URL, '');
     }
     if (f === join(PUBLIC, 'index.html')) src = src.replace(SCHEMA_CONTEXT, '');   // the first one only
+    if (f === join(PUBLIC, 'index.html')) for (let i = 0; i < 3; i++) src = src.replace(APP_STORE_HREF, '');   // the header, the white tile, the bar
     if (f === join(PUBLIC, 'support.html')) src = src.replace(APPLE_LINK, '');   // the first one only
     if (f === join(PUBLIC, 'terms.html')) src = src.replace(EULA_LINK, '');   // the first one only
     if (f === join(PUBLIC, 'privacy.html')) src = src.replace(REVENUECAT_LINK, '');   // the first one only
@@ -187,15 +195,19 @@ test('index.html head: title, description, theme-color, viewport flags, one defe
 });
 
 test('index.html ids: each required id exactly once', () => {
-  for (const id of ['price', 'sheet', 'sheet-panel', 'step-1', 'step-2', 'step-3', 'sheet-title-1', 'sheet-title-2', 'hold', 'email-form', 'email', 'pk-mark']) {
+  for (const id of ['sheet', 'sheet-panel', 'step-2', 'step-3', 'sheet-title-2', 'email-form', 'email', 'pk-mark']) {
     assert.equal(count(new RegExp(`\\sid="${id}"`, 'g'), index), 1, `id="${id}" exactly once`);
+  }
+  for (const id of ['price', 'step-1', 'sheet-title-1', 'hold']) {
+    assert.equal(count(new RegExp(`\\sid="${id}"`, 'g'), index), 0, `id="${id}" went with the plan step (SITE-16)`);
   }
 });
 
-// Where the page's buttons sit: the header (the computer's Reserve), the white tile (the computer's first
-// screen), the bar (the phone's) and the sheet. reserve and android each sit in the first three; an Android
-// phone shows only its own (for-android), and an iPhone and a computer show Reserve with the "Android" text
-// button on its left (for-reserve, SITE-17).
+// Where the page's counted taps sit: the header (the computer's "Get it for iPhone"), the white tile (the
+// computer's first screen) and the bar (the phone's). app_store and android each sit in all three; an Android
+// phone shows only its own (for-android), and an iPhone and a computer show Apple's badge (the header: its sky
+// button) with the "Android" text button on its left (for-reserve, SITE-17, SITE-16). The sheet holds none:
+// its plan step closed on launch day.
 function placeOf(html, start, end) {
   const from = html.indexOf(start);
   assert.ok(from >= 0, `${start} is on the page`);
@@ -204,42 +216,46 @@ function placeOf(html, start, end) {
   return { from, to };
 }
 
-test('index.html data-tap: each is a button of event.mjs\'s BUTTONS, every BUTTON but play is on the page, reserve and android in the header, the white tile and the bar, the two plans in the sheet', () => {
+test('index.html data-tap: each is one of event.mjs\'s BUTTONS; app_store and android in the header, the white tile and the bar; reserve, the plans and play kept only in the allowlist', () => {
   const places = {
     header: placeOf(index, '<header class="top">', '</header>'),
     'white tile': placeOf(index, '<div class="first-words">', '<div class="first-tile">'),
-    bar: placeOf(index, '<div class="cta">', '<div class="lede"'),
-    sheet: placeOf(index, '<div class="sheet-root" id="sheet"', '</body>')
+    bar: placeOf(index, '<div class="cta">', '<div class="lede"')
   };
   const taps = [...index.matchAll(/<([a-z]+)\b[^>]*\sdata-tap="([^"]*)"[^>]*>/g)].map((m) => ({ tag: m[1], tap: m[2], html: m[0], at: m.index }));
   assert.equal(taps.length, count(/\sdata-tap=/g, index), 'every data-tap is read');
   const byPlace = {};
   for (const t of taps) {
-    assert.equal(t.tag, 'button', `${t.html}: a button`);
+    assert.equal(t.tag, t.tap === 'app_store' ? 'a' : 'button', `${t.html}: ${t.tap === 'app_store' ? 'a link' : 'a button'}`);
     assert.ok(BUTTONS.has(t.tap), `${t.tap} is one of BUTTONS`);
     const where = Object.keys(places).filter((p) => t.at > places[p].from && t.at < places[p].to);
-    assert.equal(where.length, 1, `${t.html}: in the header, the white tile, the bar or the sheet`);
+    assert.equal(where.length, 1, `${t.html}: in the header, the white tile or the bar`);
     (byPlace[where[0]] ||= []).push(t.tap);
-    if (t.tap === 'reserve') assert.match(t.html, /\sclass="[^"]*\bfor-reserve\b/, `${t.html}: shown on an iPhone and a computer`);
+    if (t.tap === 'app_store') {
+      assert.ok(t.html.includes(` ${APP_STORE_HREF}>`), `${t.html}: the App Store page, with data-tap last`);
+      assert.doesNotMatch(t.html, /\starget=|\srel=|\?/, `${t.html}: the same tab, nothing added to the link`);
+    }
     if (t.tap === 'android') assert.match(t.html, /\sclass="[^"]*\bfor-(android|reserve)\b/, `${t.html}: shown for its device`);
     if (t.tap === 'android' && /\bfor-reserve\b/.test(t.html)) assert.match(t.html, /^<button class="alt [^"]*" type="button" data-tap="android">$/, `${t.html}: the "Android" text button`);
   }
   assert.deepEqual(byPlace, {
-    header: ['android', 'reserve', 'android'],
-    'white tile': ['android', 'reserve', 'android'],
-    bar: ['android', 'reserve', 'android'],
-    sheet: ['plan_yearly', 'plan_monthly']
+    header: ['android', 'app_store', 'android'],
+    'white tile': ['android', 'app_store', 'android'],
+    bar: ['android', 'app_store', 'android']
   });
-  assert.deepEqual([...new Set(taps.map((t) => t.tap))].sort(), [...BUTTONS].filter((b) => b !== 'play').sort(), 'every BUTTON but play is on the page');
-  assert.deepEqual([...BUTTONS].sort(), ['android', 'plan_monthly', 'plan_yearly', 'play', 'reserve'], 'play is still allowlisted');
+  for (const t of taps.filter((x) => x.tap === 'app_store')) {
+    // the header's link itself, each badge through its row (the row is shown on an iPhone and a computer)
+    const row = /class="badge/.test(t.html) ? index.slice(index.lastIndexOf('<div class="reserve-row', t.at), t.at) : t.html;
+    assert.match(row, /^<(a|div) class="[^"]*\bfor-reserve\b/, `${t.html}: shown on an iPhone and a computer`);
+  }
+  assert.deepEqual([...new Set(taps.map((t) => t.tap))].sort(), ['android', 'app_store'], 'only the App Store links and Android\'s buttons on the page');
+  assert.deepEqual([...BUTTONS].sort(), ['android', 'app_store', 'plan_monthly', 'plan_yearly', 'play', 'reserve'], 'reserve, the plans and play are still allowlisted, for pages kept from before');
   assert.doesNotMatch(app, /'play'/, 'app.js never sends play');
-  assert.match(index, /<button[^>]*\srole="radio"[^>]*\sdata-tap="plan_yearly"[^>]*\sdata-plan="yearly"[^>]*\saria-checked="true"/);
-  assert.match(index, /<button[^>]*\srole="radio"[^>]*\sdata-tap="plan_monthly"[^>]*\sdata-plan="monthly"[^>]*\saria-checked="false"/);
-  assert.match(index, /<button[^>]*\sid="hold"[^>]*>/);
+  assert.doesNotMatch(index, /data-tap="(reserve|plan_yearly|plan_monthly)"|data-plan=|role="radio"|\sid="hold"/, 'no Reserve, no plan and no Hold my spot');
   assert.doesNotMatch(index, /data-tap="[^"]*"[^>]*data-tap=/, 'no element carries two data-tap attributes');
 });
 
-test('index.html pictures: no clip; the bird and the wordmark inline (currentColor); every img sized and decoded async under /media; the phones\' screens; the price is the seen target', () => {
+test('index.html pictures: no clip; the bird and the wordmark inline (currentColor); every img sized and decoded async under /media but Apple\'s badge; the phones\' screens; no seen target', () => {
   assert.doesNotMatch(index, /<video\b/i, 'no video');
   assert.doesNotMatch(index, /walkthrough/, 'the walkthrough clip is gone from the page');
   assert.doesNotMatch(index, /dish-|class="(app|week|dinners?)"/, 'the drawn week and its dish photos are gone');
@@ -248,10 +264,12 @@ test('index.html pictures: no clip; the bird and the wordmark inline (currentCol
   assert.equal(count(/\sid="pk-word"/g, index), 1);
   assert.equal(count(/<use href="#pk-mark"\/>/g, index), 1, 'the bird once: the footer\'s whole white bird');
   assert.equal(count(/<use href="#pk-word"\/>/g, index), 2, 'the wordmark twice: the header and the footer');
-  assert.match(index, /<header class="top">\s*<img class="logo-icon" [^>]*>\s*<svg class="logo-word" role="img" aria-label="Parakeet" focusable="false"><use href="#pk-word"\/><\/svg>\s*<a class="top-link" href="#faq">FAQ<\/a>\s*<button class="alt top-alt for-reserve" type="button" data-tap="android">Android<\/button>\s*<button class="top-btn for-reserve" type="button" data-tap="reserve">Reserve 2 free weeks<\/button>\s*<button class="top-btn for-android" type="button" data-tap="android">Email me when it’s on Android<\/button>\s*<\/header>/, 'the header: the icon beside the wordmark, named Parakeet, then the computer\'s FAQ, Android and its small Reserve (Android\'s button on Android)');
+  assert.match(index, /<header class="top">\s*<img class="logo-icon" [^>]*>\s*<svg class="logo-word" role="img" aria-label="Parakeet" focusable="false"><use href="#pk-word"\/><\/svg>\s*<a class="top-link" href="#faq">FAQ<\/a>\s*<button class="alt top-alt for-reserve" type="button" data-tap="android">Android<\/button>\s*<a class="top-btn for-reserve" href="https:\/\/apps\.apple\.com\/us\/app\/id6837571317" data-tap="app_store">Get it for iPhone<\/a>\s*<button class="top-btn for-android" type="button" data-tap="android">Email me when it’s on Android<\/button>\s*<\/header>/, 'the header: the icon beside the wordmark, named Parakeet, then the computer\'s FAQ, Android and its small "Get it for iPhone", no badge (Android\'s button on Android)');
   assert.match(index, /<div class="giant" aria-hidden="true">\s*<svg class="giant-bird" focusable="false"><use href="#pk-mark"\/><\/svg>\s*<svg class="giant-word" focusable="false"><use href="#pk-word"\/><\/svg>\s*<\/div>/, 'the footer: the bird beside the giant wordmark, aria-hidden');
-  const imgs = index.match(/<img\b[^>]*>/gi) || [];
-  assert.equal(imgs.length, 14, 'the icon, four bezels, and the phones\' nine screens');
+  const all = index.match(/<img\b[^>]*>/gi) || [];
+  assert.equal(all.length, 16, 'the icon, four bezels, the phones\' nine screens and Apple\'s badge twice');
+  assert.deepEqual(all.filter((i) => i.includes('download-on-the-app-store')), [BADGE_IMG, BADGE_IMG], 'Apple\'s badge, its own file at the root, named as Apple names it, sized only through its height (styles.css), loaded at once');
+  const imgs = all.filter((i) => !i.includes('download-on-the-app-store'));
   for (const img of imgs) {
     assert.match(img, /\ssrc="\/media\/[a-z0-9-]+\.webp"/, `${img}: a WebP under /media`);
     assert.match(img, /\swidth="\d+"/, `${img}: width`);
@@ -277,7 +295,29 @@ test('index.html pictures: no clip; the bird and the wordmark inline (currentCol
   assert.equal(count(/<div class="phone" role="img" aria-label="Parakeet on an iPhone\.">/g, index), 2, 'the first screen\'s phone and the story\'s');
   assert.equal(count(/<div class="phone" role="img" aria-label="Parakeet on an iPhone: a price you typed\.">/g, index), 1);
   assert.equal(count(/<div class="phone" role="img" aria-label="Parakeet on an iPhone: what’s left in your kitchen\.">/g, index), 1, 'What\'s left\'s phone (A2-393)');
-  assert.match(index, /<span class="plan-price" id="price">14 days free, then just \$29\.99\/year\.<\/span>/);
+  assert.doesNotMatch(index, /plan-price|id="price"/, 'the plan step\'s price, the seen event\'s target, went with it');
+});
+
+// Apple's badge (SITE-16): parakeet-app's docs/apple/download-on-the-app-store.svg, copied byte for byte; its
+// SHA-256 and size are the ones docs/apple/SOURCE.md gives. Never edited: sized only by the img's height in
+// styles.css (48 in the bar, 56 in the white tile), its width following its proportions; it never moves on its own.
+const BADGE_SHA256 = 'a26fc5b38380272c92e9019a2eb8b45542a66814b3e2b203772db8904b9fb99f';
+
+test('Apple\'s badge: its file byte for byte, sized only through its height, never animated, and a plain link to the App Store page', () => {
+  const file = readFileSync(join(PUBLIC, 'download-on-the-app-store.svg'));
+  assert.equal(file.length, 10804, 'its size as SOURCE.md gives it');
+  assert.equal(createHash('sha256').update(file).digest('hex'), BADGE_SHA256, 'its SHA-256 as SOURCE.md gives it');
+  const cssNoComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...cssNoComments.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), body: m[2] }));
+  const badgeRules = rules.filter((r) => /\.(first-)?badge\b/.test(r.sel));
+  assert.ok(badgeRules.length >= 3, 'the badge\'s rules');
+  for (const r of badgeRules) {
+    assert.doesNotMatch(r.body, /\b(transition|animation|transform|opacity|filter|clip|mask|border|background|box-shadow|object-fit|aspect-ratio)\b/, `${r.sel}: nothing that moves, shades, crops or redraws it`);
+    assert.doesNotMatch(r.sel, /:hover|:active/, `${r.sel}: no hover or press look`);
+  }
+  assert.match(cssNoComments, /\n\.badge img \{\s*width: auto;\s*height: 48px;\s*\}/, 'the bar\'s: 48 tall, its width following');
+  assert.match(cssNoComments, /\.first-badge img \{ height: 56px; \}/, 'the white tile\'s: 56 tall');
+  assert.match(cssNoComments, /\.badge \{[^}]*-webkit-tap-highlight-color: transparent;/, 'no press shade on a tap');
 });
 
 test('index.html answer line: the two passing answers are aria-hidden, the last is the readable text', () => {
@@ -303,9 +343,9 @@ test('index.html copy, verbatim', () => {
     'This week’s dinners, priced at your store.',
     'Groceries add up. We’ll do the adding.',
     'Know what dinner costs before you shop.',
-    'Reserve 2 free weeks',
-    'We don’t charge anything today. Reserve the yearly plan now and you will have 2 free weeks at launch.',
-    'Parakeet is iPhone only for now. We plan to bring it to Android.',
+    'Get it for iPhone',
+    NOTE,
+    'Parakeet is iPhone only for now. We plan to bring it to Android. Leave your email and you’ll get 2 free weeks when it’s there.',
     'Email me when it’s on Android',
     'Planning dinners for the whole week?',
     'You pick your store and your budget, and it plans your week’s dinners so they share ingredients, with one grocery list and the total added up before you shop.',
@@ -319,30 +359,25 @@ test('index.html copy, verbatim', () => {
     'Prices',
     'We use the regular price for the whole pack you’d actually buy. At some stores we read a few prices and estimate the rest. Your total at the register may come out a little different.',
     'Recipes',
-    'The recipes come from food and health groups who said yes to sharing them. Each one will show who made it, and most will link to the original. None will be made by AI.',
+    'The recipes come from food and health groups who said yes to sharing them. Each one shows who made it, and most link to the original. None will be made by AI.',
     'Didn’t find your answer? Visit our support page', // its period follows the link's end (the markup is matched below)
-    'Parakeet is an app in development. The plan prices are what you’d pay at launch.',
+    'Parakeet is on the App Store.',
     'Contact: support.parakeet@gmail.com',
     'Privacy',
     'Terms',
     'Support',
     '© 2026 Parakeet.',
-    'Parakeet is coming soon. Which plan do you want?',
-    '2 free weeks 14 days free, then just $29.99/year.',
-    'No free weeks $9.99/month, starts at launch.',
-    'Nothing will be charged today. Billing is through Apple, and you can cancel anytime in Settings.',
-    'Hold my spot',
     'Where should we send it?',
-    'Send my invite',
-    'Your 2 free weeks are reserved for . We’ll email you once, when Parakeet is live.',
-    'Your spot is saved for . We’ll email you once, when Parakeet is live.',
-    'One email when we launch. Your 2 free weeks are tied to this email.',
-    'One email when we launch, nothing else.',
-    'We’ll email when Parakeet is on Android.',
-    'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early. Nothing else.'
+    'Send',
+    'We’ll email when Parakeet is on Android, with your 2 free weeks.',
+    'We’ll email you when it’s on Android, with your 2 free weeks, and maybe once before, to ask if you’d like to try it early. Nothing else.'
   ];
   for (const s of strings) assert.ok(text.includes(s), `index.html says: ${s}`);
-  for (const gone of ['5 dinners that fit your budget.', 'Yearly', 'Monthly', 'FREE WEEKS', 'Totals are estimates', 'cooked by a real person first', 'Some will come from food creators, and some will be tested recipes from the USDA.', "You're on the list.", 'Done', 'More soon', 'Real people will cook every recipe', 'Cheese quesadillas', 'Chicken wraps', '$58.12', 'food groups and home cooks']) {
+  // SITE-16: reservations close on every device, and the words that said "in development" or "at launch" go
+  for (const gone of ['Reserve', 'reserve', 'in development', 'at launch', 'when we launch', 'coming soon', 'Which plan do you want?', 'Hold my spot', 'Send my invite', 'reserved for', 'Your spot is saved', 'Nothing will be charged today', 'We don’t charge anything today', 'When does Parakeet launch?', 'Do you charge anything today?', 'What does it cost after that?', 'one email, on launch day', '14 days free']) {
+    assert.ok(!text.includes(gone), `index.html no longer says: ${gone}`);
+  }
+  for (const gone of ['5 dinners that fit your budget.', 'FREE WEEKS', 'Totals are estimates', 'cooked by a real person first', 'Some will come from food creators, and some will be tested recipes from the USDA.', "You're on the list.", 'Done', 'More soon', 'Real people will cook every recipe', 'Cheese quesadillas', 'Chicken wraps', '$58.12', 'food groups and home cooks']) {
     assert.ok(!text.includes(gone), `index.html no longer says: ${gone}`);
   }
   assert.match(index, /<h1>What’s for dinner this week\?<\/h1>/);
@@ -350,9 +385,22 @@ test('index.html copy, verbatim', () => {
   assert.match(index, /<ul class="chips">(<li class="chip">[^<]+<\/li>){12}<\/ul>/, 'the twelve stores as chips, nothing else in the list');
   assert.equal(count(/<h2 class="label">Stores<\/h2>\s*<ul class="chips">(<li class="chip">[^<]+<\/li>){12}<\/ul>/g, index), 2, 'the stores twice: on a computer\'s first screen and, on a phone, further down');
   assert.match(index, /<div class="first-stores">\s*<h2 class="label">Stores<\/h2>/, 'the computer\'s stores tile');
-  assert.match(index, /<p class="android-line for-android">[^<]*<\/p>\s*<div class="reserve-row first-row for-reserve">\s*<button class="alt for-reserve" type="button" data-tap="android">Android<\/button>\s*<button class="btn first-btn for-reserve" type="button" data-tap="reserve">Reserve 2 free weeks<\/button>\s*<\/div>\s*<button class="btn first-btn for-android" type="button" data-tap="android">Email me when it’s on Android<\/button>\s*<p class="first-note for-reserve">We don’t charge anything today\. Reserve the yearly plan now and you will have 2 free weeks at launch\.<\/p>\s*<\/div>/, 'the computer\'s white tile: its row, Android then Reserve (Android\'s button on Android), and the reserve line');
-  assert.match(index, /<div class="cta">\s*<div class="reserve-row for-reserve">\s*<button class="alt for-reserve" type="button" data-tap="android">Android<\/button>\s*<button class="btn for-reserve" type="button" data-tap="reserve">Reserve 2 free weeks<\/button>\s*<\/div>\s*<p class="cta-note for-reserve">/, 'the bar\'s row: Android, then Reserve, over the reserve line (SITE-17)');
-  assert.equal(count(/>Android<\/button>/g, index), 3, '"Android" beside each of the three Reserve buttons');
+  assert.ok(index.includes(`<p class="android-line for-android">Parakeet is iPhone only for now. We plan to bring it to Android. Leave your email and you’ll get 2 free weeks when it’s there.</p>
+      <div class="reserve-row first-row for-reserve">
+        <button class="alt for-reserve" type="button" data-tap="android">Android</button>
+        <a class="badge first-badge" ${APP_STORE_HREF}>${BADGE_IMG}</a>
+      </div>
+      <button class="btn first-btn for-android" type="button" data-tap="android">Email me when it’s on Android</button>
+      <p class="first-note for-reserve">${NOTE}</p>
+    </div>`), 'the computer\'s white tile: its row, Android then Apple\'s badge (Android\'s button on Android), and the line under it (SITE-16)');
+  assert.ok(index.includes(`<div class="cta">
+    <div class="reserve-row for-reserve">
+      <button class="alt for-reserve" type="button" data-tap="android">Android</button>
+      <a class="badge" ${APP_STORE_HREF}>${BADGE_IMG}</a>
+    </div>
+    <p class="cta-note for-reserve">${NOTE}</p>`), 'the bar\'s row: Android, then Apple\'s badge, over the line under it (SITE-16)');
+  assert.equal(count(/class="badge/g, index), 2, 'one badge per layout: the bar on a phone, the white tile on a computer, none in the header');
+  assert.equal(count(/>Android<\/button>/g, index), 3, '"Android" beside the badge twice and the header\'s "Get it for iPhone"');
   assert.equal(count(/<p class="story-line">/g, index), 4, 'the story\'s four lines');
   // SITE-06: 'We plan the dinners.' alone has the swap sentence under it (S-393, S-1440)
   assert.match(index, /<div class="story-step story-step-sub"><p class="story-line">We plan the dinners\.<\/p><p class="story-sub">Don’t want one\? Swap it for any dinner that fits the night, and see what it does to your total\.<\/p><\/div>/, 'the swap sentence, under its line in its step');
@@ -361,22 +409,16 @@ test('index.html copy, verbatim', () => {
   assert.match(index, /<div class="tile-yours" data-reveal="rise">[\s\S]*?<\/div>\s*<\/div>\s*<section class="tile-left" aria-label="What’s left" data-reveal="rise">\s*<h2 class="left-title">After you shop, it shows what’s left and the day each one is good until\.<\/h2>\s*<p class="left-more">When you get home, the list says what to put in the freezer\. When something’s gone, one swipe takes it off\. We plan to have next week’s dinners use up what’s left\.<\/p>\s*<div class="phone" role="img" aria-label="Parakeet on an iPhone: what’s left in your kitchen\.">[\s\S]*?<\/div>\s*<p class="left-tick">Tick what you already have, and it stays off every list until you untick it\.<\/p>\s*<\/section>\s*<div class="stores" data-reveal>/, 'What\'s left: the headline, the grey sentence, the phone, then the tick line; after the price, before the stores');
   // SITE-06: under the questions' tile, the support line, its link to the support page
   assert.match(index, /<\/section>\s*<p class="faq-more">Didn’t find your answer\? Visit our <a href="\/support">support page<\/a>\.<\/p>\s*<\/main>/, 'the support line, under the questions and before the footer');
-  assert.match(index, /<p class="android-line for-android">Parakeet is iPhone only for now\. We plan to bring it to Android\.<\/p>/, 'Android\'s line, under the answer line');
+  assert.match(index, /<p class="android-line for-android">Parakeet is iPhone only for now\. We plan to bring it to Android\. Leave your email and you’ll get 2 free weeks when it’s there\.<\/p>/, 'Android\'s line, under the answer line, with its two free weeks (SITE-16 §2b)');
   assert.match(index, /<button class="btn-final for-android" type="button" data-tap="android">Email me when it’s on Android<\/button>/, 'Android\'s button, in the bar');
-  assert.match(index, /<h2 class="sheet-title" id="sheet-title-1">Parakeet is coming soon\.<br> Which plan do you want\?<\/h2>/);
-  assert.match(index, /<span class="tag">2 free weeks<\/span>/);
-  assert.match(index, /<span class="tag tag-none">No free weeks<\/span>/);
-  assert.match(index, /<span class="tick" aria-hidden="true">/);
-  assert.match(index, /<button[^>]*data-tap="reserve"[^>]*>Reserve 2 free weeks<\/button>/);
-  assert.match(index, /<button[^>]*id="hold"[^>]*>Hold my spot<\/button>/);
-  assert.match(index, /<button class="btn" type="submit"><span class="if-reserve">Send my invite<\/span><span class="if-android">Send<\/span><\/button>/, 'one submit button: Send my invite, or Android\'s Send');
+  assert.ok(index.includes(`<div class="sheet-root" id="sheet" hidden>`), 'the sheet, with no plan picked: it holds Android\'s step only');
+  assert.match(index, /<div class="sheet" id="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title-2" tabindex="-1">/);
+  assert.match(index, /<div class="step" id="step-2">\s*<h2 class="sheet-title" id="sheet-title-2">Where should we send it\?<\/h2>/, 'the email step, shown from the start');
+  assert.match(index, /<button class="btn" type="submit">Send<\/button>/, 'one submit button: Send');
   assert.match(index, /<input id="email"[^>]*\splaceholder="Your email address"/);
-  assert.match(index, /<p class="done if-yearly">Your 2 free weeks are reserved for <b class="done-email"><\/b>\. We’ll email you once, when Parakeet is live\.<\/p>/);
-  assert.match(index, /<p class="done if-monthly">Your spot is saved for <b class="done-email"><\/b>\. We’ll email you once, when Parakeet is live\.<\/p>/);
-  assert.match(index, /<p class="sheet-small if-yearly">One email when we launch\. Your 2 free weeks are tied to this email\.<\/p>/);
-  assert.match(index, /<p class="sheet-small if-monthly">One email when we launch, nothing else\.<\/p>/);
-  assert.match(index, /<p class="done if-android">We’ll email <b class="done-email"><\/b> when Parakeet is on Android\.<\/p>/, 'Android\'s done line');
-  assert.match(index, /<p class="sheet-small if-android">We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early\. Nothing else\.<\/p>/, 'Android\'s small line');
+  assert.match(index, /<div class="step" id="step-3" role="status" hidden>\s*<p class="done">We’ll email <b class="done-email"><\/b> when Parakeet is on Android, with your 2 free weeks\.<\/p>\s*<\/div>/, 'Android\'s done line, with its two free weeks (SITE-16 §2b)');
+  assert.match(index, /<p class="sheet-small">We’ll email you when it’s on Android, with your 2 free weeks, and maybe once before, to ask if you’d like to try it early\. Nothing else\.<\/p>/, 'Android\'s small line, with its two free weeks (SITE-16 §2b)');
+  assert.doesNotMatch(index, /class="[^"]*\bif-(reserve|yearly|monthly|android)\b|data-picked|class="plans?\b|class="tag\b|class="tick"/, 'no plan step and no line that hangs on a plan');
   assert.match(index, /<a href="mailto:support\.parakeet@gmail\.com">support\.parakeet@gmail\.com<\/a>/);
   assert.match(index, /<a href="\/privacy">Privacy<\/a>/);
   assert.match(index, /<a href="\/terms">Terms<\/a>/);
@@ -408,17 +450,19 @@ function legalHeader(html, name) {
   assert.doesNotMatch(html, /<script\b/i, `${name}: no script`);
 }
 
-test('privacy.html: the cookie, the retention, the one email, never shared or sold, deletion, the address, the row contents', () => {
+test('privacy.html: the cookie, the retention, never shared or sold, deletion, the address, the row contents; no launch email', () => {
   const text = textOf(privacy);
   assert.ok(text.includes('pk_v'), 'names the cookie pk_v');
-  for (const s of ['90 days', 'launch plus 90 days', 'one email', 'never shared', 'sold', 'deleted', 'support.parakeet@gmail.com']) {
+  for (const s of ['90 days', 'never shared', 'sold', 'deleted', 'support.parakeet@gmail.com']) {
     assert.ok(text.toLowerCase().includes(s.toLowerCase()), `privacy says: ${s}`);
   }
   for (const s of ['tapped', 'seconds on the page', 'device type', 'TikTok', 'Instagram', 'Facebook', 'video', 'email']) {
     assert.ok(text.includes(s), `privacy lists the row contents: ${s}`);
   }
-  assert.match(text, /in development/);
-  assert.match(text, /Nothing is charged/);
+  for (const gone of ['in development', 'launch plus 90 days', 'one email, on launch day', 'send one email when Parakeet launches']) {
+    assert.ok(!text.includes(gone), `privacy no longer says: ${gone} (SITE-16)`);
+  }
+  assert.match(text, /Nothing is charged on this website\./);
   assert.match(privacy, /<a href="mailto:support\.parakeet@gmail\.com">/);
   assert.match(privacy, /<link rel="stylesheet" href="\/styles\.css">/);
   legalHeader(privacy, 'privacy');
@@ -477,20 +521,20 @@ test('privacy.html: each part under its heading; the part about the app, word fo
 // has one, Subscriptions. after In the app., and Deletion's line on RevenueCat. SITE-12 §2: Outside services.
 // between Subscriptions. and Deletion., the date it was built, and Subscriptions.' last words on RevenueCat's
 // data processing terms (Umyt's answer 4). SITE-17 §2: Android's button is tapped on every device, and its date.
-test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, and SITE-17\'s buttons and date', () => {
+test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, SITE-17\'s buttons, and SITE-16\'s launch-day words and date', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   assert.deepEqual([...main[1].matchAll(/<(h1|h2|p)(?: class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Privacy'],
-    ['p', 'Last updated: December 19, 2026.'],
+    ['p', 'Last updated: December 20, 2026.'],
     ['h2', 'What this page collects.'],
-    ['p', 'A random id in a cookie named pk_v, kept 90 days, so one visitor is not counted twice. Event rows: the page viewed, which buttons were tapped (Reserve, Yearly, Monthly, and Android’s), whether the plan price came into view, seconds on the page, the utm tags in the link, the website the link was opened from, the device type, the browser’s identification string, and whether the page opened inside the TikTok, Instagram or Facebook app. An email address and the plan picked, or Android, only if an email is typed in.'],
+    ['p', 'A random id in a cookie named pk_v, kept 90 days, so one visitor is not counted twice. Event rows: the page viewed, which buttons were tapped (the App Store links and Android’s, and before launch Reserve, Yearly and Monthly), whether the plan price came into view before launch, seconds on the page, the utm tags in the link, the website the link was opened from, the device type, the browser’s identification string, and whether the page opened inside the TikTok, Instagram or Facebook app. An email address, only if one is typed in for Android.'],
     ['h2', 'Why.'],
-    ['p', 'To count how many visitors from our videos pick a plan, to check the page works inside the apps, to send one email when Parakeet launches, and to write to people who asked for Android.'],
+    ['p', 'To count how many visitors from our videos go to the App Store (and before launch, how many picked a plan), to check the page works inside the apps, and to write to people who asked for Android.'],
     ['h2', 'What is not collected.'],
     ['p', 'No name, no location, no advertising identifiers, no third-party analytics, no pixels. Nothing here is sold or shared with anyone: never shared, never sold.'],
     ['h2', 'How long.'],
-    ['p', 'Event rows are kept 90 days, then deleted. Email addresses are kept until launch plus 90 days, then deleted. They are used for one email, on launch day, and nothing else. An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If we stop planning Android, we delete these addresses.'],
+    ['p', 'Event rows are kept 90 days, then deleted. An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If we stop planning Android, we delete these addresses.'],
     ['h2', 'Where.'],
     ['p', 'The page and its counter run on Netlify; the data is stored there, in the United States.'],
     ['h2', 'In the app.'],
@@ -501,31 +545,34 @@ test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE
     ['p', OUTSIDE],
     ['h2', 'Deletion.'],
     ['p', DELETION],
-    ['p', 'Parakeet is an app in development. Nothing is charged on this page.']
+    ['p', 'Nothing is charged on this website. Plans are bought in the app, through Apple.']
   ]);
   assert.match(main[1], /<p>Any address or id is deleted on request, at any time: <a href="mailto:support\.parakeet@gmail\.com">support\.parakeet@gmail\.com<\/a>\. To have your purchase record deleted at RevenueCat, [^<]*<\/p>/, 'Deletion: the address, a link, then RevenueCat\'s line with no tag');
   assert.doesNotMatch(main[1], /'/, 'no straight apostrophe: the boards\' ’');
   assert.doesNotMatch(main[1], /, and to send one email/, 'Why. in SITE-03\'s corrected wording, one "and" fewer');
 });
 
-test('terms.html: in development, the plans and their prices, nothing charged on the page, the address', () => {
+test('terms.html: on the App Store, the plans and their prices, the Android list, Apple\'s marks, the address; no reservation', () => {
   const text = textOf(terms);
-  for (const s of ['in development', 'launch', 'Nothing is sold or charged', '$29.99', '$9.99', 'support.parakeet@gmail.com', 'Apple']) {
+  for (const s of ['Parakeet is on the App Store.', '$29.99', '$9.99', 'support.parakeet@gmail.com', 'Apple', 'two free weeks (14 days)', 'App Store is a service mark of Apple Inc.']) {
     assert.ok(text.includes(s), `terms says: ${s}`);
+  }
+  for (const gone of ['in development', 'reserve', 'Reserving', 'launch email', 'offer code', 'one email, on launch day']) {
+    assert.ok(!text.includes(gone), `terms no longer says: ${gone} (SITE-16)`);
   }
   assert.match(terms, /<link rel="stylesheet" href="\/styles\.css">/);
   legalHeader(terms, 'terms');
   pageFooter(terms, 'terms');
 });
 
-// Terms in five parts (SITE-12 §1.2), each an h2 over its paragraphs, as Privacy has them: the app, under
-// Apple's standard license; the plans; the prices; the reservation page; the questions.
-test('terms.html: the title, its date, then five headings in order, each over its part, and nothing else', () => {
+// Terms in six parts (SITE-12 §1.2, SITE-16 §2), each an h2 over its paragraphs, as Privacy has them: the app,
+// under Apple's standard license; the plans; the prices; the Android list; Apple's marks; the questions.
+test('terms.html: the title, its date, then six headings in order, each over its part, and nothing else', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(terms);
   assert.ok(main, 'the main');
   const blocks = [...main[1].matchAll(/<(h1|h2|p)>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', 'h2', 'p', 'h2', 'p', 'p', 'p', 'p', 'p', 'p', 'h2', 'p', 'h2', 'p', 'p', 'h2', 'p'], 'the title, its date, then each heading over its paragraphs');
-  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['The app.', 'Plans.', 'Prices in the app.', 'The reservation page.', 'Questions.']);
+  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', 'h2', 'p', 'h2', 'p', 'p', 'p', 'p', 'p', 'p', 'h2', 'p', 'h2', 'p', 'h2', 'p', 'h2', 'p'], 'the title, its date, then each heading over its paragraphs');
+  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['The app.', 'Plans.', 'Prices in the app.', 'The Android list.', 'Apple’s marks.', 'Questions.']);
   assert.equal(main[1].replace(/<(h1|h2|p)>[\s\S]*?<\/\1>/g, '').trim(), '', 'nothing else in the main');
 });
 
@@ -540,16 +587,16 @@ test('terms.html: The app.\'s words link Apple\'s Licensed Application End User 
 
 // Terms, word for word (SITE-12 §1, with Umyt's answers of Dec 16): the date it was built; The app. under
 // Apple's license; Plans. from the page's own plan paragraphs, with the app's "free week" for "free trial";
-// the prices; the reservation page as it stood, with "The page is provided as is." at the end of its first
-// paragraph and the email paragraph word for word; and the address as a link.
-test('terms.html: word for word, in its five parts (SITE-12 §1)', () => {
+// the prices; from launch day (SITE-16 §2, §2b) the Android list in one paragraph, with its two free weeks and
+// "This website is provided as is." at its end, and Apple's marks; and the address as a link.
+test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2)', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(terms);
   assert.ok(main, 'the main');
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   const blocks = /<(h1|h2|p)>([\s\S]*?)<\/\1>/g;
   assert.deepEqual([...main[1].matchAll(blocks)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Terms'],
-    ['p', 'Last updated: December 16, 2026.'],
+    ['p', 'Last updated: December 20, 2026.'],
     ['h2', 'The app.'],
     ['p', 'These terms are for the Parakeet app on iPhone. Apple’s standard license for apps, its Licensed Application End User License Agreement, applies to the app, together with these terms.'],
     ['h2', 'Plans.'],
@@ -561,17 +608,18 @@ test('terms.html: word for word, in its five parts (SITE-12 §1)', () => {
     ['p', 'Refunds are handled by Apple, not by us. You can ask Apple for one at reportaproblem.apple.com.'],
     ['h2', 'Prices in the app.'],
     ['p', 'Grocery totals in the app add up estimates of regular shelf prices, never sale prices, and any prices you type in yourself. They don’t include tax and can differ from what a store charges on the day. Parakeet isn’t affiliated with or endorsed by any store.'],
-    ['h2', 'The reservation page.'],
-    ['p', 'Before launch, this site lets you reserve a plan. Nothing is sold or charged on this page: no payment is taken and no card is asked for. Reserving a plan here creates no subscription and no obligation; it only tells us which plan you would start with. Reserving holds two free weeks (14 days) on the yearly plan at launch, delivered as an App Store offer code in the launch email. Monthly has no free weeks and starts at launch. The launch date and the prices may change before launch. The page is provided as is.'],
-    ['p', 'An email address left on this page is used for one email, on launch day, and nothing else. An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. Replying to that email, or writing to the address below, removes it.'],
+    ['h2', 'The Android list.'],
+    ['p', 'An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. Everyone on the list gets two free weeks (14 days) when Parakeet is on Android, sent with that email. Replying to that email, or writing to the address below, removes it. This website is provided as is.'],
+    ['h2', 'Apple’s marks.'],
+    ['p', 'Apple, the Apple logo and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc., registered in the U.S. and other countries.'],
     ['h2', 'Questions.'],
     ['p', 'Write to us at support.parakeet@gmail.com.']
   ]);
   assert.match(main[1], /<p>Write to us at <a href="mailto:support\.parakeet@gmail\.com">support\.parakeet@gmail\.com<\/a>\.<\/p>/, 'the address, a link, as the old last paragraph linked it');
   assert.doesNotMatch(main[1], /'/, 'no straight apostrophe: the page uses ’');
   assert.doesNotMatch(main[1], /trial/, 'the app\'s "free week", never "free trial"');
-  assert.doesNotMatch(main[1], /This page describes it before launch/, 'the old first paragraph is gone; the footer keeps "app in development"');
-  assert.match(terms, /<footer class="footer">\n  <p>Parakeet is an app in development\. The plan prices are what you’d pay at launch\.<\/p>/, 'the footer as it was');
+  assert.doesNotMatch(main[1], /This page describes it before launch/, 'the old first paragraph is gone');
+  assert.match(terms, /<footer class="footer">\n  <p>Parakeet is on the App Store\.<\/p>/, 'the footer\'s launch-day line (SITE-16 §2)');
   assert.ok(textOf(privacy).includes('An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else.'), 'the same two sentences as Privacy\'s');
 });
 
@@ -638,19 +686,27 @@ test('app.js: the endpoint, the cookie name, the transport, no http literal, no 
   for (const s of ['sendBeacon', 'keepalive', 'visibilitychange', 'pagehide', 'pageshow', 'IntersectionObserver', 'visualViewport']) {
     assert.ok(app.includes(s), `app.js uses ${s}`);
   }
+  // post() sends every row with keepalive: true. On a computer Apple's badge and "Get it for iPhone" leave
+  // the page at once, so keepalive is what keeps the app_store row (SITE-16).
+  const post = /function post\(body, attempt\) \{[\s\S]*?\n  \}\n/.exec(app);
+  assert.ok(post, 'app.js has post()');
+  const options = /win\.fetch\(ENDPOINT, \{([\s\S]*?)\n {6}\}\)/.exec(post[0]);
+  assert.ok(options, 'post() sends its row with fetch');
+  assert.match(options[1], /\n {8}keepalive: true,\n/, 'post() sends keepalive: true');
+  assert.doesNotMatch(app, /keepalive\s*:\s*false/, 'and app.js never sends keepalive: false');
   assert.doesNotMatch(app, /http/, 'no http literal in app.js');
   assert.doesNotMatch(app, /'answer'/, 'the answer event is gone');
   assert.doesNotMatch(app, /'video'|'blocked'|'playing'/, 'hero B has no clip: no video row, no video state');
-  assert.match(app, /via(: | = )'card'/, 'a card press is recorded as via card');
-  assert.match(app, /via(: | = )'hold'/, 'Hold my spot records the preselected plan as via hold');
-  assert.match(app, /send\('email', \{ email: v, plan: selectedPlan \}\)/, 'the email row carries the plan as before');
+  assert.doesNotMatch(app, /via|'seen'|selectedPlan|holdButton|data-plan|'reserve'/, 'no plan, no Hold my spot, no seen and no Reserve: reservations closed on launch day (SITE-16)');
+  assert.match(app, /send\('email', \{ email: v, plan: 'android' \}\)/, 'the email row carries Android\'s plan, the only one left');
+  assert.match(app, /send\('tap', \{ button: button \}\)/, 'every tap, the App Store links\' included, is sent before its action');
+  assert.doesNotMatch(app, /preventDefault\(\)[^\n]*\n[^\n]*app_store|app_store[^\n]*preventDefault|location\.(href|assign)|window\.open/, 'the App Store links stay plain links: the script never holds or redirects them');
   assert.match(app, /\.style\.setProperty\('--vvh'/, 'the sheet height follows the visual viewport');
   assert.match(app, /classList\.add\('in'\)/, 'the scroll fade adds .in');
-  assert.match(app, /setAttribute\('data-picked', plan\)/, 'the plan-dependent lines follow the plan');
   assert.match(app, /var android = device === 'android';\s*if \(android\) root\.classList\.add\('android'\);/, 'an Android phone gets its words (html.android), set first');
-  assert.match(app, /else if \(button === 'android'\) openSheet\(true\);/, 'Android\'s button opens the sheet on its email step');
-  assert.match(app, /selectedPlan = 'android';\s*sheetRoot\.setAttribute\('data-picked', 'android'\);\s*showStep\(2\);/, 'with the plan android and Android\'s lines');
-  assert.match(css, /#sheet:not\(\[data-picked="android"\]\) \.if-android,\s*#sheet\[data-picked="android"\] \.if-reserve \{ display: none; \}/, 'each .if- line shows only for its own');
+  assert.match(app, /if \(button === 'android'\) openSheet\(\);/, 'Android\'s button opens the sheet on its email step');
+  assert.match(app, /showStep\(2\);/, 'the email step, the only one');
+  assert.doesNotMatch(css, /data-picked|\.if-(reserve|yearly|monthly|android)|\.plan\b|#hold|\.tick\b/, 'no plan step left in the styles');
 });
 
 test('styles.css: the DESIGN.md tokens exactly (§2), no other colour, one gradient (the band) and no glow, svh, the system font stack', () => {
@@ -691,7 +747,9 @@ test('styles.css: the DESIGN.md tokens exactly (§2), no other colour, one gradi
   const unpinned = /@media ([^{]*)\{[^@]*?\.cta \{ position: relative;/.exec(cssNoComments);
   assert.ok(unpinned, 'the bar sits in the page under a media query');
   for (const q of unpinned[1].split(',')) assert.match(q, /max-height: \d+(\.\d+)?px/, `${q.trim()}: only in a window too short for the words, a 200 px phone and the bar`);
-  assert.match(unpinned[1], /\(scripting: none\) and \(max-width: 267\.98px\) and \(max-height: 687\.98px\)/, 'with the script off, a window where the H1 takes a third line has its own height');
+  assert.match(unpinned[1], /\(scripting: none\) and \(max-width: 267\.98px\) and \(max-height: 699\.98px\)/, 'with the script off, a window where the H1 takes a third line has its own height');
+  assert.match(unpinned[1], /\(scripting: none\) and \(min-width: 278px\) and \(max-width: 289\.98px\) and \(max-height: 649\.98px\)/, 'and one where "Android" takes its own line over the badge (SITE-16)');
+  assert.match(cssNoComments, /@media \(max-width: 289\.98px\) \{\s*:root \{ --cta-h: calc\(197px \+ var\(--bar-pb\)\); \}/, 'the bar\'s fallback height counts "Android" on its own line over the badge (SITE-16)');
   assert.match(cssNoComments, /\nhtml\.bar-in-page \.cta \{ position: relative;/, 'or where app.js has measured the page and found the window too short');
   assert.equal(count(/\.cta \{ position: relative;/g, cssNoComments), 3, 'nowhere else: the iPhone\'s heights, Android\'s and the measured one');
   assert.match(app, /root\.classList\.toggle\('bar-in-page', short\)/, 'app.js sets it, and takes it off, as the window changes');
@@ -754,7 +812,7 @@ test('styles.css: the DESIGN.md tokens exactly (§2), no other colour, one gradi
   ]) assert.match(focus, hook, `the focus line is worked out again ${what}`);
   assert.match(app, /root\.classList\.toggle\('bar-measured', !!bar\);[^\n]*\n\s*if \(barPlaced\) barPlaced\(\);/, 'placeBar tells the story when it has placed the bar');
   assert.doesNotMatch(app, /-34%|0\.66|\b66%/, 'nothing left of the old focus line at 66% of the window');
-  assert.equal(count(/new IntersectionObserver\(/g, app), 3, 'one observer each: seen, the rise, the story');
+  assert.equal(count(/new IntersectionObserver\(/g, app), 2, 'one observer each: the rise, the story (seen went with the plan step, SITE-16)');
   assert.doesNotMatch(focus, /scroll/, 'the story\'s focus listens to no scroll');
   assert.deepEqual([...app.matchAll(/([\w.]+)\.addEventListener\(\s*['"]scroll['"]/g)].map((m) => m[1]), ['win.visualViewport'],
     'no scroll listener on the page: the one there is is the visual viewport\'s, which fits the open sheet to a keyboard or a pinch zoom');
@@ -770,20 +828,18 @@ test('styles.css: the DESIGN.md tokens exactly (§2), no other colour, one gradi
   assert.match(cssNoComments, /\.sheet-backdrop \{[^}]*opacity: 0;\s*transition: opacity 200ms linear;/, 'the dim fades out in 200 ms');
   assert.match(cssNoComments, /\.sheet-root\.open \.sheet-backdrop \{\s*opacity: 1;/, 'and fades in as the sheet opens');
   assert.match(cssNoComments, /transform: translateY\(12px\);\s*opacity: 0;\s*transition: transform 240ms var\(--curve\), opacity 240ms var\(--curve\);/, 'the computer\'s dialog rises 12 px as it fades in, and drops as it fades out, in 240 ms');
-  assert.match(cssNoComments, /@keyframes step-in \{\s*from \{ opacity: 0; transform: translateY\(4px\); \}/, 'the next step and the done line rise 4 px as they fade in');
+  assert.match(cssNoComments, /@keyframes step-in \{\s*from \{ opacity: 0; transform: translateY\(4px\); \}/, 'the done line rises 4 px as it fades in');
   assert.match(cssNoComments, /\.step\.step-in \{ animation: step-in 200ms var\(--curve\) both; \}/, 'in 200 ms');
-  assert.match(app, /showStep\(2, true\)/, 'Hold my spot moves on to the email step');
   assert.match(app, /showStep\(3, true\)/, 'a good address moves on to the done line');
-  assert.match(cssNoComments, /\.plan::before \{[^}]*background: var\(--sky-soft\);\s*box-shadow: inset 0 0 0 1\.5px var\(--sky\);\s*opacity: 0;\s*transition: opacity 150ms linear;/, 'a row\'s ring and fill change in 150 ms');
-  assert.match(cssNoComments, /@keyframes tick-pop \{\s*0% \{ transform: scale\(0\.8\);[^}]*\}\s*60% \{ transform: scale\(1\.12\);[^}]*\}\s*100% \{ transform: none; \}/, 'a tick pops from 80% to 112% and back');
-  assert.match(cssNoComments, /\.tick\.pop \{ animation: tick-pop 260ms both; \}/, 'in 260 ms');
-  assert.match(app, /if \(on && !was && !reduced\) popTick\(/, 'only as it turns on');
+  assert.doesNotMatch(cssNoComments + app, /tick-pop|popTick|step-out/, 'the plan rows\' tick and the step that left went with the plan step (SITE-16)');
   assert.match(css, /@keyframes rise\s*\{\s*from\s*\{\s*opacity:\s*0;\s*transform:\s*translateY\(14px\)/);
   for (const n of [1, 2, 3]) {
     assert.match(css, new RegExp(`\\.answer-${n}\\s*\\{\\s*animation:\\s*answer-${n} 5\\.8s ease-in-out 0\\.3s both;`), `answer ${n}: the one 5.8 s pass from 0.3 s, as the boards run it`);
   }
   assert.match(css, /@keyframes answer-3\s*\{\s*0%, 93\.1%\s*\{\s*opacity:\s*0;\s*\}\s*100%\s*\{\s*opacity:\s*1;\s*\}/, 'the last answer fades in at the end and stays');
   assert.match(css, /\.first-words\s*\{\s*animation:\s*first-in 600ms var\(--curve\) both;/, 'at load the words rise 16 px and fade in');
+  assert.match(css, /@media \(min-width: 900px\) \{[^@]*\.first-words\s*\{\s*animation-name:\s*first-rise;\s*\}\s*\.first-words > :not\(\.first-row\)\s*\{\s*animation:\s*first-fade 600ms var\(--curve\) both;/, 'on a computer the white tile only rises, its words fade in, and the row with Apple\'s badge only rises (SITE-16)');
+  assert.match(css, /@keyframes first-fade\s*\{\s*from\s*\{\s*opacity:\s*0;\s*\}\s*to\s*\{\s*opacity:\s*1;\s*\}\s*\}/, 'the words\' fade, apart from their rise');
   assert.match(css, /\.first-tile\s*\{\s*animation:\s*first-rise 600ms var\(--curve\) 100ms both;/, 'the phone\'s tile rises 100 ms later');
   assert.match(css, /@keyframes first-rise\s*\{\s*from\s*\{\s*transform:\s*translateY\(16px\);\s*\}\s*to\s*\{\s*transform:\s*none;\s*\}\s*\}/, 'the phone\'s tile only rises: the bezel never fades');
   assert.match(css, /--curve:\s*cubic-bezier\(0\.22, 1, 0\.36, 1\);/, 'the standard curve');
@@ -843,25 +899,24 @@ test('styles.css and app.js: only transform and opacity move (SITE-04 §6.3, DES
 // The questions above the footer (SITE-04 §6.10, eleven since SITE-06 §3; DESIGN.md §4, §6 and §8): Umyt's words, word for word, the
 // iPhone's and Android's split by for-reserve and for-android, the browser's own details and summary with
 // nothing that moves, and the computer header's FAQ link, which jumps at once and isn't counted.
+// The questions from launch day (SITE-16 §2, §2b): "When does Parakeet launch?" and "Do you charge anything
+// today?" went; the cost and cancelling are in the Terms' words; the email answer is Android's on every device;
+// "Is it on Android?" ends with the two free weeks.
 const FAQ_IPHONE = [
-  ['When does Parakeet launch?', 'There’s no date yet. If you reserve, we’ll send you one email on launch day.'],
-  ['Do you charge anything today?', 'No. Reserve the yearly plan now and you’ll have 2 free weeks at launch.'],
-  ['What does it cost after that?', 'It’s $29.99 a year, or $9.99 a month. Those are the prices at launch.'],
-  ['How do I cancel?', 'Cancel in your iPhone’s Settings, at least a day before your free weeks end. The app will remind you 2 days before, if you turn on its reminders.'],
+  ['What does it cost?', 'Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. Billing is through Apple.'],
+  ['How do I cancel?', 'Cancel in your iPhone’s Settings, at least a day before your free week ends. The app reminds you 2 days before, if you turn on its reminders.'],
   ['Does it fit my family?', 'You pick your budget, how many people and which nights. You can keep every dinner kid-friendly, and make some nights vegetarian.'],
   ['Can it skip foods I don’t eat?', 'Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and every dinner fits them. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer. Brands may differ, so still read the labels.'],
   ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home. We plan to have next week’s dinners use up what’s left.'],
   ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners. Your iPhone schedules them itself.'],
   ['Do I need an account?', 'No. There’s nothing to sign up for. Your notes, your lists and the prices you type stay on your phone.'],
-  ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Android” and we’ll tell you when it’s there.'],
-  ['What do you do with my email?', 'We send you one email, on launch day, and nothing else. We never share or sell it, and we delete it 90 days after launch.']
+  ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Android” and we’ll tell you when it’s there, with 2 free weeks.'],
+  ['What do you do with my email?', 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never share or sell it, and we delete it 90 days after it’s on Android.']
 ];
 const FAQ_ANDROID = {
-  0: 'There’s no date yet.',
-  9: 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Email me when it’s on Android” and we’ll tell you when it’s there.',
-  10: 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never share or sell it, and we delete it 90 days after it’s on Android.'
+  7: 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Email me when it’s on Android” and we’ll tell you when it’s there, with 2 free weeks.'
 };
-const FAQ_RESERVE_ONLY = [1, 2, 3];   // today's charge, the cost, cancelling: hidden on an Android phone
+const FAQ_RESERVE_ONLY = [0, 1];   // the cost, cancelling: hidden on an Android phone
 
 test('Recipes from (SITE-10 §2.3): after Prices and Recipes and before the questions, its label, then the eleven sources in order, each a link to its site in a new tab, with no image and no count, then the line that a name there is no endorsement (SITE-13)', () => {
   const m = /<div class="facts" data-reveal>[\s\S]*?<\/div>\s*<\/div>\s*<div class="sources" data-reveal>([\s\S]*?)<\/div>\s*<section class="faq" id="faq"/.exec(index);
@@ -893,7 +948,7 @@ test('index.html: the questions, word for word, between Prices and Recipes and t
 
   const plus = '<svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg>';
   const details = [...faq.matchAll(/<details([^>]*)>([\s\S]*?)<\/details>/g)];
-  assert.equal(details.length, 11, 'eleven questions');
+  assert.equal(details.length, 9, 'nine questions (SITE-16 took two away)');
   details.forEach(([, attrs, inner], i) => {
     const [question, answer] = FAQ_IPHONE[i];
     assert.equal(attrs, FAQ_RESERVE_ONLY.includes(i) ? ' class="for-reserve"' : '', `${question}: ${FAQ_RESERVE_ONLY.includes(i) ? 'hidden on Android' : 'on every phone'}; it starts closed, and any number can be open (no open, no name)`);
@@ -905,7 +960,8 @@ test('index.html: the questions, word for word, between Prices and Recipes and t
       assert.deepEqual(ps, [['', answer]], `${question}: its answer`);
     }
   });
-  assert.equal(count(/<details\b/g, index), 11, 'no other details on the page');
+  assert.equal(count(/<details\b/g, index), 9, 'no other details on the page');
+  for (const gone of ['When does Parakeet launch?', 'Do you charge anything today?', 'What does it cost after that?']) assert.ok(!faq.includes(gone), `no longer asked: ${gone}`);
 });
 
 test('the questions: nothing moves, and the header\'s FAQ jumps at once and isn\'t counted', () => {

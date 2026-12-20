@@ -15,7 +15,7 @@
 //   and Reduce Motion (§6.3, §6.9 #3);
 // - an upright iPad stops the phone at 343 x 700;
 // - in a browser without svh units, the story's tile keeps its height and its phone;
-// - on a computer the header (72, its Reserve 40 with a 44 px target), the logo, the H1, the answer line and
+// - on a computer the header (72, its "Get it for iPhone" 40 with a 44 px target, SITE-16), the logo, the H1, the answer line and
 //   the chips take the 1024 boards' numbers up to 1024 wide and the 1440 ones at 1440, in a straight line;
 // - above 1440 wide the page is a centred 1440 column;
 // - the footer's giant row (the bird beside the wordmark) never overflows its row at 320 wide, nor at
@@ -611,7 +611,7 @@ for (const vp of [{ width: 900, height: 768, rows: [440, 200] }, { width: 1024, 
 
 /* ---------- the computer's header, logo, words and chips: the 1024 boards' numbers to the 1440 ones ---------- */
 
-// The header is 72 tall, its Reserve drawn 40 tall at 15/600 with padding 0 18 and a 44 px target from its
+// The header is 72 tall, its "Get it for iPhone" (Reserve's place and look, SITE-16) drawn 40 tall at 15/600 with padding 0 18 and a 44 px target from its
 // ::after; the logo is the 34 px icon, a 10 px gap and the wordmark as tall as the boards' 21 px word's
 // capitals. The H1, the answer line and the stores' chips go in a straight line from F-1024's numbers at
 // 1024 wide to C-1440's at 1440 (§6.8 #2 and #7), so 1232 is half way, and the 1024 numbers hold down to
@@ -622,13 +622,13 @@ for (const vp of [{ width: 900, height: 700 }, { width: 1024, height: 768 }, { w
   test.describe(`the computer's sizes at ${vp.width}x${vp.height}`, () => {
     test.use({ viewport: vp, ...MAC });
 
-    test('the header, its Reserve and the logo; the H1, the answer line and the chips, linear from 1024 to 1440', async ({ page }) => {
+    test('the header, its "Get it for iPhone" and the logo; the H1, the answer line and the chips, linear from 1024 to 1440', async ({ page }) => {
       await load(page);
       const got = await page.evaluate(() => {
         const q = (s) => document.querySelector(s);
         const r = (s) => q(s).getBoundingClientRect();
         const cs = (s, pseudo) => getComputedStyle(q(s), pseudo);
-        const btn = cs('.top [data-tap="reserve"]');
+        const btn = cs('.top [data-tap="app_store"]');
         const chips = [...document.querySelectorAll('.first-stores .chip')].map((c) => {
           const ccs = getComputedStyle(c);
           return [c.getBoundingClientRect().height, parseFloat(ccs.fontSize), ccs.fontWeight, parseFloat(ccs.paddingLeft), parseFloat(ccs.paddingRight)];
@@ -636,10 +636,10 @@ for (const vp of [{ width: 900, height: 700 }, { width: 1024, height: 768 }, { w
         return {
           top: r('.top').height,
           btn: {
-            height: r('.top [data-tap="reserve"]').height,
+            height: r('.top [data-tap="app_store"]').height,
             font: [btn.fontSize, btn.fontWeight],
             padding: [btn.paddingTop, btn.paddingRight, btn.paddingBottom, btn.paddingLeft],
-            target: cs('.top [data-tap="reserve"]', '::after').height
+            target: cs('.top [data-tap="app_store"]', '::after').height
           },
           icon: [r('.top .logo-icon').width, r('.top .logo-icon').height],
           word: r('.top .logo-word').height,
@@ -650,7 +650,7 @@ for (const vp of [{ width: 900, height: 700 }, { width: 1024, height: 768 }, { w
         };
       });
       expect(got.top, 'the header is 72 tall').toBeCloseTo(72, 1);
-      expect(got.btn.height, 'Reserve is drawn 40 tall').toBeCloseTo(40, 1);
+      expect(got.btn.height, '"Get it for iPhone" is drawn 40 tall').toBeCloseTo(40, 1);
       expect(got.btn.font, 'at 15/600').toEqual(['15px', '600']);
       expect(got.btn.padding, 'with padding 0 18').toEqual(['0px', '18px', '0px', '18px']);
       expect(got.btn.target, 'its target 44 tall, from its ::after').toBe('44px');

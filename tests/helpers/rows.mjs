@@ -98,11 +98,13 @@ export function leave(v, seconds, received, o = {}) {
 
 // What finalizeBucket returns for an empty bucket: the Oct 30 contract's field names, in order, with the
 // Android counts of summary version 8: the button's taps beside the reserve taps, its emails beside the
-// reservation emails.
+// reservation emails; and summary version 10's App Store taps (SITE-16) beside the reserve taps and rows.
 export const ZERO_BUCKET = {
   uniques: 0,
   reserve_taps: 0,
   reserve_rate: 0,
+  app_store_taps: 0,
+  app_store_rate: 0,
   android_taps: 0,
   plan_taps: 0,
   plan_yearly_taps: 0,
@@ -118,6 +120,7 @@ export const ZERO_BUCKET = {
   video_events: { playing: 0, blocked: 0 },
   tap_events: 0,
   tap_events_reserve: 0,
+  tap_events_app_store: 0,
   tap_events_android: 0,
   tap_events_play: 0,
   tap_events_plan_yearly: 0,

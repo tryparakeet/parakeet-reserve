@@ -1,6 +1,6 @@
 // One function, two routes (via netlify.toml rewrites):
 //   POST /api/event            stores one raw row per event in Netlify Blobs (store "events", key day/hour/id-event)
-//   GET  /admin?key=ADMIN_KEY  counts per day: uniques (by vid) per utm_source and blended, reserve taps, plan taps
+//   GET  /admin?key=ADMIN_KEY  counts per day: uniques (by vid) per utm_source and blended, App Store taps, reserve taps, plan taps
 //                              (plan_rate = plan taps / uniques is the measured number), the Android button's taps
 //                              apart from them, the reservation emails and the Android ones apart, the video's
 //                              final state per visitor, time on page
@@ -25,8 +25,10 @@ export const GATE_START = Date.parse('2026-10-24T05:00:00.000Z');
 export const EVENTS = new Set(['pageview', 'tap', 'email', 'video', 'seen', 'leave']);
 // android is the Android list's button: an Android phone's one button ("Email me when it's on Android"), and the
 // "Android" text button beside Reserve on an iPhone and a computer (SITE-17), counted apart from the reserves
-// whatever the device.
-export const BUTTONS = new Set(['reserve', 'play', 'plan_yearly', 'plan_monthly', 'android']);
+// whatever the device. app_store is Apple's badge and the computer's header button "Get it for iPhone" (SITE-16),
+// both opening the App Store page; reserve and the plan taps are still taken from pages a browser kept from
+// before launch.
+export const BUTTONS = new Set(['reserve', 'play', 'plan_yearly', 'plan_monthly', 'android', 'app_store']);
 // How a plan tap happened: the card was pressed, or "Hold my spot" was pressed with the preselected plan.
 export const VIAS = new Set(['card', 'hold']);
 // The plan chosen when the email was typed in; android is an address left for the day Parakeet is on Android,
@@ -47,7 +49,8 @@ const COOKIE_MAX_AGE = 90 * 24 * 60 * 60;
 // Version of the per-hour summary cache: every change to what a summary counts bumps it. 9 (SITE-17): an
 // iPhone's and a computer's Android taps and addresses now arrive and are counted with an Android phone's;
 // the counting itself never looked at the device and is unchanged, so 9 only rebuilds every cached hour once.
-export const SUMMARY_VERSION = 9;
+// 10 (SITE-16): the App Store taps (app_store) get their own visitor set and counter.
+export const SUMMARY_VERSION = 10;
 // A pageview is a bot's on positive evidence only: wd true (navigator.webdriver), scr 0x0 or 2000x2000, a
 // user agent that starts with "Instagram " plus a digit (Meta's link checkers carry the Instagram app's
 // network label; every real in-app browser starts "Mozilla/5.0"), see APP_LABEL_UA, or a user agent
@@ -64,8 +67,8 @@ const SITE_ORIGINS = ['https://tryparakeet.netlify.app'];
 // the flags are resolved at read); COUNTERS count rows and stay where the rows were stored. Every button
 // has a set and a counter (a unit test checks BUTTONS against both lists). email and n_email are the
 // reservation emails; an email with plan android goes to email_android and n_email_android instead.
-export const VID_SETS = ['pv', 'tap', 'reserve', 'play', 'plan_yearly', 'plan_monthly', 'android', 'email', 'email_android', 'seen', 'video_playing', 'video_blocked'];
-export const COUNTERS = ['n_pv', 'n_tap', 'n_tap_reserve', 'n_tap_play', 'n_tap_plan_yearly', 'n_tap_plan_monthly', 'n_tap_android', 'n_email', 'n_email_android', 'n_video_playing', 'n_video_blocked'];
+export const VID_SETS = ['pv', 'tap', 'reserve', 'play', 'plan_yearly', 'plan_monthly', 'android', 'app_store', 'email', 'email_android', 'seen', 'video_playing', 'video_blocked'];
+export const COUNTERS = ['n_pv', 'n_tap', 'n_tap_reserve', 'n_tap_play', 'n_tap_plan_yearly', 'n_tap_plan_monthly', 'n_tap_android', 'n_tap_app_store', 'n_email', 'n_email_android', 'n_video_playing', 'n_video_blocked'];
 
 export function createHandler({ getStore = blobStore, env = process.env, now = Date.now } = {}) {
   async function handler(req) {
@@ -468,7 +471,9 @@ export function mergeSummary(target, s) {
 }
 
 // The read contract. Per-visitor numbers come from the vid lists, per-row numbers from the counters.
-// plan_rate is the measured number of Gate 0. The Android button's taps (android_taps, tap_events_android)
+// plan_rate is the measured number of Gate 0. From launch (SITE-16) the App Store taps, app_store_taps and
+// app_store_rate (over uniques, as reserve_rate is) and tap_events_app_store, sit beside the reserve and plan
+// columns, which stay for the rows from before launch. The Android button's taps (android_taps, tap_events_android)
 // sit beside the reserve taps and never in them or in the plan taps; like every button they are in taps and
 // tap_events. emails and email_events are the reservation emails only; the Android addresses
 // (plan android, from any device) are android_emails and email_events_android beside them, and still make their visitor a
@@ -485,6 +490,8 @@ export function finalizeBucket(b) {
     uniques,
     reserve_taps: b.reserve.length,
     reserve_rate: rate(b.reserve.length),
+    app_store_taps: b.app_store.length,
+    app_store_rate: rate(b.app_store.length),
     android_taps: b.android.length,
     plan_taps: planTaps,
     plan_yearly_taps: b.plan_yearly.length,
@@ -500,6 +507,7 @@ export function finalizeBucket(b) {
     video_events: { playing: b.n_video_playing, blocked: b.n_video_blocked },
     tap_events: b.n_tap,
     tap_events_reserve: b.n_tap_reserve,
+    tap_events_app_store: b.n_tap_app_store,
     tap_events_android: b.n_tap_android,
     tap_events_play: b.n_tap_play,
     tap_events_plan_yearly: b.n_tap_plan_yearly,
@@ -652,18 +660,20 @@ export function finalizeDay(s, prestart) {
 
 export const RAW_COLUMNS = ['received', 'event', 'vid', 'flag', 'ts', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'device', 'inapp', 'ref', 'button', 'via', 'email', 'plan', 'video', 'seconds', 'ua', 'wd', 'scr'];
 export const EMAIL_COLUMNS = ['received', 'email', 'vid', 'flag', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'device', 'inapp', 'plan'];
-export const SUMMARY_COLUMNS = ['day', 'scope', 'source', 'content', 'uniques', 'reserve_taps', 'reserve_rate', 'android_taps', 'plan_taps', 'plan_yearly_taps', 'plan_monthly_taps', 'plan_rate', 'play_taps', 'taps', 'emails', 'android_emails', 'pageviews', 'seen', 'video_playing', 'video_blocked', 'video_both', 'video_events_playing', 'video_events_blocked', 'tap_events', 'tap_events_reserve', 'tap_events_android', 'tap_events_play', 'tap_events_plan_yearly', 'tap_events_plan_monthly', 'email_events', 'email_events_android', 'leave_n', 'leave_avg_seconds', 'ios', 'android', 'other', 'inapp_tiktok', 'inapp_instagram', 'inapp_facebook', 'inapp_none'];
+export const SUMMARY_COLUMNS = ['day', 'scope', 'source', 'content', 'uniques', 'reserve_taps', 'reserve_rate', 'app_store_taps', 'app_store_rate', 'android_taps', 'plan_taps', 'plan_yearly_taps', 'plan_monthly_taps', 'plan_rate', 'play_taps', 'taps', 'emails', 'android_emails', 'pageviews', 'seen', 'video_playing', 'video_blocked', 'video_both', 'video_events_playing', 'video_events_blocked', 'tap_events', 'tap_events_reserve', 'tap_events_app_store', 'tap_events_android', 'tap_events_play', 'tap_events_plan_yearly', 'tap_events_plan_monthly', 'email_events', 'email_events_android', 'leave_n', 'leave_avg_seconds', 'ios', 'android', 'other', 'inapp_tiktok', 'inapp_instagram', 'inapp_facebook', 'inapp_none'];
 
 export function summaryRows(out) {
   const rows = [];
   const flat = (day, scope, source, content, f) => rows.push({
     day, scope, source, content,
-    uniques: f.uniques, reserve_taps: f.reserve_taps, reserve_rate: f.reserve_rate, android_taps: f.android_taps,
+    uniques: f.uniques, reserve_taps: f.reserve_taps, reserve_rate: f.reserve_rate,
+    app_store_taps: f.app_store_taps, app_store_rate: f.app_store_rate, android_taps: f.android_taps,
     plan_taps: f.plan_taps, plan_yearly_taps: f.plan_yearly_taps, plan_monthly_taps: f.plan_monthly_taps, plan_rate: f.plan_rate,
     play_taps: f.play_taps, taps: f.taps, emails: f.emails, android_emails: f.android_emails, pageviews: f.pageviews, seen: f.seen,
     video_playing: f.video.playing, video_blocked: f.video.blocked, video_both: f.video.both,
     video_events_playing: f.video_events.playing, video_events_blocked: f.video_events.blocked,
-    tap_events: f.tap_events, tap_events_reserve: f.tap_events_reserve, tap_events_android: f.tap_events_android,
+    tap_events: f.tap_events, tap_events_reserve: f.tap_events_reserve,
+    tap_events_app_store: f.tap_events_app_store, tap_events_android: f.tap_events_android,
     tap_events_play: f.tap_events_play,
     tap_events_plan_yearly: f.tap_events_plan_yearly, tap_events_plan_monthly: f.tap_events_plan_monthly,
     email_events: f.email_events, email_events_android: f.email_events_android,

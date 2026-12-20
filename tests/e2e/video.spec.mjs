@@ -2,7 +2,7 @@
 // leave beacon, and nothing sends a play tap. The play button name and the video event stay allowlisted in
 // event.mjs (a stray row is still stored and counted, as before), but this page never emits them.
 
-import { test, expect, TAGGED_QS, waitForRows, rowsOf, settle, hide, show } from './fixtures.mjs';
+import { test, expect, TAGGED_QS, waitForRows, rowsOf, settle, hide, show, stopAppStore } from './fixtures.mjs';
 
 test('no clip: no video row, no play tap, and the leave beacons carry no video state', async ({ page, harness }) => {
   const { blobs } = harness;
@@ -10,8 +10,9 @@ test('no clip: no video row, no play tap, and the leave beacons carry no video s
   await waitForRows(blobs, { event: 'pageview' });
   await expect(page.locator('video')).toHaveCount(0);
   await expect(page.locator('[data-tap="play"]')).toHaveCount(0);
-  await page.locator('.cta [data-tap="reserve"]').click();
-  await waitForRows(blobs, { event: 'tap', button: 'reserve' });
+  await stopAppStore(page);   // the App Store page answered here, so the visit stays on the site
+  await page.locator('.cta .badge').click();
+  await waitForRows(blobs, { event: 'tap', button: 'app_store' });
   expect(await settle(blobs, { event: 'video' }, 800)).toEqual([]);
 
   await hide(page);

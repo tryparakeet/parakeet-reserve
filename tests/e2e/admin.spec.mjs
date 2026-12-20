@@ -24,13 +24,13 @@ test.describe('without ADMIN_KEY', () => {
   });
 });
 
-test('the empty summary: version 9, gate_start, partial false, pending [], no days', async ({ request }) => {
+test('the empty summary: version 10, gate_start, partial false, pending [], no days', async ({ request }) => {
   const res = await request.get(`/admin?key=${ADMIN_KEY}`);
   expect(res.status()).toBe(200);
   expect(res.headers()['content-type']).toContain('application/json');
   expect(res.headers()['x-robots-tag']).toBe('noindex, nofollow');
   const out = await res.json();
-  expect(out.version).toBe(9);
+  expect(out.version).toBe(10);
   expect(out.gate_start).toBe('2026-10-24T05:00:00.000Z');
   expect(out.generated).toBe('2026-10-25T12:00:00.000Z');
   expect(out.partial).toBe(false);
@@ -97,6 +97,7 @@ test('the three CSV tables: headers, filenames, CRLF, X-Partial', async ({ reque
   await send({ event: 'pageview', ua: 'Mozilla/5.0 (iPhone) e2e', scr: '375x667', device: 'ios' });
   await send({ event: 'tap', button: 'reserve' });
   await send({ event: 'tap', button: 'plan_yearly', via: 'hold' });
+  await send({ event: 'tap', button: 'app_store' });
   await send({ event: 'email', email: 'csv@example.com', plan: 'yearly' });
   await send({ event: 'leave', seconds: 12, video: 'blocked' });
 
@@ -116,6 +117,8 @@ test('the three CSV tables: headers, filenames, CRLF, X-Partial', async ({ reque
   const cells = tiktokRow.split(',');
   expect(cells[SUMMARY_COLUMNS.indexOf('uniques')]).toBe('1');
   expect(cells[SUMMARY_COLUMNS.indexOf('plan_rate')]).toBe('1');
+  expect(cells[SUMMARY_COLUMNS.indexOf('app_store_taps')], 'the App Store taps (SITE-16)').toBe('1');
+  expect(cells[SUMMARY_COLUMNS.indexOf('tap_events_app_store')]).toBe('1');
   expect(cells[SUMMARY_COLUMNS.indexOf('video_blocked')]).toBe('1');
 
   const emails = await request.get(`/admin?key=${ADMIN_KEY}&table=emails&format=csv`);
@@ -143,7 +146,7 @@ test('the three CSV tables: headers, filenames, CRLF, X-Partial', async ({ reque
   const rawJson = await json.json();
   expect(rawJson.day).toBe('2026-10-25');
   expect(rawJson.partial).toBe(false);
-  expect(rawJson.rows.length).toBe(5);
+  expect(rawJson.rows.length).toBe(6);
   // the clock is frozen, so every row has the same received; the order within it is the key's random part
-  expect(rawJson.rows.map((r) => r.event).sort()).toEqual(['email', 'leave', 'pageview', 'tap', 'tap']);
+  expect(rawJson.rows.map((r) => r.event).sort()).toEqual(['email', 'leave', 'pageview', 'tap', 'tap', 'tap']);
 });

@@ -1,17 +1,21 @@
 // SITE-03 §4's browser runs on the new page (SITE-04 §6.2, §6.6 and §6.8 #9): an Android phone, in Chrome
 // and in TikTok's in-app browser, at 412 x 915 (AN1-412) and 360 x 800. §1's words show: the bar's ink
-// button "Email me when it’s on Android" (data-tap="android") and the iPhone-only line, with no reserve
-// line. The button opens the sheet straight on its email step (the title "Where should we send it?", the
+// button "Email me when it’s on Android" (data-tap="android") and the iPhone-only line, with no line
+// under a badge. The button opens the sheet straight on its email step (the title "Where should we send it?", the
 // button "Send", Android's small line), Tab and Shift+Tab keep the focus in it; a bad address shakes and
 // stores nothing, a good one is sent with plan android and shows the done line with the address. No
-// reserve, plan or seen row is ever stored, and the summary counts the tap and the email apart from the
+// reserve, plan, App Store or seen row is ever stored, and the summary counts the tap and the email apart from the
 // reservations. The band crosses the button 3 times from 1 s after load, 1.2 s each and 0.6 s apart, then
 // rests; with Reduce Motion it never runs.
 //
 // At 1440 x 900 with an Android user agent only the words change: the header's and the white tile's sky
 // buttons read "Email me when it’s on Android" (data-tap="android") and the iPhone-only line takes the
-// reserve line's place and look; no band. An iPhone at 412 x 915 keeps the reserve page (reserve.spec and
-// flow.spec run its flow and its rows, and a computer's).
+// place and look of the line under the badge; no band. An iPhone at 412 x 915 keeps the launch-day page
+// (launch-day.spec, sheet.spec and flow.spec run its flow and its rows, and a computer's).
+//
+// On launch day (SITE-16) the page, the flow and the rows are as before, minus the launch question
+// (faq.spec), with §2b's words: the line under the headline asks for the email, and the sheet's small line
+// and done line carry the two free weeks.
 //
 // Every in-sheet click that follows an open awaits sheetSettled() (see fixtures.mjs).
 
@@ -19,11 +23,11 @@ import { test, expect, TAGGED_QS, waitForRows, rowsOf, settle, sheetSettled, bbo
 import { REAL_UAS, COMPUTER_UAS } from '../fixtures/user-agents.mjs';
 
 const BUTTON = 'Email me when it’s on Android';
-const LINE = 'Parakeet is iPhone only for now. We plan to bring it to Android.';
-const SMALL = 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early. Nothing else.';
-const DONE = (email) => `We’ll email ${email} when Parakeet is on Android.`;
-const RESERVE_SMALL = ['One email when we launch. Your 2 free weeks are tied to this email.', 'One email when we launch, nothing else.'];
-const RESERVE_LINE = 'We don’t charge anything today. Reserve the yearly plan now and you will have 2 free weeks at launch.';
+const LINE = 'Parakeet is iPhone only for now. We plan to bring it to Android. Leave your email and you’ll get 2 free weeks when it’s there.';
+const SMALL = 'We’ll email you when it’s on Android, with your 2 free weeks, and maybe once before, to ask if you’d like to try it early. Nothing else.';
+const DONE = (email) => `We’ll email ${email} when Parakeet is on Android, with your 2 free weeks.`;
+// the line under the badge on an iPhone and a computer (SITE-16 §2)
+const NOTE = 'Free for the first week on the yearly plan, then $29.99 a year. Monthly is $9.99, with no free week.';
 
 const BROWSERS = [
   { name: 'Chrome', ua: REAL_UAS.chrome_android, inapp: 'none' },
@@ -87,7 +91,7 @@ for (const browser of BROWSERS) {
         const vid = pv.vid;
         expect(await page.evaluate(() => document.documentElement.classList.contains('android'))).toBe(true);
 
-        // the words: the bar's ink button and the iPhone-only line, no reserve button or line anywhere
+        // the words: the bar's ink button and the iPhone-only line, no badge, App Store link or its line anywhere
         const button = page.locator('.cta .btn-final[data-tap="android"]');
         await expect(button).toBeVisible();
         await expect(button).toHaveText(BUTTON);
@@ -109,8 +113,9 @@ for (const browser of BROWSERS) {
         });
         await expect(page.locator('.first-words .android-line')).toBeVisible();
         await expect(page.locator('.first-words .android-line')).toHaveText(LINE);
-        for (const sel of ['.cta [data-tap="reserve"]', '.cta-note']) await expect(page.locator(sel)).toBeHidden();
-        expect(await visibleTexts(page, ['Reserve 2 free weeks', RESERVE_LINE]), 'no reserve words show').toEqual([]);
+        for (const sel of ['.cta .badge', '.cta-note', '.cta .alt']) await expect(page.locator(sel)).toBeHidden();
+        expect(await visibleTexts(page, ['Get it for iPhone', NOTE]), 'no App Store words show').toEqual([]);
+        expect(await page.locator('[data-tap="app_store"]').evaluateAll((els) => els.filter((el) => el.getClientRects().length > 0).length), 'no App Store link shows').toBe(0);
         expect(await visibleTexts(page, [BUTTON, LINE])).toEqual([LINE, BUTTON]);
         const shownTaps = await page.evaluate(() => [...document.querySelectorAll('[data-tap]')].filter((el) => el.getClientRects().length > 0).map((el) => el.getAttribute('data-tap')));
         expect(shownTaps, 'the one button on the page is Android\'s').toEqual(['android']);
@@ -126,7 +131,6 @@ for (const browser of BROWSERS) {
         expect(tap.via).toBeUndefined();
         await expect(page.locator('#sheet')).toBeVisible();
         await expect(page.locator('#step-2')).toBeVisible();
-        await expect(page.locator('#step-1')).toBeHidden();
         await expect(page.locator('#step-3')).toBeHidden();
         await expect(page.locator('#email')).toBeFocused();
         await expect(page.locator('#sheet-panel')).toHaveAttribute('aria-labelledby', 'sheet-title-2');
@@ -134,7 +138,7 @@ for (const browser of BROWSERS) {
         const send = page.locator('#email-form button[type="submit"]');
         await expect(send).toHaveAccessibleName('Send');
         await expect(page.getByText(SMALL, { exact: true })).toBeVisible();
-        for (const small of RESERVE_SMALL) await expect(page.getByText(small, { exact: true })).toBeHidden();
+        expect(await page.locator('#sheet .plan, #sheet #hold, #step-1').count(), 'no plan step in the sheet').toBe(0);
         await sheetSettled(page);
         await expect(page.locator('#email')).toBeFocused();
         const panel = await bbox(page.locator('#sheet-panel'));
@@ -160,7 +164,7 @@ for (const browser of BROWSERS) {
         expect(row).toMatchObject({ email: 'android@example.com', plan: 'android', vid, device: 'android', inapp: browser.inapp, flag: 'gate' });
         await expect(page.locator('#step-3')).toBeVisible();
         await expect(page.getByText(DONE('android@example.com'), { exact: true })).toBeVisible();
-        for (const done of ['.done.if-yearly', '.done.if-monthly']) await expect(page.locator(done)).toBeHidden();
+        expect(await page.locator('#step-3 .done').count(), 'one done line').toBe(1);
         await expect(page.getByText(SMALL, { exact: true }), 'the small line stays under the done line').toBeVisible();
         await expect(page.locator('#email')).toHaveValue('');
         await expect(page.locator('#email')).toBeDisabled();
@@ -172,7 +176,6 @@ for (const browser of BROWSERS) {
         await expect(button).toBeFocused();
         await button.click();
         await expect(page.locator('#step-2')).toBeVisible();
-        await expect(page.locator('#step-1')).toBeHidden();
         await expect(page.locator('#step-3')).toBeHidden();
         await expect(page.locator('#email')).toBeEnabled();
         await page.keyboard.press('Escape');
@@ -192,10 +195,10 @@ for (const browser of BROWSERS) {
         expect(rowsOf(blobs, { event: 'tap', button: 'android' }).length).toBe(3);
 
         const out = await harness.admin();
-        expect(out.version).toBe(9);
+        expect(out.version).toBe(10);
         const tt = out.total.sources.tiktok;
         expect(tt).toMatchObject({
-          uniques: 1, android_taps: 1, tap_events_android: 3, android_emails: 1, email_events_android: 1,
+          uniques: 1, app_store_taps: 0, tap_events_app_store: 0, android_taps: 1, tap_events_android: 3, android_emails: 1, email_events_android: 1,
           reserve_taps: 0, tap_events_reserve: 0, plan_taps: 0, plan_rate: 0, emails: 0, email_events: 0, seen: 0
         });
         expect(tt.device).toEqual({ ios: 0, android: 1, other: 0 });
@@ -295,13 +298,15 @@ function firstScreenLook(page, kind) {
     };
     const tile = document.querySelector('.first-words').getBoundingClientRect();
     const line = look(k === 'android' ? '.first-words .android-line' : '.first-note');
-    const tileButton = look(`.first-words [data-tap="${k}"]`);
+    // a computer's tile holds the badge's row (SITE-16): "Android" and the badge, where Android's button is
+    const tileSel = k === 'android' ? '.first-words [data-tap="android"]' : '.first-words .first-row';
+    const tileButton = look(tileSel);
     return {
-      header: look(`.top [data-tap="${k}"]`),
+      header: look(`.top-btn[data-tap="${k}"]`),
       tileButton,
       line,
       lineLeft: Math.round(document.querySelector(k === 'android' ? '.first-words .android-line' : '.first-note').getBoundingClientRect().left - tile.left),
-      buttonLeft: Math.round(shown(`.first-words [data-tap="${k}"]`).getBoundingClientRect().left - tile.left),
+      buttonLeft: Math.round(shown(tileSel).getBoundingClientRect().left - tile.left),
       buttonUnderAnswer: Math.round((tileButton.top - document.querySelector('.first-words .answer').getBoundingClientRect().bottom) * 100) / 100,
       lineUnderButton: Math.round((line.top - (tileButton.top + tileButton.height)) * 100) / 100,
       shownTaps: [...document.querySelectorAll('[data-tap]')].filter((el) => el.getClientRects().length > 0).map((el) => el.getAttribute('data-tap')),
@@ -318,7 +323,7 @@ async function firstAtRest(page) {
 test.describe('an Android device at 1440x900', () => {
   test.use({ ...WIDE, userAgent: REAL_UAS.chrome_android });
 
-  test('only the words change: the header\'s and the tile\'s sky buttons are Android\'s, its line takes the reserve line\'s place and look; no band; the header\'s button opens the email step in the dialog', async ({ page, browser, harness }) => {
+  test('only the words change: the header\'s and the tile\'s sky buttons are Android\'s, its line takes the place and look of the badge\'s line; no band; the header\'s button opens the email step in the dialog', async ({ page, browser, harness }) => {
     const { blobs } = harness;
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(TAGGED_QS);
@@ -328,36 +333,33 @@ test.describe('an Android device at 1440x900', () => {
     await firstAtRest(page);
     const android = await firstScreenLook(page, 'android');
 
-    // the same window on a computer's Safari, for the reserve words' look and place
+    // the same window on a computer's Safari, for the launch-day page's look and place
     const mac = await browser.newContext({ ...WIDE, userAgent: COMPUTER_UAS.safari_mac, baseURL: harness.url, deviceScaleFactor: 2 });
     try {
       const macPage = await mac.newPage();
       await macPage.goto(TAGGED_QS);
       await firstAtRest(macPage);
-      const reserve = await firstScreenLook(macPage, 'reserve');
+      const apple = await firstScreenLook(macPage, 'app_store');
 
       expect(android.shownTaps, 'the header and the tile hold Android\'s button').toEqual(['android', 'android']);
-      expect(reserve.shownTaps, 'a computer\'s Reserve buttons, each with "Android" on its left (SITE-17)').toEqual(['android', 'reserve', 'android', 'reserve']);
+      expect(apple.shownTaps, 'a computer\'s header "Android" and "Get it for iPhone", and the tile\'s "Android" and badge (SITE-16, SITE-17)').toEqual(['android', 'app_store', 'android', 'app_store']);
       expect([android.header.text, android.tileButton.text]).toEqual([BUTTON, BUTTON]);
+      expect([apple.header.text, apple.line.text]).toEqual(['Get it for iPhone', NOTE]);
       expect(android.line.text).toBe(LINE);
-      expect(reserve.line.text).toBe(RESERVE_LINE);
-      // the tile's Reserve sits in SITE-17's row, which holds the space above it (so its own margin is 0); its
-      // place is checked below
-      const MARGIN_TOP = 9;
-      for (const part of ['header', 'tileButton', 'line']) {
-        const css = (look) => (part === 'tileButton' ? look.css.filter((_, i) => i !== MARGIN_TOP) : look.css);
-        expect(css(android[part]), `${part}: the reserve words' look`).toEqual(css(reserve[part]));
-      }
+      // the header's sky button: the look and place of "Get it for iPhone"
+      expect(android.header.css, 'header: the look of "Get it for iPhone"').toEqual(apple.header.css);
       expect(android.header.css[0], 'the header\'s button stays sky').toBe('rgb(79, 168, 232)');
+      expect([android.header.top, android.header.height], 'the header\'s button where "Get it for iPhone" is').toEqual([apple.header.top, apple.header.height]);
+      // the tile's button: where the badge's row is, under the answer line, as tall, from the words' left edge
       expect(android.tileButton.css[1], 'no gradient on the tile\'s button').toBe('none');
-      expect([android.header.top, android.header.height], 'the header\'s button where the reserve one is').toEqual([reserve.header.top, reserve.header.height]);
-      // the tile's words are centred up and down, so a shorter line moves them all; the button keeps its place
-      // under the answer line and its height, and the line its place under the button. On a computer's page
-      // Reserve has "Android" on its left (SITE-17), so the Android device's button starts where that row's
-      // words do, at the words' left edge, as the line under it does
-      expect([android.buttonUnderAnswer, android.tileButton.height, android.buttonLeft], 'the tile\'s button where the reserve one is').toEqual([reserve.buttonUnderAnswer, reserve.tileButton.height, reserve.lineLeft]);
-      expect([android.lineLeft, android.lineUnderButton], 'the line where the reserve line is').toEqual([reserve.lineLeft, reserve.lineUnderButton]);
-      expect([android.bar, reserve.bar], 'no bottom bar on a computer').toEqual(['none', 'none']);
+      expect([android.buttonUnderAnswer, android.tileButton.height, android.buttonLeft], 'the tile\'s button where the badge\'s row is').toEqual([apple.buttonUnderAnswer, apple.tileButton.height, apple.lineLeft]);
+      // its line: the look and the left edge of the line under the badge; 12 under the button, as before,
+      // where the badge's line keeps the badge's clear space, 14 (a quarter of its 56)
+      const MARGIN_TOP = 9;
+      const noMargin = (look) => look.css.filter((_, i) => i !== MARGIN_TOP);
+      expect(noMargin(android.line), 'line: the look of the line under the badge').toEqual(noMargin(apple.line));
+      expect([android.lineLeft, android.lineUnderButton, apple.lineUnderButton], 'the line under the button').toEqual([apple.lineLeft, 12, 14]);
+      expect([android.bar, apple.bar], 'no bottom bar on a computer').toEqual(['none', 'none']);
     } finally {
       await mac.close();
     }
@@ -372,7 +374,6 @@ test.describe('an Android device at 1440x900', () => {
     await header.click();
     await waitForRows(blobs, { event: 'tap', button: 'android' });
     await expect(page.locator('#step-2')).toBeVisible();
-    await expect(page.locator('#step-1')).toBeHidden();
     await sheetSettled(page);
     const dialog = await bbox(page.locator('#sheet-panel'));
     expect(dialog.width).toBeCloseTo(480, 1);
@@ -392,25 +393,25 @@ test.describe('an Android device at 1440x900', () => {
   });
 });
 
-/* ---------- an iPhone in the same window keeps the reserve page ---------- */
+/* ---------- an iPhone in the same window keeps the launch-day page ---------- */
 
 test.describe('an iPhone at 412x915', () => {
   test.use({ viewport: { width: 412, height: 915 } });
 
-  test('the reserve words, no Android words, no band; Reserve opens the plans', async ({ page, harness }) => {
+  test('the badge and its line, no Android words, no band; "Android" opens the email step', async ({ page, harness }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(TAGGED_QS);
     const [pv] = await waitForRows(harness.blobs, { event: 'pageview' });
     expect(pv.device).toBe('ios');
     expect(await page.evaluate(() => document.documentElement.classList.contains('android'))).toBe(false);
-    await expect(page.locator('.cta [data-tap="reserve"]')).toBeVisible();
-    await expect(page.locator('.cta-note')).toHaveText(RESERVE_LINE);
+    await expect(page.locator('.cta .badge')).toBeVisible();
+    await expect(page.locator('.cta-note')).toHaveText(NOTE);
     expect(await visibleTexts(page, [BUTTON, LINE]), 'no Android words show').toEqual([]);
     await page.waitForTimeout(1300);
     expect(await page.evaluate(() => document.getAnimations().filter((a) => a.animationName === 'band').length)).toBe(0);
-    await page.locator('.cta [data-tap="reserve"]').click();
-    await expect(page.locator('#step-1')).toBeVisible();
-    await expect(page.locator('#step-2')).toBeHidden();
-    await waitForRows(harness.blobs, { event: 'seen' });
+    await page.locator('.cta .alt[data-tap="android"]').click();
+    await expect(page.locator('#step-2')).toBeVisible();
+    await expect(page.getByText(SMALL, { exact: true })).toBeVisible();
+    await waitForRows(harness.blobs, { event: 'tap', button: 'android' });
   });
 });

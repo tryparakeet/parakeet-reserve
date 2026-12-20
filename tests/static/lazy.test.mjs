@@ -35,15 +35,18 @@ const screen = (img) => {
 
 const PLACES = {
   header: part('<header class="top">', '</header>'),
+  tile: part('<div class="first-words">', '<div class="first-tile">'),
+  bar: part('<div class="cta">', '<div class="lede"'),
   first: part('<div class="first-tile">', '<div class="first-stores">'),
   story: part('<section class="story">', '</section>'),
   price: part('<div class="tile-yours"', '<section class="tile-left"'),
   left: part('<section class="tile-left"', '<div class="stores"')
 };
 
-test('every picture on the page is in one of five places: the header, the first screen\'s phone, the story\'s, the price\'s, What\'s left\'s', () => {
+test('every picture on the page is in one of seven places: the header, the white tile\'s and the bar\'s badge, the first screen\'s phone, the story\'s, the price\'s, What\'s left\'s', () => {
   const placed = Object.values(PLACES).reduce((n, html) => n + imgs(html).length, 0);
-  assert.equal(placed, imgs(index).length, 'no picture outside the five places');
+  assert.equal(placed, imgs(index).length, 'no picture outside the seven places');
+  for (const where of ['tile', 'bar']) assert.deepEqual(imgs(PLACES[where]).map((i) => attr(i, 'src')), ['/download-on-the-app-store.svg'], `${where}: Apple's badge (SITE-16)`);
   assert.deepEqual(imgs(PLACES.header).map((i) => /class="logo-icon"/.test(i)), [true], 'the header: the logo\'s icon');
   assert.deepEqual(imgs(PLACES.first).map(screen), ['week', 'list', 'total', 'bezel'], 'the first screen: the three stills and the bezel');
   assert.deepEqual(imgs(PLACES.story).map(screen), ['nights', 'budget', 'week', 'list', 'bezel'], 'the story: its four stills and the bezel');
@@ -60,8 +63,8 @@ test('the story\'s, the price\'s and What\'s left\'s stills and bezels carry loa
   }
 });
 
-test('the first screen\'s pictures (the icon, the three stills, the bezel) carry no loading attribute, so they load at once; the bezel first', () => {
-  for (const where of ['header', 'first']) {
+test('the first screen\'s pictures (the icon, Apple\'s badge, the three stills, the bezel) carry no loading attribute, so they load at once; the bezel first', () => {
+  for (const where of ['header', 'tile', 'bar', 'first']) {
     for (const img of imgs(PLACES[where])) {
       assert.equal(attr(img, 'loading'), null, `${where}, ${screen(img)}: no loading attribute`);
     }

@@ -143,6 +143,35 @@ test('SITE-17: a button or plan the function doesn\'t know is still refused from
   }
 });
 
+// SITE-16 §4: on launch day Apple's badge and the computer's "Get it for iPhone" send app_store, a counted tap
+// like any other. Reserve and the plan taps are still taken, from pages a browser kept from before launch, and
+// a button the function doesn't know is still refused.
+test('SITE-16: an app_store tap from an iPhone and a computer is taken, with the device as sent and no via', async () => {
+  for (const device of ['ios', 'other']) {
+    const tap = await one({ event: 'tap', ...tagged, device, inapp: 'none', button: 'app_store', via: 'card' });
+    assert.equal(tap.button, 'app_store', device);
+    assert.equal(tap.device, device, `${device}: the row keeps its device`);
+    assert.equal(tap.via, undefined, `${device}: a via on it is ignored`);
+    assert.equal(tap.flag, 'gate', device);
+  }
+  const tiktok = await one({ event: 'tap', ...tagged, device: 'ios', inapp: 'tiktok', button: 'app_store' });
+  assert.deepEqual([tiktok.device, tiktok.inapp, tiktok.button], ['ios', 'tiktok', 'app_store'], 'TikTok\'s browser on an iPhone');
+});
+
+test('SITE-16: a button the function doesn\'t know is still refused; reserve, the plans and android are taken as before', async () => {
+  for (const device of ['ios', 'other', 'android']) {
+    for (const button of ['App Store', 'app_store ', 'appstore', 'app-store', 'badge', 'get_it', 'download']) {
+      await rejected({ event: 'tap', vid: V, device, button }, 400, 'bad button');
+    }
+  }
+  for (const button of ['reserve', 'plan_yearly', 'plan_monthly', 'android', 'play']) {
+    assert.equal((await one({ event: 'tap', ...tagged, device: 'ios', button })).button, button);
+  }
+  assert.equal((await one({ event: 'tap', ...tagged, button: 'plan_monthly', via: 'hold' })).via, 'hold', 'a plan tap keeps its via');
+  const yearly = await one({ event: 'email', ...tagged, email: 'kept@example.com', plan: 'yearly' });
+  assert.equal(yearly.plan, 'yearly', 'a reservation from a kept page is still taken');
+});
+
 test('via is stored on plan taps (card / hold), empty when absent, ignored on reserve and play', async () => {
   assert.equal((await one({ event: 'tap', ...tagged, button: 'plan_yearly', via: 'card' })).via, 'card');
   assert.equal((await one({ event: 'tap', ...tagged, button: 'plan_monthly', via: 'hold' })).via, 'hold');

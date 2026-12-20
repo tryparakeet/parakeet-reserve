@@ -3,8 +3,9 @@
 // duration, and no animation or transition ever runs (document.getAnimations() stays empty) at load, while
 // the page scrolls, as the story's focus changes, or through the sheet. The end states show: the last
 // answer and the total, still; nothing waits below the first screen; the story's lines and screens change
-// at once, the swap sentence with its line (SITE-06); What's left stays still; the sheet and the dialog appear at once, and so do their steps, the plan's ring and tick, the
-// done line, and the close.
+// at once, the swap sentence with its line (SITE-06); What's left stays still; the sheet and the dialog appear at once, opened from "Android" on its email step
+// (SITE-16: the plan step is gone), and so do the done line and the close. Apple's badge is at rest from
+// the start (launch-day.spec reads it too).
 //
 // "At once" is read the moment a class or attribute changes, from a MutationObserver: a transition would
 // still show its starting value there, an instant change shows its end.
@@ -13,8 +14,8 @@ import { test, expect, TAGGED_QS, sheetSettled, waitForRows } from './fixtures.m
 import { COMPUTER_UAS } from '../fixtures/user-agents.mjs';
 
 const LAYOUTS = [
-  { name: 'a phone at 393x852', use: { viewport: { width: 393, height: 852 } }, computer: false, reserve: '.cta [data-tap="reserve"]' },
-  { name: 'a computer at 1440x900', use: { viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, userAgent: COMPUTER_UAS.safari_mac }, computer: true, reserve: '.top [data-tap="reserve"]' }
+  { name: 'a phone at 393x852', use: { viewport: { width: 393, height: 852 } }, computer: false, android: '.cta .alt[data-tap="android"]', badge: '.cta .badge' },
+  { name: 'a computer at 1440x900', use: { viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, userAgent: COMPUTER_UAS.safari_mac }, computer: true, android: '.top .alt[data-tap="android"]', badge: '.first-words .badge' }
 ];
 
 // Every element (and its drawn ::before and ::after) that would move: an animation, or a transition with a
@@ -52,16 +53,10 @@ function watch(page) {
       open: document.getElementById('sheet').classList.contains('open'),
       panel: [cs(panel).transform, cs(panel).opacity],
       dim: cs(document.querySelector('.sheet-backdrop')).opacity,
-      steps: ['step-1', 'step-2', 'step-3'].map((id) => {
+      steps: ['step-2', 'step-3'].map((id) => {
         const s = document.getElementById(id);
-        return { hidden: s.hidden, moving: s.classList.contains('step-in') || s.classList.contains('step-out'), opacity: cs(s).opacity };
+        return { hidden: s.hidden, moving: s.classList.contains('step-in'), opacity: cs(s).opacity };
       }),
-      plans: [...document.querySelectorAll('.plan')].map((p) => ({
-        checked: p.getAttribute('aria-checked'),
-        ring: cs(p, '::before').opacity,
-        tick: cs(p.querySelector('.tick'), '::before').opacity,
-        pop: p.querySelector('.tick').classList.contains('pop')
-      })),
       lines: [...document.querySelectorAll('.story-line')].map((l) => [l.classList.contains('on'), cs(l).opacity]),
       sub: [document.querySelector('.story-sub').previousElementSibling.classList.contains('on'), cs(document.querySelector('.story-sub')).opacity],
       shots: [...document.querySelectorAll('.story .shot')].map((s) => [s.classList.contains('on'), cs(s).opacity])
@@ -94,11 +89,11 @@ for (const layout of LAYOUTS) {
         }));
       expect(first, 'the last answer and the total').toEqual(['hidden', 'hidden', '1', 'hidden', 'hidden', '1']);
       await expect(page.locator('.answer-line.answer-3')).toHaveText('Know what dinner costs before you shop.');
-      const words = await page.evaluate(() => ['.first-words', '.first-tile', '.first-stores'].map((sel) => {
+      const words = await page.evaluate((badge) => ['.first-words', '.first-tile', '.first-stores', badge, `${badge} img`].map((sel) => {
         const cs = getComputedStyle(document.querySelector(sel));
         return [cs.opacity, cs.transform];
-      }));
-      for (const [opacity, transform] of words) expect([opacity, transform], 'the first screen at rest from the start').toEqual(['1', 'none']);
+      }), layout.badge);
+      for (const [opacity, transform] of words) expect([opacity, transform], 'the first screen and Apple\'s badge at rest from the start').toEqual(['1', 'none']);
 
       // nothing waits below the first screen, at load or after scrolling to the end
       const reveals = () => page.evaluate(() => [...document.querySelectorAll('[data-reveal]')].map((el) => {
@@ -137,39 +132,24 @@ for (const layout of LAYOUTS) {
       expect(await moving(page)).toEqual([]);
     });
 
-    test('the sheet appears at once, and so do its plans\' ring and tick, its steps, the done line and the close; no shake', async ({ page, harness }) => {
+    test('the sheet appears at once on its email step, and so do the done line and the close; no shake', async ({ page, harness }) => {
       const { blobs } = harness;
       await page.goto(TAGGED_QS);
       await waitForRows(blobs, { event: 'pageview' });
       await watch(page);
-      const reserve = page.locator(layout.reserve);
-      await reserve.click();
+      const android = page.locator(layout.android);
+      await android.click();
       await sheetSettled(page);
 
-      // open: the sheet (or the dialog) and the dim at their end the moment the sheet opens
+      // open: the sheet (or the dialog) and the dim at their end the moment the sheet opens, on its email step
       let recs = await records(page);
       const opened = recs.find((r) => r.target === 'sheet' && r.open);
       expect(opened, 'the sheet opened').toBeTruthy();
       expect(opened.panel, 'in place and opaque at once').toEqual(['none', '1']);
       expect(opened.dim, 'the page dimmed at once').toBe('1');
+      expect(opened.steps.map((st) => [st.hidden, st.moving, st.opacity]), 'the email step at once').toEqual([[false, false, '1'], [true, false, '1']]);
       expect(recs.every((r) => r.running === 0), 'nothing ran while it opened').toBe(true);
       expect(await moving(page)).toEqual([]);
-
-      // a plan: its ring and its tick at once, no pop
-      await page.locator('[data-tap="plan_monthly"]').click();
-      await expect(page.locator('[data-tap="plan_monthly"]')).toHaveAttribute('aria-checked', 'true');
-      recs = await records(page);
-      const picked = recs.filter((r) => r.attr === 'aria-checked').pop();
-      expect(picked.plans.map((p) => [p.checked, p.ring, p.tick, p.pop]), 'the ring and the tick at once').toEqual([['false', '0', '0', false], ['true', '1', '1', false]]);
-      expect(recs.every((r) => r.running === 0 && r.plans.every((p) => !p.pop)), 'no pop, nothing ran').toBe(true);
-
-      // the next step at once: the plans gone and the email step shown, neither fading
-      await page.locator('#hold').click();
-      await expect(page.locator('#step-2')).toBeVisible();
-      recs = await records(page);
-      const stepped = recs.filter((r) => r.attr === 'hidden').pop();
-      expect(stepped.steps.map((s) => [s.hidden, s.moving, s.opacity])).toEqual([[true, false, '1'], [false, false, '1'], [true, false, '1']]);
-      expect(recs.every((r) => r.running === 0 && r.steps.every((s) => !s.moving)), 'no crossfade').toBe(true);
 
       // a bad address: no shake, the field marked
       await page.evaluate(() => {
@@ -188,24 +168,24 @@ for (const layout of LAYOUTS) {
       await expect(page.locator('#step-3')).toBeVisible();
       recs = await records(page);
       const done = recs.filter((r) => r.attr === 'hidden').pop();
-      expect(done.steps.map((s) => [s.hidden, s.moving, s.opacity]), 'the done line under the email step, at once').toEqual([[true, false, '1'], [false, false, '1'], [false, false, '1']]);
+      expect(done.steps.map((s) => [s.hidden, s.moving, s.opacity]), 'the done line under the email step, at once').toEqual([[false, false, '1'], [false, false, '1']]);
       expect(recs.every((r) => r.running === 0)).toBe(true);
       const [row] = await waitForRows(blobs, { event: 'email' });
-      expect(row.plan).toBe('monthly');
+      expect(row.plan).toBe('android');
 
       // the close at once: hidden in the same moment as the press, by Escape and by the X
       expect(await page.evaluate(() => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         return [document.getElementById('sheet').hidden, document.getAnimations().length];
       }), 'Escape: hidden at once, nothing runs').toEqual([true, 0]);
-      await expect(reserve).toBeFocused();
-      await reserve.click();
+      await expect(android).toBeFocused();
+      await android.click();
       await sheetSettled(page);
       expect(await page.evaluate(() => {
         document.querySelector('.sheet-x').click();
         return [document.getElementById('sheet').hidden, document.getAnimations().length];
       }), 'the X: hidden at once, nothing runs').toEqual([true, 0]);
-      await expect(reserve).toBeFocused();
+      await expect(android).toBeFocused();
       expect((await records(page)).every((r) => r.running === 0)).toBe(true);
       expect(await moving(page)).toEqual([]);
     });

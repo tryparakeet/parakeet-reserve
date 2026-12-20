@@ -5,8 +5,9 @@
 // full opacity, visible and in place: no transform on them or on anything around them, inside the window's
 // width, and the parts in their order down the page. Each phone shows one still: the total on the first
 // screen, the nights on the story's phone (its focus needs the script), the price typed in and What's left.
+// Apple's badge is a plain link (SITE-16): its picture loads, and it opens the App Store page.
 
-import { test, expect, TAGGED_QS } from './fixtures.mjs';
+import { test, expect, TAGGED_QS, APP_STORE, stopAppStore } from './fixtures.mjs';
 import { COMPUTER_UAS } from '../fixtures/user-agents.mjs';
 
 const BOTH = [
@@ -26,15 +27,17 @@ const LAYOUTS = [
   {
     name: 'a phone at 393x852',
     use: { viewport: { width: 393, height: 852 } },
-    parts: [...BOTH, '.cta', '.cta .alt.for-reserve', '.cta .btn.for-reserve', '.cta-note', '.stores', '.stores .label', '.stores .chip'],
+    parts: [...BOTH, '.cta', '.cta .alt.for-reserve', '.cta .badge', '.cta .badge img', '.cta-note', '.stores', '.stores .label', '.stores .chip'],
+    badge: '.cta .badge',
     hidden: ['.top-link', '.top-alt', '.top-btn', '.first-row', '.first-btn', '.first-note', '.first-stores', '.for-android'],
     order: ['.first-tile', '.lede', '.story', '.tile-yours', '.tile-left', '.stores', '.facts', '.sources', '.faq', '.faq-more', '.footer']
   },
   {
     name: 'a computer at 1440x900',
     use: { viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, userAgent: COMPUTER_UAS.safari_mac },
-    parts: [...BOTH, '.top-link', '.top-alt.for-reserve', '.top-btn.for-reserve', '.first-words', '.first-row .alt.for-reserve', '.first-btn.for-reserve', '.first-note', '.first-stores', '.first-stores .label', '.first-stores .chip'],
+    parts: [...BOTH, '.top-link', '.top-alt.for-reserve', '.top-btn.for-reserve', '.first-words', '.first-row .alt.for-reserve', '.first-row .badge', '.first-row .badge img', '.first-note', '.first-stores', '.first-stores .label', '.first-stores .chip'],
     hidden: ['.cta', '.stores', '.for-android'],
+    badge: '.first-row .badge',
     order: ['.first', '.lede', '.story', '.tile-yours', '.tile-left', '.facts', '.sources', '.faq', '.faq-more', '.footer']
   }
 ];
@@ -127,17 +130,35 @@ for (const layout of LAYOUTS) {
         expect(boxes[i].top, `${boxes[i].sel} starts under ${boxes[i - 1].sel}`).toBeGreaterThanOrEqual(boxes[i - 1].bottom - 0.5);
       }
     });
+
+    test('Apple\'s badge is a plain link: one shows, its picture loads at 48 or 56 tall, and it opens the App Store page in the same tab', async ({ page }) => {
+      const apple = await stopAppStore(page);
+      await page.goto(TAGGED_QS);
+      const shown = await page.evaluate(() => [...document.querySelectorAll('.badge')].filter((el) => el.getClientRects().length > 0).length);
+      expect(shown, 'one badge per layout').toBe(1);
+      const badge = page.locator(layout.badge);
+      expect(await badge.evaluate((a) => [a.tagName, a.getAttribute('href'), a.getAttribute('target'), a.querySelector('img').complete && a.querySelector('img').naturalWidth > 0, a.querySelector('img').getBoundingClientRect().height]))
+        .toEqual(['A', APP_STORE, null, true, layout.badge.startsWith('.cta') ? 48 : 56]);
+      // the load rise and the answer line's pass have ended by themselves (by 6.1 s)
+      await expect.poll(() => page.evaluate(() => document.getAnimations().filter((x) => x.playState !== 'finished').length), { timeout: 9000 }).toBe(0);
+      await badge.click();
+      await expect.poll(() => apple.length).toBe(1);
+      expect(apple[0]).toEqual({ url: APP_STORE, navigation: true });
+    });
   });
 }
 
 /* ---------- a phone under 360 wide, the script off: the bar's own height ---------- */
 
-// Under 360 wide the line under the button takes a third line (at 320 it does in any likely face), and with
+// Under 360 wide the line under the badge takes a third line (at 320 it does in any likely face), and with
 // the script off nothing measures the bar, so its fallback height has to count that line: otherwise the
 // pinned bar covers the bottom of the phone's tile. Where the line keeps two, the gap is only wider. Under
-// 268 wide (the stand-in font's width) the fallback counts a fourth line and Reserve's own line above
-// "Android" (SITE-17: 52 px), and in a 700 window the words, a 200 px phone and the bar still fit there.
-for (const [width, height] of [[320, 640], [340, 640], [356, 640], [250, 700]]) {
+// 290 wide the fallback counts "Android" on its own line over the badge (SITE-16: 64 px; under 283 in the
+// stand-in font, so at 286 the gap is only wider), and under 268 a fourth line; in a 700 window (712 under
+// 268, the same 12 px past its threshold the 700 was past main's 688) the words, a 200 px phone and the bar
+// still fit there. Where it wraps, the badge keeps its 12 px of clear space above
+// (to "Android"'s hit area) and below (to the line under it).
+for (const [width, height] of [[320, 640], [340, 640], [356, 640], [286, 700], [275, 700], [250, 712]]) {
   test.describe(`the script off, a phone at ${width}x${height}`, () => {
     test.use({ viewport: { width, height }, javaScriptEnabled: false });
 
@@ -147,13 +168,18 @@ for (const [width, height] of [[320, 640], [340, 640], [356, 640], [250, 700]]) 
       await page.evaluate(() => { for (const a of document.getAnimations()) a.finish(); });
       const got = await page.evaluate(() => {
         const r = (sel) => document.querySelector(sel).getBoundingClientRect();
-        return { tile: r('.first-tile').bottom, phone: r('.first-tile .phone').height, bar: r('.cta').top, barBottom: r('.cta').bottom, lines: Math.round(r('.cta-note').height / 18), position: getComputedStyle(document.querySelector('.cta')).position };
+        return { tile: r('.first-tile').bottom, phone: r('.first-tile .phone').height, bar: r('.cta').top, barBottom: r('.cta').bottom, lines: Math.round(r('.cta-note').height / 18), wrapped: r('.cta .reserve-row').height > 60, androidBottom: r('.cta .alt[data-tap="android"]').bottom, badgeTop: r('.cta .badge').top, badgeBottom: r('.cta .badge').bottom, noteTop: r('.cta-note').top, position: getComputedStyle(document.querySelector('.cta')).position };
       });
       expect(got.position, 'the bar is pinned').toBe('fixed');
       expect(got.barBottom).toBeCloseTo(height, 0);
       expect(got.bar - got.tile, `the tile ends 12 or more above the bar (its line in ${got.lines} lines)`).toBeGreaterThanOrEqual(11.5);
+      expect(got.wrapped, '"Android" over the badge only under 283 wide (the stand-in font)').toBe(width < 283);
+      if (got.wrapped) {
+        expect(got.badgeTop - got.androidBottom, 'the badge 12 px under "Android"\'s hit area').toBeCloseTo(12, 1);
+        expect(got.noteTop - got.badgeBottom, 'and the line 12 px under the badge').toBeCloseTo(12, 1);
+      }
       const counted = width < 268 ? 4 : 3;
-      if (got.lines === counted) expect(got.bar - got.tile, `with ${counted} lines, exactly the 12`).toBeCloseTo(12, 0);
+      if (got.lines === counted && got.wrapped === width < 290) expect(got.bar - got.tile, `with ${counted} lines${got.wrapped ? ' and "Android" over the badge' : ''}, exactly the 12`).toBeCloseTo(12, 0);
       expect(got.phone, 'the bezel at least 200 px').toBeGreaterThanOrEqual(199.99);
     });
   });
@@ -163,7 +189,7 @@ for (const [width, height] of [[320, 640], [340, 640], [356, 640], [250, 700]]) 
 
 // At 250 wide the H1 takes three lines (it is wider than the 210 px line in any likely face) and the line
 // under the button three or more, so a 600 px window is too short for the words, a 200 px phone and the bar
-// (669 px or more with Reserve on its own line over "Android", SITE-17): with the script off too, the bar sits in the page under the first screen, over nothing.
+// (700 px or more with "Android" on its own line over the badge, SITE-16): with the script off too, the bar sits in the page under the first screen, over nothing.
 test.describe('the script off, a phone at 250x600', () => {
   test.use({ viewport: { width: 250, height: 600 }, javaScriptEnabled: false });
 

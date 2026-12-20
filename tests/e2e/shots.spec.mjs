@@ -7,9 +7,9 @@
 //   and 1024 x 768 (a computer: no touch, DPR 1, a Mac's Safari): the first screen; the headline under it;
 //   the story with each of its four lines in focus (the line scrolled just past the focus line: halfway
 //   between the held tile and the bar on a phone, the middle on a computer; each line shows whole); the
-//   price; the stores; Prices and Recipes; the footer, every question closed; the sheet's three steps (the
-//   plans, the email with an address typed, done for the yearly plan), the dialog in the middle on a
-//   computer; and the questions with 'How do I cancel?' open (§6.10), numbered 14 after the sheet.
+//   price; the stores; Prices and Recipes; the footer, every question closed; the sheet from "Android" (the
+//   email with an address typed, 12, and the done line, 13; SITE-16 closed the plan step, 11), the dialog
+//   in the middle on a computer; and the questions with 'How do I cancel?' open (§6.10), 14.
 //   SITE-06 adds, from 15: What's left, as A2-393, A2-375 and A2-1440/1024 draw it (at 375 x 667 also a
 //   scroll further, A2-375-more); at 375 x 667 the swap sentence 68 px further on (S-375-more; the story's
 //   line 3 shot is S-393, S-375, S-1440 and S-1024); the questions with the boards' question open
@@ -19,10 +19,15 @@
 //   from tile under them, framed together (at 375 x 667, where they don't fit, also the tile alone, 21).
 // - An Android phone in Chrome at 412 x 915 and 360 x 800: the page at rest (the band has crossed), the
 //   email step with an address typed, the done line, and its questions with 'Is it on Android?' open; and
-//   from SITE-06 its eight questions with 'Can it remind me?' open (Q-412), and the support line under them.
-// - SITE-17: an iPhone at 375 x 667, 393 x 852 and 430 x 932 (the page with the bar's row, the email step from
-//   "Android", Android's done line) and a computer at 1024 x 768 and 1440 x 900 (the header and the first tile).
-// - Privacy's top at 393 x 852 and 1440 x 900.
+//   from SITE-06 its questions (seven from SITE-16) with 'Can it remind me?' open (Q-412), and the support
+//   line under them.
+// - SITE-16, the launch-day site: an iPhone at 375 x 667, 393 x 852 and 430 x 932 (the page at rest with the
+//   badge in the bar; the sheet's email step from "Android"; the questions open, the price and cancelling,
+//   then Android and the email) and a computer at 1024 x 768 and 1440 x 900 (the header and the first tile).
+//   An Android phone at 412 x 915 is the Android shots' above.
+// - Privacy's and Terms' changed parts at 393 x 852 and 1440 x 900: Privacy's top with the date and what the
+//   page collects, its Why, its How long and its last line; Terms' date, and the Android list with Apple's
+//   marks.
 // - §6.4's windows, 375 x 550, 1440 x 780 and 1024 x 660: the first screen, and the story with its tile held
 //   (on the phone a whole line between the tile and the pinned bar, on a computer the tile under the header).
 //   An iPhone on its side, 852 x 393, adds the window too short for the words, a 200 px phone and the bar:
@@ -169,32 +174,23 @@ async function faq(page, shot, name, question) {
   await expect(page.locator('.faq details[open]')).toHaveCount(0);
 }
 
-// The sheet's three steps from `button`: the plans as it opens (the yearly plan picked), the email step
-// with an address typed, and the yearly plan's done line.
-async function sheetSteps(page, shot, button, first) {
+// The sheet from `button` ("Android"): the email step with an address typed, and the done line.
+async function sheetSteps(page, shot, button) {
   await scrollTo(page, 0);
   await settleMotion(page);
   await page.locator(button).click();
   await sheetSettled(page);
-  await expect(page.locator('#step-1')).toBeVisible();
-  await expect(page.locator('[data-tap="plan_yearly"]')).toHaveAttribute('aria-checked', 'true');
-  await settleMotion(page);
-  await shot(`${first}-plans`);
-
-  await page.locator('#hold').click();
   await expect(page.locator('#step-2')).toBeVisible();
-  await expect(page.locator('#step-1')).toBeHidden();
   await expect(page.locator('#email')).toBeFocused();
   await page.locator('#email').fill(ADDRESS);
   await settleMotion(page);
-  await shot(`${first + 1}-email`);
+  await shot('12-email');
 
   await page.locator('#email-form button[type="submit"]').click();
   await expect(page.locator('#step-3')).toBeVisible();
-  await expect(page.locator('.done.if-yearly')).toBeVisible();
-  await expect(page.locator('.done.if-yearly .done-email')).toHaveText(ADDRESS);
+  await expect(page.locator('#step-3 .done-email')).toHaveText(ADDRESS);
   await settleMotion(page);
-  await shot(`${first + 2}-done`);
+  await shot('13-done');
 }
 
 /* ---------- the home at 393x852, 375x667, 1440x900 and 1024x768 ---------- */
@@ -267,7 +263,7 @@ for (const size of SIZES) {
       await settleMotion(page);
       await shot('10-footer');
 
-      await sheetSteps(page, shot, size.computer ? '.first-words [data-tap="reserve"]' : '.cta [data-tap="reserve"]', 11);
+      await sheetSteps(page, shot, size.computer ? '.first-words .alt[data-tap="android"]' : '.cta .alt[data-tap="android"]');
     });
   });
 }
@@ -288,7 +284,6 @@ for (const win of [{ width: 412, height: 915 }, { width: 360, height: 800 }]) {
       await page.locator('.cta .btn-final').click();
       await sheetSettled(page);
       await expect(page.locator('#step-2')).toBeVisible();
-      await expect(page.locator('#step-1')).toBeHidden();
       await expect(page.locator('#email')).toBeFocused();
       await page.locator('#email').fill(ADDRESS);
       await settleMotion(page);
@@ -296,8 +291,7 @@ for (const win of [{ width: 412, height: 915 }, { width: 360, height: 800 }]) {
 
       await page.locator('#email-form button[type="submit"]').click();
       await expect(page.locator('#step-3')).toBeVisible();
-      await expect(page.locator('.done.if-android')).toBeVisible();
-      await expect(page.locator('.done.if-android .done-email')).toHaveText(ADDRESS);
+      await expect(page.locator('#step-3 .done-email')).toHaveText(ADDRESS);
       await settleMotion(page);
       await shot('3-done');
 
@@ -312,12 +306,31 @@ for (const win of [{ width: 412, height: 915 }, { width: 360, height: 800 }]) {
   });
 }
 
-/* ---------- SITE-17: the "Android" button beside Reserve on an iPhone and a computer ---------- */
+/* ---------- SITE-16: the launch-day site on an iPhone and a computer ---------- */
 
-// An iPhone (Safari) at 375 x 667, 393 x 852 and 430 x 932: the page at rest with the bar's row, the sheet's
-// email step opened from "Android" with an address typed, and Android's done line. A computer at 1024 x 768
-// and 1440 x 900: the first screen, which holds the header and the first tile, each with its row. An
-// Android phone's page (412 x 915) is the Android shots' above, unchanged.
+// An iPhone (Safari) at 375 x 667, 393 x 852 and 430 x 932: the page at rest with Apple's badge in the bar and
+// "Android" on its left, the sheet's email step opened from "Android" with an address typed, and the
+// questions open: the price and cancelling (the Terms' words), then Android and the email. A computer at
+// 1024 x 768 and 1440 x 900: the first screen, which holds the header with "Get it for iPhone" and the first
+// tile with the badge. An Android phone's page (412 x 915) is the Android shots' above.
+async function questionsOpen(page, shot, name, questions) {
+  for (const q of questions) {
+    const row = page.locator('.faq details').filter({ has: page.locator('.faq-q', { hasText: q }) });
+    await row.locator('summary').click();
+    await expect(row).toHaveAttribute('open', '');
+  }
+  await page.locator('.faq details[open]').first().evaluate((el) => {
+    // the first open question near the window's top, clear of the header
+    const top = el.getBoundingClientRect().top + window.scrollY - 96;
+    window.scrollTo(0, top);
+  });
+  await imagesReady(page);
+  await settleMotion(page);
+  await shot(name);
+  for (const q of questions) await page.locator('.faq details').filter({ has: page.locator('.faq-q', { hasText: q }) }).locator('summary').click();
+  await expect(page.locator('.faq details[open]')).toHaveCount(0);
+}
+
 for (const size of [
   { width: 375, height: 667, use: {} },
   { width: 393, height: 852, use: {} },
@@ -325,47 +338,68 @@ for (const size of [
   { width: 1024, height: 768, use: MAC, computer: true },
   { width: 1440, height: 900, use: MAC, computer: true }
 ]) {
-  test.describe(`SITE-17 shots at ${size.width}x${size.height}`, () => {
+  test.describe(`SITE-16 shots at ${size.width}x${size.height}`, () => {
     test.use({ viewport: { width: size.width, height: size.height }, ...size.use });
 
-    test(size.computer ? 'the header and the first tile, each with "Android" on Reserve\'s left' : 'the page at rest with the bar\'s row, the email step from "Android", Android\'s done line', async ({ page }) => {
-      const shot = shooter(page, `site17-${size.width}x${size.height}`);
+    test(size.computer ? 'the header with "Get it for iPhone" and the first tile with the badge' : 'the page at rest with the badge in the bar, the email step from "Android", the questions open', async ({ page }) => {
+      const shot = shooter(page, `site16-${size.width}x${size.height}`);
       await load(page);
       expect(await page.evaluate(() => document.documentElement.classList.contains('android'))).toBe(false);
-      const android = page.locator(size.computer ? '.first-words .alt[data-tap="android"]' : '.cta .alt[data-tap="android"]');
-      await expect(android).toBeVisible();
-      if (size.computer) await expect(page.locator('.top .alt[data-tap="android"]')).toBeVisible();
-      await shot(size.computer ? '1-first-screen' : '1-page');
-      if (size.computer) return;
+      if (size.computer) {
+        await expect(page.locator('.top-btn[data-tap="app_store"]')).toHaveText('Get it for iPhone');
+        await expect(page.locator('.first-words .badge')).toBeVisible();
+        await shot('1-first-screen');
+        return;
+      }
+      await expect(page.locator('.cta .badge')).toBeVisible();
+      await shot('1-page');
 
-      await android.click();
+      await page.locator('.cta .alt[data-tap="android"]').click();
       await sheetSettled(page);
       await expect(page.locator('#step-2')).toBeVisible();
-      await expect(page.locator('#step-1')).toBeHidden();
       await expect(page.locator('#email')).toBeFocused();
       await page.locator('#email').fill(ADDRESS);
       await settleMotion(page);
       await shot('2-email');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#sheet')).toBeHidden();
 
-      await page.locator('#email-form button[type="submit"]').click();
-      await expect(page.locator('.done.if-android')).toBeVisible();
-      await expect(page.locator('.done.if-android .done-email')).toHaveText(ADDRESS);
-      await settleMotion(page);
-      await shot('3-done');
+      await scrollThrough(page);
+      await questionsOpen(page, shot, '3-questions', ['What does it cost?', 'How do I cancel?']);
+      await questionsOpen(page, shot, '4-questions', ['Is it on Android?', 'What do you do with my email?']);
     });
   });
 }
 
-/* ---------- Privacy's top at 393x852 and 1440x900 ---------- */
+/* ---------- Privacy's and Terms' changed parts at 393x852 and 1440x900 ---------- */
 
 for (const size of [{ width: 393, height: 852, use: {} }, { width: 1440, height: 900, use: MAC }]) {
-  test.describe(`Privacy at ${size.width}x${size.height}`, () => {
+  test.describe(`Privacy and Terms at ${size.width}x${size.height}`, () => {
     test.use({ viewport: { width: size.width, height: size.height }, ...size.use });
 
-    test('its top', async ({ page }) => {
+    test('their changed parts', async ({ page }) => {
+      const at = async (path, heading, name) => {
+        if (heading) {
+          await page.locator('h2', { hasText: heading }).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 24));
+        } else {
+          await page.evaluate(() => window.scrollTo(0, 0));
+        }
+        await settleMotion(page);
+        await page.screenshot({ path: join(DIR, `${path}-${size.width}-${name}.png`), fullPage: false });
+      };
       await load(page, '/privacy');
       await expect(page.locator('h1')).toHaveText('Privacy');
-      await page.screenshot({ path: join(DIR, `privacy-${size.width}.png`), fullPage: false });
+      await at('privacy', null, '1-top');
+      await at('privacy', 'Why.', '2-why');
+      await at('privacy', 'How long.', '3-how-long');
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await settleMotion(page);
+      await page.screenshot({ path: join(DIR, `privacy-${size.width}-4-end.png`), fullPage: false });
+
+      await load(page, '/terms');
+      await expect(page.locator('h1')).toHaveText('Terms');
+      await at('terms', null, '1-top');
+      await at('terms', 'The Android list.', '2-android-list');
     });
   });
 }

@@ -1,8 +1,9 @@
-// The questions above the footer (SITE-04 §6.10, eleven since SITE-06 §3; DESIGN.md §4, §6 and §8):
+// The questions above the footer (SITE-04 §6.10, eleven since SITE-06 §3 and nine from launch day, SITE-16 §2;
+// DESIGN.md §4, §6 and §8):
 // - with the script off, every question still opens, and the iPhone's words show;
 // - a tap opens one at once, with no motion, and its plus turns to a minus; another tap closes it, and any
 //   number can be open;
-// - an Android phone shows eight questions, with its own answers to the launch, Android and the email;
+// - an Android phone shows seven questions, with its own answer to Android;
 // - the computer header's FAQ jumps to the questions at once and lands 'Questions' 16 px under the sticky
 //   header, with the script on or off; a phone's header has no FAQ;
 // - the boards' numbers at 393 and 375 (a phone), 1024 and 1440 (a computer), and half way at 1232;
@@ -16,26 +17,23 @@ import { REAL_UAS, COMPUTER_UAS } from '../fixtures/user-agents.mjs';
 const MAC = { isMobile: false, hasTouch: false, userAgent: COMPUTER_UAS.safari_mac };
 
 const IPHONE = [
-  ['When does Parakeet launch?', 'There’s no date yet. If you reserve, we’ll send you one email on launch day.'],
-  ['Do you charge anything today?', 'No. Reserve the yearly plan now and you’ll have 2 free weeks at launch.'],
-  ['What does it cost after that?', 'It’s $29.99 a year, or $9.99 a month. Those are the prices at launch.'],
-  ['How do I cancel?', 'Cancel in your iPhone’s Settings, at least a day before your free weeks end. The app will remind you 2 days before, if you turn on its reminders.'],
+  ['What does it cost?', 'Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. Billing is through Apple.'],
+  ['How do I cancel?', 'Cancel in your iPhone’s Settings, at least a day before your free week ends. The app reminds you 2 days before, if you turn on its reminders.'],
   ['Does it fit my family?', 'You pick your budget, how many people and which nights. You can keep every dinner kid-friendly, and make some nights vegetarian.'],
   ['Can it skip foods I don’t eat?', 'Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and every dinner fits them. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer. Brands may differ, so still read the labels.'],
   ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home. We plan to have next week’s dinners use up what’s left.'],
   ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners. Your iPhone schedules them itself.'],
   ['Do I need an account?', 'No. There’s nothing to sign up for. Your notes, your lists and the prices you type stay on your phone.'],
-  ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Android” and we’ll tell you when it’s there.'],
-  ['What do you do with my email?', 'We send you one email, on launch day, and nothing else. We never share or sell it, and we delete it 90 days after launch.']
+  ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Android” and we’ll tell you when it’s there, with 2 free weeks.'],
+  ['What do you do with my email?', 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never share or sell it, and we delete it 90 days after it’s on Android.']
 ];
 const ANDROID = [
-  ['When does Parakeet launch?', 'There’s no date yet.'],
   ['Does it fit my family?', 'You pick your budget, how many people and which nights. You can keep every dinner kid-friendly, and make some nights vegetarian.'],
   ['Can it skip foods I don’t eat?', 'Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and every dinner fits them. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer. Brands may differ, so still read the labels.'],
   ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home. We plan to have next week’s dinners use up what’s left.'],
   ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners. Your iPhone schedules them itself.'],
   ['Do I need an account?', 'No. There’s nothing to sign up for. Your notes, your lists and the prices you type stay on your phone.'],
-  ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Email me when it’s on Android” and we’ll tell you when it’s there.'],
+  ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Email me when it’s on Android” and we’ll tell you when it’s there, with 2 free weeks.'],
   ['What do you do with my email?', 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never share or sell it, and we delete it 90 days after it’s on Android.']
 ];
 
@@ -83,7 +81,7 @@ for (const layout of [{ name: 'a phone at 393x852', use: { viewport: { width: 39
   test.describe(`the script off, ${layout.name}`, () => {
     test.use({ ...layout.use, javaScriptEnabled: false });
 
-    test('the eleven questions start closed, and every one opens with its iPhone answer', async ({ page }) => {
+    test('the nine questions start closed, and every one opens with its iPhone answer', async ({ page }) => {
       await page.goto(TAGGED_QS);
       const before = await questions(page);
       expect(before.map((x) => x.q)).toEqual(IPHONE.map(([q]) => q));
@@ -131,7 +129,7 @@ test.describe('on an iPhone at 393x852', () => {
 
     let state = await questions(page);
     expect(state.filter((x) => x.open).map((x) => x.q)).toEqual(['How do I cancel?']);
-    expect(state.find((x) => x.q === 'How do I cancel?').answers).toEqual([IPHONE[3][1]]);
+    expect(state.find((x) => x.q === 'How do I cancel?').answers).toEqual([IPHONE[1][1]]);
 
     await tap(page, 'Does it fit my family?');
     state = await questions(page);
@@ -145,7 +143,7 @@ test.describe('on an iPhone at 393x852', () => {
 
   test('the keyboard opens and closes one too', async ({ page }) => {
     await load(page);
-    await summary(page, 'When does Parakeet launch?').focus();
+    await summary(page, 'What does it cost?').focus();
     await page.keyboard.press('Enter');
     expect((await questions(page))[0].open).toBe(true);
     await page.keyboard.press('Space');
@@ -153,13 +151,13 @@ test.describe('on an iPhone at 393x852', () => {
   });
 });
 
-/* ---------- an Android phone: eight questions, its own answers ---------- */
+/* ---------- an Android phone: seven questions, its own answer ---------- */
 
 for (const [ua, win] of [['chrome_android', { width: 412, height: 915 }], ['chrome_android', { width: 360, height: 800 }], ['tiktok_android', { width: 412, height: 915 }]]) {
   test.describe(`Android (${ua}) at ${win.width}x${win.height}`, () => {
     test.use({ viewport: win, userAgent: REAL_UAS[ua] });
 
-    test('eight questions: the three about reserving hide, and the launch, Android and the email take Android\'s answers', async ({ page }) => {
+    test('seven questions: the two about the price hide, and Android takes Android\'s answer', async ({ page }) => {
       await load(page);
       expect(await page.evaluate(() => document.documentElement.classList.contains('android'))).toBe(true);
       const before = await questions(page);
@@ -168,7 +166,7 @@ for (const [ua, win] of [['chrome_android', { width: 412, height: 915 }], ['chro
       expect(after.map((x) => [x.q, x.answers])).toEqual(ANDROID.map(([q, a]) => [q, [a]]));
       // the hairline still runs between the rows shown: every row after the first has one
       const lines = await page.evaluate(() => [...document.querySelectorAll('.faq details')].filter((d) => d.getClientRects().length).map((d) => getComputedStyle(d).borderTopWidth));
-      expect(lines).toEqual(['0px', ...Array(7).fill('1px')]);
+      expect(lines).toEqual(['0px', ...Array(6).fill('1px')]);
     });
   });
 }
@@ -275,7 +273,7 @@ for (const n of NUMBERS) {
       expect(m.border).toBe('1px rgba(14, 27, 38, 0.1)');
       expect(m.label).toBe('Questions 15px');
       for (const h of m.rows) expect(h, 'each row').toBeCloseTo(n.row, 1);
-      expect(m.hairlines).toEqual(['0px', ...Array(10).fill('1px')]);
+      expect(m.hairlines).toEqual(['0px', ...Array(8).fill('1px')]);
       expect(m.q).toBe(n.q);
       expect(m.qw).toBe('600');
       expect(m.ls).toBe(n.ls);

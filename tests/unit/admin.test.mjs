@@ -113,7 +113,7 @@ test('the empty summary is exactly this JSON', async () => {
   assert.equal(res.headers.get('cache-control'), 'no-store');
   const out = await res.json();
   const expected = {
-    version: 9,
+    version: 10,
     gate_start: GATE_START_ISO,
     generated: T0,
     from: null,
@@ -132,7 +132,7 @@ test('the empty summary is exactly this JSON', async () => {
   };
   assert.deepEqual(out, expected);
   assert.deepEqual(Object.keys(out), Object.keys(expected));
-  assert.equal(SUMMARY_VERSION, 9);
+  assert.equal(SUMMARY_VERSION, 10);
   assert.equal(GATE_START, Date.parse(GATE_START_ISO));
   assert.equal(out.answers, undefined);
 });
@@ -141,7 +141,7 @@ test('the scripted week read on Oct 31 with no day params', async () => {
   const { handler, clock } = await scriptedWeek();
   clock.set(READ_AT);
   const out = await read(handler);
-  assert.equal(out.version, 9);
+  assert.equal(out.version, 10);
   assert.equal(out.gate_start, GATE_START_ISO);
   assert.equal(out.generated, READ_AT);
   assert.equal(out.partial, false);
@@ -329,7 +329,7 @@ test('a second read serves the cached hours: no row reads but the email keys, no
   assert.equal(blobs.log.filter((e) => e.store === 'summaries' && e.op === 'get').length, 5);
 });
 
-test('a cached hour is served as is; a v 6, a v 7, a v 8 or an other-GATE_START entry is rebuilt', async () => {
+test('a cached hour is served as is; a v 6, a v 7, a v 8, a v 9 or an other-GATE_START entry is rebuilt', async () => {
   const { handler, clock, blobs } = await scriptedWeek();
   clock.set(READ_AT);
   await read(handler);
@@ -340,13 +340,13 @@ test('a cached hour is served as is; a v 6, a v 7, a v 8 or an other-GATE_START 
   await summaries.setJSON(key, { ...good, rows: 999 });
   const served = await read(handler);
   assert.equal(served.days[1].rows, 999);
-  // previous versions: rebuilt and re-cached as v 9 (v 7 is the last version before the Android button, v 8 the
-  // last before it showed on every device)
-  for (const old of [6, 7, 8]) {
+  // previous versions: rebuilt and re-cached as v 10 (v 7 is the last version before the Android button, v 8 the
+  // last before it showed on every device, v 9 the last before the App Store taps)
+  for (const old of [6, 7, 8, 9]) {
     await summaries.setJSON(key, { ...good, v: old, rows: 999 });
     const rebuilt = await read(handler);
     assert.equal(rebuilt.days[1].rows, 15, `v ${old}`);
-    assert.equal(blobs.dump('summaries')[key].v, 9, `v ${old}`);
+    assert.equal(blobs.dump('summaries')[key].v, 10, `v ${old}`);
     assert.equal(blobs.dump('summaries')[key].rows, 15, `v ${old}`);
   }
   // another GATE_START: rebuilt too
@@ -497,7 +497,7 @@ test('the emails table: EMAIL_COLUMNS with plan, as JSON and CSV', async () => {
   assert.ok(lines[2].endsWith(',monthly'));
   const answers = await read(handler, { table: 'answers' });
   assert.equal(answers.answers, undefined, 'no answers table any more');
-  assert.equal(answers.version, 9, 'an unknown table is the summary');
+  assert.equal(answers.version, 10, 'an unknown table is the summary');
 });
 
 test('an Android phone: its tap and its email are counted apart from the reserves; the email table lists it with plan android', async () => {
@@ -517,7 +517,7 @@ test('an Android phone: its tap and its email are counted apart from the reserve
   clock.set(READ_AT);
 
   const out = await read(handler);
-  assert.equal(out.version, 9);
+  assert.equal(out.version, 10);
   assert.equal(out.total.rows, 43);
   const tt = out.total.sources.tiktok;
   assert.equal(tt.uniques, 6, 'A B C D F, and G');
@@ -614,7 +614,7 @@ test('SITE-17: an iPhone\'s and a computer\'s "Android" tap and address are read
   clock.set(READ_AT);
 
   const out = await read(handler);
-  assert.equal(out.version, 9);
+  assert.equal(out.version, 10);
   const tt = out.total.sources.tiktok;
   assert.equal(tt.reserve_taps, 4, 'as before');
   assert.equal(tt.plan_taps, 3, 'as before');
@@ -639,6 +639,55 @@ test('SITE-17: an iPhone\'s and a computer\'s "Android" tap and address are read
   const table = await read(handler, { table: 'emails' });
   const androidRows = table.emails.filter((e) => e.plan === 'android');
   assert.deepEqual(androidRows.map((e) => [e.email, e.device, e.inapp]), [['i@example.com', 'ios', 'tiktok'], ['m@example.com', 'other', 'none']]);
+});
+
+test('SITE-16: the badge\'s and "Get it for iPhone"\'s app_store taps from an iPhone and a computer are read in their own columns; the reserve, plan and Android counts are as before', async () => {
+  const { handler, clock } = await scriptedWeek();
+  const before = await read(handler);
+  const I = vid('week-AI'), M = vid('week-AM');
+  const send = async (body) => assert.equal((await post(handler, body)).status, 204);
+  clock.set('2026-10-27T09:00:00.000Z');
+  // I: TikTok's browser on an iPhone; the badge in the bar
+  const ios = { device: 'ios', inapp: 'tiktok' };
+  await send({ event: 'pageview', vid: I, ...TT('tue27'), ...ios, ua: REAL_UAS.tiktok_ios, scr: '390x844' });
+  await send({ event: 'tap', vid: I, ...TT('tue27'), ...ios, button: 'app_store' });
+  // M: a computer from the typed link; "Get it for iPhone" in the header, then the badge in the first tile
+  const mac = { device: 'other', inapp: 'none' };
+  await send({ event: 'pageview', vid: M, ...TYPED, ...mac, ua: COMPUTER_UAS.safari_mac, scr: '1440x900' });
+  await send({ event: 'tap', vid: M, ...TYPED, ...mac, button: 'app_store' });
+  await send({ event: 'tap', vid: M, ...TYPED, ...mac, button: 'app_store' });
+  clock.set(READ_AT);
+
+  const out = await read(handler);
+  assert.equal(out.version, 10);
+  const tt = out.total.sources.tiktok;
+  const was = before.total.sources.tiktok;
+  assert.equal(tt.app_store_taps, 1);
+  assert.equal(tt.tap_events_app_store, 1);
+  assert.equal(tt.app_store_rate, Number((1 / tt.uniques).toFixed(4)));
+  assert.equal(tt.content.tue27.app_store_taps, 1);
+  assert.equal(was.app_store_taps, 0, 'none before');
+  for (const k of ['reserve_taps', 'plan_taps', 'plan_yearly_taps', 'plan_monthly_taps', 'android_taps', 'emails', 'android_emails']) {
+    assert.equal(tt[k], was[k], `tiktok ${k} as before`);
+  }
+  const typed = out.total.sources.typed;
+  assert.equal(typed.app_store_taps, 1, 'one visitor');
+  assert.equal(typed.tap_events_app_store, 2, 'two rows');
+  const blended = out.total.blended;
+  assert.equal(blended.app_store_taps, 2);
+  assert.equal(blended.tap_events_app_store, 3);
+  assert.equal(blended.app_store_rate, Number((2 / blended.uniques).toFixed(4)));
+  for (const k of ['reserve_taps', 'tap_events_reserve', 'plan_taps', 'android_taps', 'tap_events_android', 'emails']) {
+    assert.equal(blended[k], before.total.blended[k], `blended ${k} as before`);
+  }
+  assert.equal(blended.uniques, before.total.blended.uniques + 2);
+
+  const csv = await (await adminGet(handler, { format: 'csv' })).text();
+  const [head, ...lines] = csv.trim().split('\r\n');
+  const cols = head.split(',');
+  const allBlended = lines.map((l) => l.split(',')).find((r) => r[0] === 'all' && r[1] === 'gate' && r[2] === 'blended');
+  assert.equal(allBlended[cols.indexOf('app_store_taps')], '2');
+  assert.equal(allBlended[cols.indexOf('tap_events_app_store')], '3');
 });
 
 test('the directory form with a trailing slash reads the same', async () => {
