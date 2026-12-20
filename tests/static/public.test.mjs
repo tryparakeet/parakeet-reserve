@@ -526,7 +526,7 @@ test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   assert.deepEqual([...main[1].matchAll(/<(h1|h2|p)(?: class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Privacy'],
-    ['p', 'Last updated: December 19, 2026.'],
+    ['p', 'Last updated: December 20, 2026.'],
     ['h2', 'What this page collects.'],
     ['p', 'A random id in a cookie named pk_v, kept 90 days, so one visitor is not counted twice. Event rows: the page viewed, which buttons were tapped (the App Store links and Android’s, and before launch Reserve, Yearly and Monthly), whether the plan price came into view before launch, seconds on the page, the utm tags in the link, the website the link was opened from, the device type, the browser’s identification string, and whether the page opened inside the TikTok, Instagram or Facebook app. An email address, only if one is typed in for Android.'],
     ['h2', 'Why.'],
@@ -596,7 +596,7 @@ test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2)', (
   const blocks = /<(h1|h2|p)>([\s\S]*?)<\/\1>/g;
   assert.deepEqual([...main[1].matchAll(blocks)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Terms'],
-    ['p', 'Last updated: December 19, 2026.'],
+    ['p', 'Last updated: December 20, 2026.'],
     ['h2', 'The app.'],
     ['p', 'These terms are for the Parakeet app on iPhone. Apple’s standard license for apps, its Licensed Application End User License Agreement, applies to the app, together with these terms.'],
     ['h2', 'Plans.'],
