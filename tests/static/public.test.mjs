@@ -68,7 +68,7 @@ const BADGE_IMG = '<img src="/download-on-the-app-store.svg" width="120" height=
 const NOTE = 'Free for the first week on the yearly plan, then $29.99 a year. Monthly is $9.99, with no free week.';
 const JSON_LD = /<script type="application\/ld\+json">[\s\S]*?<\/script>/g;
 
-// The other links off the site: 'Recipes from' (SITE-10 §2.3; SITE-13), the eleven recipe sources that said yes to being
+// The other links off the site: 'Recipes from' (SITE-10 §2.3; SITE-13; SITE-18 §1), the twelve recipe sources that said yes to being
 // named on the site, in order of their dinners in the app, each a link to its own site that opens in a new tab.
 // Like Apple's, the page loads nothing from them.
 const SOURCES = [
@@ -81,6 +81,7 @@ const SOURCES = [
   ['USDA Team Nutrition', 'https://www.fna.usda.gov/tn'],
   ['Lentils.org', 'https://www.lentils.org/'],
   ['National Pork Board', 'https://www.pork.org/'],
+  ['Physicians Committee', 'https://www.pcrm.org/'],
   ['NutritionFacts.org', 'https://nutritionfacts.org/'],
   ['USA Pulses', 'https://usapulses.org/']
 ];
@@ -116,7 +117,7 @@ test('no vh, dvh or lvh unit anywhere in public/ (svh only)', () => {
   }
 });
 
-test('no external URL in public/ but the App Store page on the home (SITE-16), the one link to Apple on Support, the one to Apple\'s license on Terms (SITE-12 §1.3), the one to RevenueCat\'s data processing terms on Privacy (SITE-11 §1.4, SITE-12), the eleven recipe sources on the home, and the site\'s own address where search engines read it (SITE-14): no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
+test('no external URL in public/ but the App Store page on the home (SITE-16), the one link to Apple on Support, the one to Apple\'s license on Terms (SITE-12 §1.3), the one to RevenueCat\'s data processing terms on Privacy (SITE-11 §1.4, SITE-12), the twelve recipe sources on the home, and the site\'s own address where search engines read it (SITE-14): no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
   for (const f of textFiles) {
     let src = readFileSync(f, 'utf8');
     if (extname(f) === '.svg' || extname(f) === '.html' || extname(f) === '.xml') src = src.replace(/\sxmlns(:[a-z]+)?="[^"]*"/g, '');
@@ -918,13 +919,13 @@ const FAQ_ANDROID = {
 };
 const FAQ_RESERVE_ONLY = [0, 1];   // the cost, cancelling: hidden on an Android phone
 
-test('Recipes from (SITE-10 §2.3): after Prices and Recipes and before the questions, its label, then the eleven sources in order, each a link to its site in a new tab, with no image and no count, then the line that a name there is no endorsement (SITE-13)', () => {
+test('Recipes from (SITE-10 §2.3): after Prices and Recipes and before the questions, its label, then the twelve sources in order, each a link to its site in a new tab, with no image and no count, then the line that a name there is no endorsement (SITE-13)', () => {
   const m = /<div class="facts" data-reveal>[\s\S]*?<\/div>\s*<\/div>\s*<div class="sources" data-reveal>([\s\S]*?)<\/div>\s*<section class="faq" id="faq"/.exec(index);
   assert.ok(m, 'the tile, right after Prices and Recipes and before the questions');
   const tile = m[1];
   assert.match(tile, /^\s*<h2 class="label">Recipes from<\/h2>\s*<ul class="chips">/, 'its label, then the chips');
   const links = [...tile.matchAll(/<li><a ([^>]*)>([^<]*)<\/a><\/li>/g)];
-  assert.deepEqual(links.map((l) => textOf(l[2])), SOURCES.map(([name]) => name), 'the eleven names, in order');
+  assert.deepEqual(links.map((l) => textOf(l[2])), SOURCES.map(([name]) => name), 'the twelve names, in order');
   assert.deepEqual(links.map((l) => (/href="([^"]*)"/.exec(l[1]) || [])[1]), SOURCES.map(([, url]) => url), 'each one\'s link, in order');
   for (const l of links) {
     assert.match(l[1], /\brel="noopener"/, `${l[2]}: rel="noopener"`);
