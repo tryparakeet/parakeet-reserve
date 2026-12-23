@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { prune, keptFrom } from '../../netlify/functions/beacon.mjs';
 import * as scheduled from '../../netlify/functions/beacon-prune.mjs';
-import { createBeaconTest, sendOk, readJson, batch, note, installId } from '../helpers/beacon.mjs';
+import { createBeaconTest, sendOk, readJson, batch, note, noteRows, storeOld, installId } from '../helpers/beacon.mjs';
 import { clock, MINUTE } from '../helpers/http.mjs';
 
 const quiet = { log() {}, error() {} };
@@ -29,6 +29,8 @@ test('the rows and summaries of days more than 2 years old go; the counters of d
   await sendAt(t, '2026-11-19T12:00:00.000Z', 'old');
   await sendAt(t, '2026-11-20T00:00:00.000Z', 'edge');
   await sendAt(t, '2026-11-21T08:00:00.000Z', 'newer');
+  // and two rows of the old day stored the old way, each on its own
+  await storeOld(t.blobs, { install: installId('old'), build: 'release', version: '1.0.0', received: '2026-11-19T12:06:00.000Z', notes: ['bean_chili', 'salmon_rice'].map((dinner) => note('thumb', { dinner, mark: 'up' }, '2026-11-19T12:00:00.000Z')) });
   t.clock.set('2026-11-23T00:00:00.000Z');
   await readJson(t.handler); // keeps the summaries
   for (const d of ['2028-11-18', '2028-11-19', '2028-11-20']) await sendAt(t, `${d}T00:00:00.000Z`, `late-${d}`);
@@ -39,7 +41,7 @@ test('the rows and summaries of days more than 2 years old go; the counters of d
   const out = await prune({ getStore: t.blobs.getStore, now: c.now, logger: quiet });
   assert.equal(out.kept_from, '2026-11-20');
   assert.equal(out.done, true);
-  assert.deepEqual(out.deleted, { summaries: 2, caps: 4, rows: 2 }, 'the old day\'s hour and day, four days of counters, the old day\'s two rows');
+  assert.deepEqual(out.deleted, { summaries: 2, caps: 4, rows: 3 }, 'the old day\'s hour and day, four days of counters, the old day\'s batch and its two rows stored on their own');
   assert.deepEqual(days(t.blobs, 'app-events'), ['2026-11-20', '2026-11-21', '2028-11-18', '2028-11-19', '2028-11-20']);
   assert.deepEqual(days(t.blobs, 'app-summaries'), ['2026-11-20', '2026-11-21']);
   assert.deepEqual(days(t.blobs, 'app-caps'), ['2028-11-19', '2028-11-20']);
@@ -54,8 +56,7 @@ test('the rows and summaries of days more than 2 years old go; the counters of d
 
 test('a run stops at its budget and says so; the next run goes on and finishes', async () => {
   const t = createBeaconTest({ t0: '2026-11-19T12:00:00.000Z' });
-  const ticks = Array.from({ length: 60 }, (_, i) => note('list_tick', { week: '2026-11-19' }, new Date(Date.parse('2026-11-19T11:00:00Z') + i * 1000).toISOString()));
-  await sendOk(t.handler, batch(installId('many'), ticks));
+  for (let i = 0; i < 60; i++) await sendOk(t.handler, batch(installId('many'), [note('list_tick', { week: '2026-11-19' }, new Date(Date.parse('2026-11-19T11:00:00Z') + i * 1000).toISOString())]));
   assert.equal(t.blobs.rows('app-events').length, 60);
   let now = Date.parse('2028-11-21T00:00:00Z');
   const first = await prune({ getStore: t.blobs.getStore, now: () => (now += 100), budgetMs: 2000, logger: quiet });
@@ -89,6 +90,17 @@ test('a delete that fails stops that store\'s run, is logged, and the next run t
   const fixed = await prune({ getStore: t.blobs.getStore, now: c.now, logger: quiet });
   assert.equal(fixed.done, true);
   assert.equal(fixed.deleted.rows, 2);
+});
+
+test('a batch goes whole once its day is 2 years old, and not a day sooner', async () => {
+  const t = createBeaconTest({ t0: '2026-11-19T23:59:00.000Z' });
+  await sendOk(t.handler, batch(installId('whole'), Array.from({ length: 200 }, (_, i) => note('list_tick', { week: '2026-11-19' }, new Date(Date.parse('2026-11-19T11:00:00Z') + i).toISOString()))));
+  assert.equal(noteRows(t.blobs).length, 200);
+  const run = (iso) => prune({ getStore: t.blobs.getStore, now: clock(iso).now, logger: quiet });
+  assert.equal((await run('2028-11-19T23:59:59.000Z')).deleted.rows, 0);
+  assert.equal(noteRows(t.blobs).length, 200);
+  assert.equal((await run('2028-11-20T00:00:00.000Z')).deleted.rows, 1, 'one value held them all');
+  assert.equal(noteRows(t.blobs).length, 0);
 });
 
 test('beacon-prune.mjs runs prune() every day on Netlify\'s scheduler', () => {

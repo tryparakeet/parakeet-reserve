@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SUMMARY_VERSION, numbers, newSummary, addRow, mergeSummary, finalizeRead } from '../../netlify/functions/beacon.mjs';
-import { createBeaconTest, send, sendOk, readApp, readJson, batch, note, installId, ADMIN_KEY } from '../helpers/beacon.mjs';
+import { createBeaconTest, send, sendOk, readApp, readJson, batch, note, noteRows, storeOld, asOld, installId, ADMIN_KEY } from '../helpers/beacon.mjs';
 import { MINUTE, HOUR, DAY } from '../helpers/http.mjs';
 
 const LAUNCH_AT = '2026-11-02T00:00:00-06:00'; // Mon Nov 2, 06:00 UTC
@@ -186,8 +186,9 @@ async function launchScenario(t) {
   await sendAt(t, '2026-11-03T02:00:00.000Z', A, [['paywall_seen', { from: 'home' }], ['plans_seen', { from: 'paywall' }], ['trial_started', { plan: 'yearly', offer: 'free_week' }]]);
   const second = [week('2026-11-10', 'next', 70), ['price_typed', { item: 'rice', chain: 'walmart' }]];
   await sendAt(t, '2026-11-10T16:00:00.000Z', A, second);
-  // the same batch again, after a timeout the app didn't see the end of, arriving the next day
-  t.clock.set('2026-11-11T09:00:00.000Z');
+  // the same batch again, after a timeout the app didn't see the end of, arriving two days later: past the counters the
+  // receiver looks at (SITE-18 §4.2), so it is stored again
+  t.clock.set('2026-11-12T09:00:00.000Z');
   await sendOk(t.handler, batch(A, second.map(([name, props]) => note(name, props, '2026-11-10T16:00:00.000Z'))));
   // B: two pages, then gone; cohort Mon Nov 2
   await sendAt(t, '2026-11-04T20:00:00.000Z', B, [openFirst, page('welcome'), page('zip')]);
@@ -293,6 +294,51 @@ test('closed hours are summed once and kept, then folded into their closed day; 
   assert.equal(t.blobs.dump('app-summaries')['2026-11-03/day'].v, SUMMARY_VERSION);
 });
 
+// The read without the time it was made.
+const said = async (t) => ({ ...(await readJson(t.handler)), generated: null });
+
+test('rows stored the old way, batches, and both in one hour give the same numbers as the same notes', async () => {
+  for (const scenario of [launchScenario, leftoversScenario, notListedScenario]) {
+    const made = async (which) => {
+      const t = createBeaconTest({ env: { LAUNCH_AT } });
+      await scenario(t);
+      if (which) await asOld(t.blobs, which);
+      return t;
+    };
+    const batches = await made();
+    const old = await made(() => true);
+    const mixed = await made((n) => n % 2 === 0);
+    const keysOf = (t) => Object.keys(t.blobs.dump('app-events'));
+    assert.ok(keysOf(batches).every((k) => k.endsWith('-batch')));
+    assert.ok(keysOf(old).length > keysOf(batches).length && !keysOf(old).some((k) => k.endsWith('-batch')));
+    assert.equal(noteRows(old.blobs).length, noteRows(batches.blobs).length);
+    const hours = (keep) => new Set(keysOf(mixed).filter((k) => k.endsWith('-batch') === keep).map((k) => k.slice(0, 13)));
+    if (scenario === launchScenario) assert.ok([...hours(true)].some((h) => hours(false).has(h)), 'an hour holds both kinds');
+    const expected = await said(old);
+    assert.equal(expected.partial, false);
+    assert.deepEqual(await said(batches), expected, scenario.name);
+    assert.deepEqual(await said(mixed), expected, scenario.name);
+    // and once more, from the summaries kept
+    assert.deepEqual(await said(mixed), expected, scenario.name);
+  }
+});
+
+test('a batch the app sends again is one row by name when it comes soon, two when it comes days later, and counts once everywhere else', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  const I = installId('sent-again');
+  const events = [note(...openFirst, '2026-11-03T15:00:00.000Z'), note('price_typed', { item: 'rice', chain: 'aldi' }, '2026-11-03T15:00:01.000Z')];
+  const again = async (iso) => {
+    t.clock.set(iso);
+    await sendOk(t.handler, batch(I, events));
+    t.clock.set(NOW);
+    const g = (await readJson(t.handler)).launch;
+    return [g.by_name.price_typed, g.social_proof.shelf_prices_checked];
+  };
+  assert.deepEqual(await again('2026-11-03T15:00:02.000Z'), [1, 1]);
+  assert.deepEqual(await again('2026-11-03T15:00:09.000Z'), [1, 1]);
+  assert.deepEqual(await again('2026-11-06T09:00:00.000Z'), [2, 1]);
+});
+
 test('a row that cannot be read makes the read partial and nothing of its day is kept; the next read finishes', async () => {
   const t = createBeaconTest({ env: { LAUNCH_AT } });
   await launchScenario(t);
@@ -393,10 +439,10 @@ async function leftoversScenario(t) {
   // L: this week's list opened and ticked; last week's list opened, never ticked; next week's ticked without being opened
   await sendAt(t, '2026-11-09T15:00:00.000Z', L, [openFirst, ['list_opened', { week: '2026-11-09' }], ['list_opened', { week: '2026-11-02' }], ['list_tick', { week: '2026-11-09' }], ['list_tick', { week: '2026-11-09' }], day('2026-11-09', 'tick', 0)]);
   await sendAt(t, '2026-11-09T16:00:00.000Z', L, [['list_tick', { week: '2026-11-16' }]]);
-  // My Kitchen opened with 3 items, and that batch sent again the next day; then opened empty
+  // My Kitchen opened with 3 items, and that batch sent again two days later, so stored again; then opened empty
   const opened = [['kitchen_opened', { left: 3 }]];
   await sendAt(t, '2026-11-10T09:00:00.000Z', L, opened);
-  t.clock.set('2026-11-11T08:00:00.000Z');
+  t.clock.set('2026-11-12T08:00:00.000Z');
   await sendOk(t.handler, batch(L, opened.map(([name, props]) => note(name, props, '2026-11-10T09:00:00.000Z'))));
   await sendAt(t, '2026-11-12T20:00:00.000Z', L, [['kitchen_opened', { left: 0 }]]);
   // cilantro gone a day in, ground beef two days in; sour cream past its day, then swiped 'Gone'
@@ -408,10 +454,10 @@ async function leftoversScenario(t) {
   await sendAt(t, '2026-11-12T11:00:00.000Z', L, [day('2026-11-16', 'tap', 1)]);
   // M: next week's list opened and ticked, its grocery day moved to the Sunday before by the first tick
   await sendAt(t, '2026-11-10T12:00:00.000Z', M, [openFirst, ['list_opened', { week: '2026-11-16' }], ['list_tick', { week: '2026-11-16' }], day('2026-11-16', 'tick', -1), ['kitchen_opened', { left: 0 }]]);
-  // cilantro gone the day it showed; sour cream, spinach and basil past their day, spinach's note sent twice
+  // cilantro gone the day it showed; sour cream, spinach and basil past their day, spinach's note sent again days later
   const past = [gone('cilantro', '2026-11-16', 0), expired('sour_cream', '2026-11-16'), expired('spinach', '2026-11-16'), expired('basil', '2026-11-16')];
   await sendAt(t, '2026-11-12T09:00:00.000Z', M, past);
-  t.clock.set('2026-11-12T09:30:00.000Z');
+  t.clock.set('2026-11-14T09:30:00.000Z');
   await sendOk(t.handler, batch(M, [note(...expired('spinach', '2026-11-16'), '2026-11-12T09:00:00.000Z')]));
   // a simulator's notes: only counted by name
   await sendAt(t, '2026-11-11T13:00:00.000Z', S, [openFirst, ['list_opened', { week: '2026-11-09' }], ['list_tick', { week: '2026-11-09' }], ['kitchen_opened', { left: 0 }], gone('cilantro', '2026-11-09', 0), expired('rice', '2026-11-09'), day('2026-11-09', 'tap', 3)], { build: 'dev' });
@@ -531,9 +577,10 @@ async function notListedScenario(t) {
   const P = installId('not-listed-P'), Q = installId('not-listed-Q'), R = installId('not-listed-R'), S = installId('not-listed-simulator');
   const pick = (screen, p, zip3) => ['not_listed', screen === 'store' ? { screen, pick: p, zip3 } : { screen, pick: p }];
   await sendAt(t, '2026-11-03T15:00:00.000Z', P, [openFirst, pick('store', 'ralphs', '900'), pick('skip', 'cilantro'), pick('appliance', 'grill')]);
-  // P picks Ralphs again, and the batch is sent twice: P still counts once
+  // P picks Ralphs again, and the batch is stored twice, the second days later: P still counts once
   await sendAt(t, '2026-11-04T09:00:00.000Z', P, [pick('store', 'ralphs', '900')]);
-  await sendAt(t, '2026-11-04T09:00:00.000Z', P, [pick('store', 'ralphs', '900')]);
+  t.clock.set('2026-11-06T09:05:00.000Z');
+  await sendOk(t.handler, batch(P, [note(...pick('store', 'ralphs', '900'), '2026-11-04T09:00:00.000Z')]));
   await sendAt(t, '2026-11-03T18:00:00.000Z', Q, [openFirst, pick('store', 'ralphs', '981'), pick('store', 'costco', '752'), pick('appliance', 'grill'), pick('appliance', 'other')]);
   // R's ZIP isn't known: its store picks are counted, in no state
   await sendAt(t, '2026-11-05T12:00:00.000Z', R, [openFirst, pick('store', 'costco', null), pick('store', 'other', null), pick('skip', 'cilantro'), pick('skip', 'other')]);

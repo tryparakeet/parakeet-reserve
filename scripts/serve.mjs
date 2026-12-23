@@ -9,6 +9,7 @@
 // visit today lands in excluded.prestart until GATE_START, exactly as it would on the live site.
 
 import { startHarness } from '../tests/helpers/harness.mjs';
+import { rowsOf } from '../netlify/functions/beacon.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -33,7 +34,7 @@ const stop = async () => {
   const rows = harness.blobs.rows('events');
   console.log(`\n${rows.length} row(s) received`);
   for (const r of rows) console.log(JSON.stringify(r));
-  const notes = harness.blobs.rows('app-events');
+  const notes = harness.blobs.rows('app-events').flatMap(rowsOf);
   console.log(`${notes.length} app note(s) received`);
   for (const r of notes) console.log(JSON.stringify(r));
   await harness.close();
