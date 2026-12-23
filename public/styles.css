@@ -1307,6 +1307,16 @@ html.sheet-open .cta { right: var(--sb, 0px); }
 
 .legal-main a { color: var(--ink); }
 
+/* The one form in these pages' look, /admin/app/delete's (netlify/functions/beacon-delete.mjs): the email step's gaps */
+.legal-main form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.legal-main h2 + form { margin-top: 6px; }
+
 /* The home's footer, 64 below the words (P-393) and with no bar to clear */
 body.legal .footer {
   margin-top: 64px;
