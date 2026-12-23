@@ -36,14 +36,15 @@
 //
 // createHandler({ getStore, env, now, logger }) builds the handler with its dependencies injected (the tests pass a
 // memory store, an env object, a frozen clock and a quiet logger); the default export is the live one. The allowlists,
-// checkNote(), the summary functions, stateOfZip3() and prune() are named exports for the tests and beacon-prune.mjs.
+// checkNote(), the summary functions, stateOfZip3() and prune() are named exports for the tests and beacon-prune.mjs;
+// createSums() and the helpers are for beacon-delete.mjs, which deletes one App ID's counts from the three stores.
 
 import { getStore as blobStore } from '@netlify/blobs';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import ZIP3_TABLE from './zip3-states.json' with { type: 'json' };
 
 const MINUTE = 60 * 1000;
-const HOUR = 60 * MINUTE;
+export const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 export const EVENTS_STORE = 'app-events';
@@ -64,7 +65,7 @@ export const CAP_KEEP_DAYS = 2; // the daily counters: today and yesterday, whic
 export const SUMMARY_VERSION = 3;
 
 const HOUR_GRACE_MS = 2 * MINUTE;
-const READ_CONCURRENCY = 32;
+export const READ_CONCURRENCY = 32;
 const WRITE_CONCURRENCY = 16;
 const HOUR_CONCURRENCY = 4;
 const DAY_CONCURRENCY = 32; // a read loads every kept day summary: about 730 at 2 years
@@ -150,10 +151,10 @@ const ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 // A route's name: lowercase letters, digits and _ - / ( ) [ ] +, not starting with _.
 const ROUTE_RE = /^[a-z0-9()[\]+\/-][a-z0-9_()[\]+\/-]{0,63}$/;
 const ZIP3_RE = /^\d{3}$/;
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-const HOUR_RE = /^\d{2}$/;
+export const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const HOUR_RE = /^\d{2}$/;
 const AT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
-const INSTALL_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const INSTALL_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const VERSION_RE = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$/;
 
 const oneOf = (list) => (v) => list.includes(v);
@@ -218,6 +219,8 @@ export function stateOfZip3(zip3) {
 }
 
 export function createHandler({ getStore = blobStore, env = process.env, now = Date.now, logger = console } = {}) {
+  const { daySummaries } = createSums({ now, logger });
+
   async function handler(req, context) {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '');
@@ -340,6 +343,11 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     }, 200, noStore());
   }
 
+  return handler;
+}
+
+// The days' summaries, for the read and for beacon-delete.mjs, which finds an App ID in them.
+export function createSums({ now, logger }) {
   // Each day's summary: a closed day's own when it was kept, else its hours, summed (and kept once the day is closed
   // and every hour was read).
   async function daySummaries(events, summaries, days, deadline, pending) {
@@ -420,7 +428,7 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     return Number.isFinite(start) && now() > start + length + HOUR_GRACE_MS;
   }
 
-  return handler;
+  return { daySummaries, isClosed };
 }
 
 export default createHandler();
@@ -942,12 +950,12 @@ function mondayOf(ms) {
 
 // The day a time falls on in Dallas (America/Chicago), its clock changes included: by_day's days.
 const DALLAS = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' });
-function dayInDallas(ms) {
+export function dayInDallas(ms) {
   const parts = Object.fromEntries(DALLAS.formatToParts(ms).map((p) => [p.type, p.value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
-function own(o, k) { return Object.hasOwn(o, k) ? o[k] : null; }
+export function own(o, k) { return Object.hasOwn(o, k) ? o[k] : null; }
 
 function count(o, k, n = 1) { o[k] = (own(o, k) || 0) + n; }
 
@@ -1011,18 +1019,18 @@ function deepFreeze(o) {
   return Object.freeze(o);
 }
 
-async function listDirs(store, prefix) {
+export async function listDirs(store, prefix) {
   const res = await store.list({ prefix, directories: true });
   return (res.directories || []).map((d) => d.slice(prefix.length).replace(/\/$/, '')).filter(Boolean);
 }
 
-async function listKeys(store, prefix) {
+export async function listKeys(store, prefix) {
   const res = await store.list({ prefix });
   return (res.blobs || []).map((b) => b.key);
 }
 
 // Runs fn over items, at most `limit` at a time: { out, error } with the first error thrown, if any.
-async function mapLimit(items, limit, fn) {
+export async function mapLimit(items, limit, fn) {
   const out = new Array(items.length);
   let error = null;
   let next = 0;
@@ -1036,17 +1044,17 @@ async function mapLimit(items, limit, fn) {
   return { out, error };
 }
 
-function safeEqual(a, b) {
+export function safeEqual(a, b) {
   const ha = createHash('sha256').update(String(a)).digest();
   const hb = createHash('sha256').update(String(b)).digest();
   return timingSafeEqual(ha, hb);
 }
 
-function noStore() {
+export function noStore() {
   return { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' };
 }
 
-function json(body, status = 200, extra = {}) {
+export function json(body, status = 200, extra = {}) {
   return new Response(JSON.stringify(body, null, 2), {
     status,
     headers: { 'Content-Type': 'application/json; charset=utf-8', ...noStore(), ...extra }
