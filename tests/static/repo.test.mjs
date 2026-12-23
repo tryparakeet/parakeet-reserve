@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve, relative } from 'node:path';
 import * as mod from '../../netlify/functions/event.mjs';
 import * as beacon from '../../netlify/functions/beacon.mjs';
+import * as beaconDelete from '../../netlify/functions/beacon-delete.mjs';
 import * as beaconPrune from '../../netlify/functions/beacon-prune.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -124,8 +125,8 @@ test('.gitignore keeps node_modules, test output and env files out', () => {
   for (const entry of ['node_modules/', '.netlify/', 'test-results/', 'playwright-report/', '.env']) assert.ok(lines.includes(entry), `.gitignore has ${entry}`);
 });
 
-test('netlify/functions holds the three functions and the ZIP3 table, nothing else Netlify would deploy as one', () => {
-  assert.deepEqual(readdirSync(join(ROOT, 'netlify', 'functions')).sort(), ['beacon-prune.mjs', 'beacon.mjs', 'event.mjs', 'zip3-states.json']);
+test('netlify/functions holds the four functions and the ZIP3 table, nothing else Netlify would deploy as one', () => {
+  assert.deepEqual(readdirSync(join(ROOT, 'netlify', 'functions')).sort(), ['beacon-delete.mjs', 'beacon-prune.mjs', 'beacon.mjs', 'event.mjs', 'zip3-states.json']);
 });
 
 const beaconSrc = readFileSync(join(ROOT, 'netlify', 'functions', 'beacon.mjs'), 'utf8');
@@ -244,6 +245,22 @@ test('beacon-prune.mjs: prune() from beacon.mjs on Netlify\'s daily schedule', (
   assert.match(pruneSrc, /^export default async function run\(\) \{$/m);
   assert.match(pruneSrc, /^export const config = \{ schedule: '@daily' \};$/m);
   assert.deepEqual(beaconPrune.config, { schedule: '@daily' });
+});
+
+test('beacon-delete.mjs: a default handler with no schedule and no path of its own; it reads no request header, nothing of Netlify\'s context, and logs counts only', () => {
+  const src = readFileSync(join(ROOT, 'netlify', 'functions', 'beacon-delete.mjs'), 'utf8');
+  assert.equal(typeof beaconDelete.default, 'function');
+  assert.equal(typeof beaconDelete.createHandler, 'function');
+  assert.ok(!('config' in beaconDelete) && !('handler' in beaconDelete));
+  assert.ok(beaconDelete.DELETE_BUDGET_MS <= 8000, 'the read\'s budget');
+  assert.doesNotMatch(src, /\.headers\b|\bcontext\b/);
+  assert.doesNotMatch(src, /<script|<img|\bstyle=/i, 'a plain form: no script, image or inline style');
+  // every line it can write, literally
+  assert.deepEqual([...src.matchAll(/logger\.(?:log|error)\((.*)\);/g)].map((m) => m[1]), [
+    "'beacon-delete: failed'",
+    '`beacon-delete: find ${JSON.stringify({ failed: work.failed, done: false })}`',
+    '`beacon-delete: ${JSON.stringify({ ...work.gone, failed: work.failed, done })}`'
+  ]);
 });
 
 test('the differential baseline is present and frozen', () => {

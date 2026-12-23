@@ -9,6 +9,7 @@
 //   1. the path is decoded; anything containing ".." after decoding is rejected (404)
 //   2. forced rules first, for any status and whether or not a static file exists:
 //        /beacon and /admin/app -> beacon.mjs's createHandler({ getStore, env, now }), the beacon's receiver and read
+//        /admin/app/delete     -> beacon-delete.mjs's createHandler(), with the same dependencies
 //        /api/*  and  /admin   -> event.mjs's createHandler({ getStore, env, now }); both through a buffered
 //                                 Request/Response conversion (every Set-Cookie goes out separately via getSetCookie())
 //        /go                   -> 302 with the exact Location of the toml rule (the request's own query is
@@ -32,6 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, normalize, resolve, sep, extname } from 'node:path';
 import { createHandler } from '../../netlify/functions/event.mjs';
 import { createHandler as createBeaconHandler } from '../../netlify/functions/beacon.mjs';
+import { createHandler as createDeleteHandler } from '../../netlify/functions/beacon-delete.mjs';
 import { createMemoryBlobs } from './memory-blobs.mjs';
 import { clock as makeClock, ADMIN_KEY, T0 } from './http.mjs';
 
@@ -114,6 +116,7 @@ export async function startHarness({ port = 0, adminKey = ADMIN_KEY, beaconKey =
   if (beaconKey === null || beaconKey === undefined) delete env.BEACON_KEY; else env.BEACON_KEY = beaconKey;
   const handler = createHandler({ getStore: blobs.getStore, env, now: clock.now });
   const beacon = createBeaconHandler({ getStore: blobs.getStore, env, now: clock.now, logger: quiet ? { log() {}, error() {} } : console });
+  const beaconDelete = createDeleteHandler({ getStore: blobs.getStore, env, now: clock.now, logger: quiet ? { log() {}, error() {} } : console });
   const headerRules = parseHeaderRules(await fs.readFile(TOML_PATH, 'utf8'));
   const publicRoot = resolve(publicDir);
 
@@ -133,6 +136,7 @@ export async function startHarness({ port = 0, adminKey = ADMIN_KEY, beaconKey =
     if (!pathname.startsWith('/')) pathname = '/' + pathname;
 
     // 2. forced rules
+    if (/^\/admin\/app\/delete\/?$/.test(pathname)) return viaFunction(req, res, beaconDelete);
     if (/^\/beacon\/?$/.test(pathname) || /^\/admin\/app\/?$/.test(pathname)) return viaFunction(req, res, beacon);
     if (pathname.startsWith('/api/') || /^\/admin\/?$/.test(pathname)) return viaFunction(req, res);
     if (/^\/go\/?$/.test(pathname)) {

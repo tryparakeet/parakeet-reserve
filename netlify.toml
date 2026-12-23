@@ -22,6 +22,12 @@
   force = true
 
 [[redirects]]
+  from = "/admin/app/delete"
+  to = "/.netlify/functions/beacon-delete"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/admin/app"
   to = "/.netlify/functions/beacon"
   status = 200

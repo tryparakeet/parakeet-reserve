@@ -28,6 +28,7 @@ console.log(`paid link                        ${harness.url}/?utm_source=tiktok&
 console.log(`smoke link                       ${harness.url}/?utm_source=own&utm_campaign=smoke`);
 console.log(`the app's beacon (POST)          ${harness.url}/beacon  with the header x-beacon-key: ${beaconKey}`);
 console.log(`the app's read                   ${harness.url}/admin/app?key=${adminKey}`);
+console.log(`delete one App ID's counts       ${harness.url}/admin/app/delete?key=${adminKey}`);
 console.log('Ctrl-C prints the rows received and stops.');
 
 const stop = async () => {
