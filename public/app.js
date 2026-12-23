@@ -195,8 +195,9 @@
 
   /* ---------- taps: the row goes first, then the action, inside the gesture ----------
      Apple's badge and the computer's "Get it for iPhone" (app_store, SITE-16) are plain links to the App Store
-     page: the row is sent with keepalive (post, above), so it outlives the page, and the link then leaves in
-     the same tab as it would with the script off. "Android" opens the sheet on its email step. */
+     page: the row goes the way the leave goes (beacon, above: sendBeacon, else post with keepalive; SITE-18),
+     so it outlives the page, and the link then leaves in the same tab as it would with the script off.
+     "Android" stays on the page: its row is sent with post, and it opens the sheet on its email step. */
 
   var tapButtons = doc.querySelectorAll('[data-tap]');
   for (var b = 0; b < tapButtons.length; b++) {
@@ -205,7 +206,10 @@
 
   function onTap() {
     var button = this.getAttribute('data-tap') || '';
-    try { send('tap', { button: button }); } catch (e) {}
+    try {
+      if (button === 'app_store') beacon('tap', { button: button });
+      else send('tap', { button: button });
+    } catch (e) {}
     try {
       if (button === 'android') openSheet();
     } catch (e) {}

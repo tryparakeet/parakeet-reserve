@@ -687,8 +687,8 @@ test('app.js: the endpoint, the cookie name, the transport, no http literal, no 
   for (const s of ['sendBeacon', 'keepalive', 'visibilitychange', 'pagehide', 'pageshow', 'IntersectionObserver', 'visualViewport']) {
     assert.ok(app.includes(s), `app.js uses ${s}`);
   }
-  // post() sends every row with keepalive: true. On a computer Apple's badge and "Get it for iPhone" leave
-  // the page at once, so keepalive is what keeps the app_store row (SITE-16).
+  // post() sends every row with keepalive: true. Apple's badge and "Get it for iPhone" leave the page at once, so
+  // where sendBeacon is missing or says no, keepalive is what keeps the app_store row (SITE-16, SITE-18 §3).
   const post = /function post\(body, attempt\) \{[\s\S]*?\n  \}\n/.exec(app);
   assert.ok(post, 'app.js has post()');
   const options = /win\.fetch\(ENDPOINT, \{([\s\S]*?)\n {6}\}\)/.exec(post[0]);
@@ -700,7 +700,7 @@ test('app.js: the endpoint, the cookie name, the transport, no http literal, no 
   assert.doesNotMatch(app, /'video'|'blocked'|'playing'/, 'hero B has no clip: no video row, no video state');
   assert.doesNotMatch(app, /via|'seen'|selectedPlan|holdButton|data-plan|'reserve'/, 'no plan, no Hold my spot, no seen and no Reserve: reservations closed on launch day (SITE-16)');
   assert.match(app, /send\('email', \{ email: v, plan: 'android' \}\)/, 'the email row carries Android\'s plan, the only one left');
-  assert.match(app, /send\('tap', \{ button: button \}\)/, 'every tap, the App Store links\' included, is sent before its action');
+  assert.match(app, /if \(button === 'app_store'\) beacon\('tap', \{ button: button \}\);\s*else send\('tap', \{ button: button \}\);[\s\S]*?openSheet\(\)/, 'every tap is sent once, before its action: an App Store link\'s the way the leave goes, Android\'s with send() (SITE-18 §3)');
   assert.doesNotMatch(app, /preventDefault\(\)[^\n]*\n[^\n]*app_store|app_store[^\n]*preventDefault|location\.(href|assign)|window\.open/, 'the App Store links stay plain links: the script never holds or redirects them');
   assert.match(app, /\.style\.setProperty\('--vvh'/, 'the sheet height follows the visual viewport');
   assert.match(app, /classList\.add\('in'\)/, 'the scroll fade adds .in');
