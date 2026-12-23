@@ -137,7 +137,7 @@ test('beacon.mjs exports: createHandler, a default handler, prune and the pure f
   assert.doesNotMatch(beaconSrc, /^export const config\b/m, 'no export const config: a schedule would take its routes away');
   assert.doesNotMatch(beaconSrc, /^export (const|function|async function) handler\b/m, 'no named handler export');
   assert.equal(typeof beacon.default, 'function');
-  for (const name of ['createHandler', 'checkNote', 'prune', 'keptFrom', 'stateOfZip3', 'newSummary', 'newFacts', 'addRow', 'mergeSummary', 'finalizeRead', 'numbers']) {
+  for (const name of ['createHandler', 'checkNote', 'noteHash', 'rowsOf', 'prune', 'keptFrom', 'stateOfZip3', 'newSummary', 'newFacts', 'addRow', 'mergeSummary', 'finalizeRead', 'numbers']) {
     assert.equal(typeof beacon[name], 'function', `export ${name}`);
   }
   for (const name of ['NOTES', 'VALUES', 'NIGHT_IDS', 'CHAIN_IDS', 'DIET_IDS', 'PLAN_IDS', 'OFFERS', 'KINDS', 'MARKS', 'BUILDS', 'HOWS', 'FIFTY_STATES', 'SUMMARY_VERSION']) {
@@ -228,12 +228,15 @@ test('beacon.mjs: the notes and props are exactly BEACON.md §3\'s, with its val
   assert.ok(Object.isFrozen(beacon.NOTES) && Object.values(beacon.NOTES).every((p) => Object.isFrozen(p)), 'the allowlist cannot be changed at run time');
 });
 
-test('beacon.mjs reads no request header but the key and the length, and nothing about the phone or the network', () => {
+test('beacon.mjs reads no request header but the key and the length, nothing about the phone or the network, and of Netlify\'s context only waitUntil', () => {
   const headers = [...beaconSrc.matchAll(/headers\.get\('([^']+)'\)/g)].map((m) => m[1]).sort();
   assert.deepEqual(headers, ['content-length', 'x-beacon-key']);
   assert.doesNotMatch(beaconSrc, /user-agent|x-forwarded-for|client-ip|x-nf-|x-real-ip|context\.(ip|geo)|\.ip\b/i);
   assert.doesNotMatch(beaconSrc, /headers\.(entries|forEach|keys|values)\b|\.\.\.req\.headers|Object\.fromEntries\(req\.headers/);
-  assert.match(beaconSrc, /async function handler\(req\) \{/, 'the handler takes the request only, never Netlify\'s context');
+  // Netlify's context holds the visitor's address and place too: the handler takes it for waitUntil() alone (SITE-18 §4.3)
+  assert.match(beaconSrc, /async function handler\(req, context\) \{/);
+  assert.deepEqual([...new Set([...beaconSrc.matchAll(/\bcontext(\??\.\w+|\??\.?\[)/g)].map((m) => m[1]))], ['.waitUntil'], 'nothing else of it is read');
+  assert.doesNotMatch(beaconSrc, /\.\.\.context\b|[=(:]\s*context\s*[;,}]/, 'nor is it taken apart, copied or kept');
 });
 
 test('beacon-prune.mjs: prune() from beacon.mjs on Netlify\'s daily schedule', () => {

@@ -1,4 +1,4 @@
-// Recipes from (SITE-10 §2.3; Umyt, Dec 13; SITE-13): the eleven sources as the stores' chips. A name that doesn't fit
+// Recipes from (SITE-10 §2.3; Umyt, Dec 13; SITE-13; SITE-18): the twelve sources as the stores' chips. A name that doesn't fit
 // its row wraps, and its chip grows with its lines, its board height the least, with the same ring, corners
 // and type, its corners the board chip's own (half its board height). At 320 wide and at 200% zoom no chip's words leave its ring (the pill's rounded ends included),
 // no two chips overlap, and every chip stays inside the tile; at the boards' sizes no chip wraps and every
@@ -74,7 +74,7 @@ for (const w of NARROW) {
     test('a name too wide for its row wraps and its chip grows: no chip\'s words leave its ring, no two chips overlap, every chip inside the tile', async ({ page }) => {
       await load(page);
       const m = await chips(page);
-      expect(m.chips).toHaveLength(11);
+      expect(m.chips).toHaveLength(12);
       expect(m.chips.some((c) => c.lines > 1), 'at this width a name wraps').toBe(true);
       for (const c of m.chips) {
         expect(c.look, `${c.name}: the stores' chip, its ring, corners and type`).toEqual(look(w.board));
@@ -113,7 +113,7 @@ for (const b of BOARDS) {
     test('at the boards\' sizes nothing changes: no chip wraps and every chip is its board height', async ({ page }) => {
       await load(page);
       const m = await chips(page);
-      expect(m.chips).toHaveLength(11);
+      expect(m.chips).toHaveLength(12);
       for (const c of m.chips) {
         expect(c.lines, `${c.name} on one line`).toBe(1);
         expect(c.box.height, `${c.name}: ${b.board} tall`).toBeCloseTo(b.board, 1);

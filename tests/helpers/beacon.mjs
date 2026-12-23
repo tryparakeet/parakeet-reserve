@@ -2,7 +2,7 @@
 // key header, GET /admin/app with the admin key, install ids, batches and notes.
 
 import { createHash } from 'node:crypto';
-import { createHandler } from '../../netlify/functions/beacon.mjs';
+import { createHandler, rowsOf } from '../../netlify/functions/beacon.mjs';
 import { createMemoryBlobs } from './memory-blobs.mjs';
 import { clock, ORIGIN, ADMIN_KEY, T0 } from './http.mjs';
 
@@ -38,13 +38,54 @@ export function createBeaconTest({ t0 = T0, env = {}, blobs = createMemoryBlobs(
   return { handler, blobs, clock: c, logs, env: fullEnv };
 }
 
-// POST /beacon. `key: null` sends no x-beacon-key header; `raw` sends the body text as given.
-export function send(handler, body, { key = BEACON_KEY, headers = {}, raw, method = 'POST', path = '/beacon' } = {}) {
+// POST /beacon. `key: null` sends no x-beacon-key header; `raw` sends the body text as given; `context` is what Netlify
+// passes beside the request (netlifyContext() below), and without it the handler has no waitUntil.
+export function send(handler, body, { key = BEACON_KEY, headers = {}, raw, method = 'POST', path = '/beacon', context } = {}) {
   const h = new Headers({ 'content-type': 'application/json', ...headers });
   if (key !== null && key !== undefined) h.set('x-beacon-key', key);
   const init = { method, headers: h };
   if (method !== 'GET' && method !== 'HEAD') init.body = raw !== undefined ? raw : JSON.stringify(body);
-  return handler(new Request(ORIGIN + path, init));
+  return handler(new Request(ORIGIN + path, init), context);
+}
+
+// Netlify's context as far as the handler may use it: waitUntil(), whose promises are kept in `waiting`. Reading
+// anything else of it (the visitor's address, their place) throws.
+export function netlifyContext() {
+  const waiting = [];
+  const context = new Proxy({ waitUntil: (p) => { waiting.push(p); } }, {
+    get(target, key) {
+      if (key !== 'waitUntil') throw new Error(`the handler read context.${String(key)}`);
+      return target[key];
+    }
+  });
+  return { context, waiting };
+}
+
+// The notes stored in app-events, each as one row, whether stored in a batch or on its own (before SITE-18).
+export function noteRows(blobs) {
+  return blobs.rows('app-events').flatMap(rowsOf);
+}
+
+// Stores notes the way they were stored before SITE-18: each a blob of its own, key day/hour/<ms>-<16 hex>-<name>.
+let storedOld = 0;
+export async function storeOld(blobs, value) {
+  const store = blobs.getStore({ name: 'app-events' });
+  const received = value.received;
+  for (const row of rowsOf(value)) {
+    const hex = (storedOld++).toString(16).padStart(16, '0');
+    await store.setJSON(`${received.slice(0, 10)}/${received.slice(11, 13)}/${Date.parse(received)}-${hex}-${row.name}`, row);
+  }
+}
+
+// The store with its batches turned into rows stored the old way: all of them, or those `which(n)` picks.
+export async function asOld(blobs, which = () => true) {
+  const events = blobs.stores.get('app-events');
+  let n = 0;
+  for (const [key, text] of [...events].filter(([k]) => k.endsWith('-batch'))) {
+    if (!which(n++)) continue;
+    events.delete(key);
+    await storeOld(blobs, JSON.parse(text));
+  }
 }
 
 // GET /admin/app?key=... ; `key: null` sends no key.

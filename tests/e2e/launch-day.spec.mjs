@@ -6,7 +6,8 @@
 //   tall), Apple's file at its own proportions, with "Android" on its left and nothing inside its clear space
 //   (a quarter of its height); the computer's header holds "Get it for iPhone", not a badge, so one badge
 //   shows per layout. Each one's href is the App Store page, in the same tab with nothing added; a tap sends
-//   app_store with keepalive and goes to that page (answered by stopAppStore, so the test stays on the site).
+//   app_store by sendBeacon, or by post() with keepalive where there is none or it says no (SITE-18 §3), and goes
+//   to that page (answered by stopAppStore, so the test stays on the site).
 //   "Android" still opens the sheet's email step, now the only one, and sends plan android; its small line and
 //   its done line carry the two free weeks (§2b). The questions are §2's: the two gone, the cost and
 //   cancelling in the Terms' words, the email answer Android's.
@@ -251,40 +252,56 @@ for (const v of VISITORS) {
       }
     });
 
-    test('each App Store link: a tap sends app_store, with keepalive, and goes to the App Store page in the same tab', async ({ page, harness, context }) => {
-      const { blobs } = harness;
-      // what the page hands fetch for each tap row, so keepalive is read from the call itself
-      await page.addInitScript(() => {
-        window.__taps = [];
-        const real = window.fetch;
-        window.fetch = function (url, init) {
-          try {
-            const row = JSON.parse(init && init.body);
-            if (row.event === 'tap') window.__taps.push({ button: row.button, keepalive: init.keepalive === true });
-          } catch (e) {}
-          return real.apply(this, arguments);
-        };
+    // The browser's sendBeacon, and the two ways it can fail the tap (SITE-18 §3): not there, or saying no.
+    for (const way of ['sendBeacon', 'no sendBeacon', 'sendBeacon says no']) {
+      test(`each App Store link, ${way}: a tap sends one app_store row, ${way === 'sendBeacon' ? 'by sendBeacon' : 'by post() with keepalive'}, and goes to the App Store page in the same tab`, async ({ page, harness, context }) => {
+        const { blobs } = harness;
+        // what the page hands sendBeacon and fetch for each tap row, so the way and keepalive are read from the call itself
+        await page.addInitScript((w) => {
+          window.__taps = [];
+          const noted = (body, by) => {
+            try {
+              const row = JSON.parse(body);
+              if (row.event === 'tap') window.__taps.push({ button: row.button, ...by });
+            } catch (e) {}
+          };
+          const realFetch = window.fetch;
+          window.fetch = function (url, init) {
+            noted(init && init.body, { by: 'fetch', keepalive: !!init && init.keepalive === true });
+            return realFetch.apply(this, arguments);
+          };
+          const realBeacon = navigator.sendBeacon;
+          Object.defineProperty(navigator, 'sendBeacon', {
+            value: w === 'no sendBeacon' ? undefined : function (url, body) {
+              if (w === 'sendBeacon says no') return false;
+              noted(body, { by: 'sendBeacon' });
+              return realBeacon.call(navigator, url, body);
+            }
+          });
+        }, way);
+        const stopped = await stopAppStore(page);
+        await page.goto(TAGGED_QS);
+        const [pv] = await waitForRows(blobs, { event: 'pageview' });
+        await firstAtRest(page);
+        const home = page.url();
+        const links = v.computer ? ['.top [data-tap="app_store"]', '.first-words .badge'] : ['.cta .badge'];
+        for (const [n, link] of links.entries()) {
+          await page.locator(link).click();
+          const taps = await waitForRows(blobs, { event: 'tap', button: 'app_store' }, { count: n + 1 });
+          expect(taps[n]).toMatchObject({ vid: pv.vid, device: v.device, inapp: v.inapp, flag: 'gate', utm_source: 'tiktok' });
+          expect(taps[n].via).toBeUndefined();
+          await expect.poll(() => stopped.length, `${link}: the App Store page was asked for`).toBe(n + 1);
+          expect(stopped[n], `${link}: a navigation of this tab to the App Store page, with nothing added`).toEqual({ url: APP_STORE, navigation: true });
+          expect(page.url(), 'the test stopped it there, so the page stays').toBe(home);
+        }
+        expect(context.pages().length, 'no new tab or window').toBe(1);
+        const sent = way === 'sendBeacon' ? { by: 'sendBeacon' } : { by: 'fetch', keepalive: true };
+        expect(await page.evaluate(() => window.__taps), 'every tap row is sent once, in a way that outlives the page').toEqual(links.map(() => ({ button: 'app_store', ...sent })));
+        expect((await settle(blobs, { event: 'tap' })).length, 'one row a tap').toBe(links.length);
+        await expect(page.locator('#sheet')).toBeHidden();
+        expect(rowsOf(blobs, { event: 'email' }), 'no email row').toEqual([]);
       });
-      const stopped = await stopAppStore(page);
-      await page.goto(TAGGED_QS);
-      const [pv] = await waitForRows(blobs, { event: 'pageview' });
-      await firstAtRest(page);
-      const home = page.url();
-      const links = v.computer ? ['.top [data-tap="app_store"]', '.first-words .badge'] : ['.cta .badge'];
-      for (const [n, link] of links.entries()) {
-        await page.locator(link).click();
-        const taps = await waitForRows(blobs, { event: 'tap', button: 'app_store' }, { count: n + 1 });
-        expect(taps[n]).toMatchObject({ vid: pv.vid, device: v.device, inapp: v.inapp, flag: 'gate', utm_source: 'tiktok' });
-        expect(taps[n].via).toBeUndefined();
-        await expect.poll(() => stopped.length, `${link}: the App Store page was asked for`).toBe(n + 1);
-        expect(stopped[n], `${link}: a navigation of this tab to the App Store page, with nothing added`).toEqual({ url: APP_STORE, navigation: true });
-        expect(page.url(), 'the test stopped it there, so the page stays').toBe(home);
-      }
-      expect(context.pages().length, 'no new tab or window').toBe(1);
-      expect(await page.evaluate(() => window.__taps), 'every tap row is sent with keepalive, so it outlives the page').toEqual(links.map(() => ({ button: 'app_store', keepalive: true })));
-      await expect(page.locator('#sheet')).toBeHidden();
-      expect(rowsOf(blobs, { event: 'email' }), 'no email row').toEqual([]);
-    });
+    }
 
     test('"Android" opens the sheet on its email step, the only one; a bad address shakes; a good one is sent with plan android and the done line carries the two free weeks; no seen row', async ({ page, harness }) => {
       const { blobs } = harness;

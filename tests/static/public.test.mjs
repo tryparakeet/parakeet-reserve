@@ -68,7 +68,7 @@ const BADGE_IMG = '<img src="/download-on-the-app-store.svg" width="120" height=
 const NOTE = 'Free for the first week on the yearly plan, then $29.99 a year. Monthly is $9.99, with no free week.';
 const JSON_LD = /<script type="application\/ld\+json">[\s\S]*?<\/script>/g;
 
-// The other links off the site: 'Recipes from' (SITE-10 §2.3; SITE-13), the eleven recipe sources that said yes to being
+// The other links off the site: 'Recipes from' (SITE-10 §2.3; SITE-13; SITE-18 §1), the twelve recipe sources that said yes to being
 // named on the site, in order of their dinners in the app, each a link to its own site that opens in a new tab.
 // Like Apple's, the page loads nothing from them.
 const SOURCES = [
@@ -81,6 +81,7 @@ const SOURCES = [
   ['USDA Team Nutrition', 'https://www.fna.usda.gov/tn'],
   ['Lentils.org', 'https://www.lentils.org/'],
   ['National Pork Board', 'https://www.pork.org/'],
+  ['Physicians Committee', 'https://www.pcrm.org/'],
   ['NutritionFacts.org', 'https://nutritionfacts.org/'],
   ['USA Pulses', 'https://usapulses.org/']
 ];
@@ -116,7 +117,7 @@ test('no vh, dvh or lvh unit anywhere in public/ (svh only)', () => {
   }
 });
 
-test('no external URL in public/ but the App Store page on the home (SITE-16), the one link to Apple on Support, the one to Apple\'s license on Terms (SITE-12 §1.3), the one to RevenueCat\'s data processing terms on Privacy (SITE-11 §1.4, SITE-12), the eleven recipe sources on the home, and the site\'s own address where search engines read it (SITE-14): no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
+test('no external URL in public/ but the App Store page on the home (SITE-16), the one link to Apple on Support, the one to Apple\'s license on Terms (SITE-12 §1.3), the one to RevenueCat\'s data processing terms on Privacy (SITE-11 §1.4, SITE-12), the twelve recipe sources on the home, and the site\'s own address where search engines read it (SITE-14): no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
   for (const f of textFiles) {
     let src = readFileSync(f, 'utf8');
     if (extname(f) === '.svg' || extname(f) === '.html' || extname(f) === '.xml') src = src.replace(/\sxmlns(:[a-z]+)?="[^"]*"/g, '');
@@ -472,8 +473,9 @@ test('privacy.html: the cookie, the retention, never shared or sold, deletion, t
 // The privacy page's part about the app (SITE-01 §4, Umyt's words, Nov 17), in the page's style: its heading
 // (P-393 makes each bold lead-in a heading over its part), the page's ’ for each apostrophe, after the page's own
 // parts and before Subscriptions. SITE-11 §1 brings it to BEACON.md §3, note by note and value by value, and
-// says the counts, not the app as a whole, never carry the phone's identifiers.
-const IN_THE_APP = 'The app counts what people do in it, so we can see what works and fix what doesn’t: the app opened, setup’s pages, a week built, a recipe opened, a dish looked up on its source or the web, the list opened and ticked, a price typed, a dinner marked cooked, a thumb, a swap, a dinner hidden, the grocery day, My Kitchen opened, an item marked gone or past its date, whether reminders are allowed, the paywall, the plans, the free week or a code’s free time, a paid plan started and a restore. Each count carries a random id the app makes when it’s installed, the time and the app’s version. Some also carry the store chain, the first three digits of the ZIP code, the household’s size, the diet, the budget, how many nights, the week’s estimated total, which dinners were picked, the plan, the week, night, dinner or grocery item a count is about, the screen that opened the paywall or the plans, the day the grocery day moved to, how many foods What’s left shows and, for a food marked gone, how many days it kept and had left. When you tell us your store, a food you skip or a way you cook is missing, we count the pick from our list, and for a store the first three digits of the ZIP code; nothing you type is sent. The counts never carry a name, an email, your exact location or full ZIP code, the phone’s identifiers, your notes, your own list items or the prices you type. Your notes, your lists and the prices you type stay on your phone. The counts are stored on Netlify, in the United States, and kept 2 years, then deleted.';
+// says the counts, not the app as a whole, never carry the phone's identifiers. SITE-18 §2 names the random id App ID,
+// as the app's Settings shows it.
+const IN_THE_APP = 'The app counts what people do in it, so we can see what works and fix what doesn’t: the app opened, setup’s pages, a week built, a recipe opened, a dish looked up on its source or the web, the list opened and ticked, a price typed, a dinner marked cooked, a thumb, a swap, a dinner hidden, the grocery day, My Kitchen opened, an item marked gone or past its date, whether reminders are allowed, the paywall, the plans, the free week or a code’s free time, a paid plan started and a restore. Each count carries the time, the app’s version and your App ID, a random id the app makes when it’s installed. Some also carry the store chain, the first three digits of the ZIP code, the household’s size, the diet, the budget, how many nights, the week’s estimated total, which dinners were picked, the plan, the week, night, dinner or grocery item a count is about, the screen that opened the paywall or the plans, the day the grocery day moved to, how many foods What’s left shows and, for a food marked gone, how many days it kept and had left. When you tell us your store, a food you skip or a way you cook is missing, we count the pick from our list, and for a store the first three digits of the ZIP code; nothing you type is sent. The counts never carry a name, an email, your exact location or full ZIP code, the phone’s identifiers, your notes, your own list items or the prices you type. Your notes, your lists and the prices you type stay on your phone. The counts are stored on Netlify, in the United States, and kept 2 years, then deleted.';
 
 // The part about subscriptions (SITE-11 §1.4, the brief's words, with the page's ’): after In the app., before
 // Deletion., its last words a link to RevenueCat's own privacy policy.
@@ -483,9 +485,9 @@ const SUBSCRIPTIONS = 'Apple takes the payment for a plan, and we never see your
 // Subscriptions. and before Deletion., with no tag inside.
 const OUTSIDE = 'Two outside services keep your data for us: Netlify, which stores the website’s counts and email addresses and the app’s counts, and RevenueCat, which keeps the purchase records. Each uses it to run its service for us, under its data processing terms with us, which protect it at least as well as this page does. Emails between you and us go through Gmail, Google’s email service, under Google’s own privacy policy.';
 
-// Deletion (SITE-11 §1.5, the main session's words with Umyt's yes, Dec 16): the support address, then how to have
-// the purchase record deleted at RevenueCat.
-const DELETION = 'Any address or id is deleted on request, at any time: support.parakeet@gmail.com. To have your purchase record deleted at RevenueCat, delete the app first, since it starts a new record whenever it opens, then send us the order ID from Apple’s receipt email. This doesn’t cancel your plan. You cancel it in your iPhone’s Settings.';
+// Deletion (SITE-11 §1.5, the main session's words with Umyt's yes, Dec 16): the support address, then the App ID
+// for the app's counts (SITE-18 §2), then how to have the purchase record deleted at RevenueCat.
+const DELETION = 'Any address or id is deleted on request, at any time: support.parakeet@gmail.com. For the app’s counts, send us your App ID. It’s at the bottom of the app’s Settings, and a tap copies it. To have your purchase record deleted at RevenueCat, delete the app first, since it starts a new record whenever it opens, then send us the order ID from Apple’s receipt email. This doesn’t cancel your plan. You cancel it in your iPhone’s Settings.';
 
 test('privacy.html: each part under its heading; the part about the app, word for word, after Where. and before Subscriptions.; Outside services. after Subscriptions. and before Deletion.', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
@@ -520,13 +522,14 @@ test('privacy.html: each part under its heading; the part about the app, word fo
 // for each apostrophe. Deletion keeps the support address as a link. SITE-11 §1: the date under the title, as Terms
 // has one, Subscriptions. after In the app., and Deletion's line on RevenueCat. SITE-12 §2: Outside services.
 // between Subscriptions. and Deletion., the date it was built, and Subscriptions.' last words on RevenueCat's
-// data processing terms (Umyt's answer 4). SITE-17 §2: Android's button is tapped on every device, and its date.
-test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, SITE-17\'s buttons, and SITE-16\'s launch-day words and date', () => {
+// data processing terms (Umyt's answer 4). SITE-17 §2: Android's button is tapped on every device, and its date. SITE-18 §2:
+// the App ID in In the app. and Deletion., and its date.
+test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, SITE-17\'s buttons, SITE-16\'s launch-day words, and SITE-18\'s App ID and date', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   assert.deepEqual([...main[1].matchAll(/<(h1|h2|p)(?: class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Privacy'],
-    ['p', 'Last updated: December 20, 2026.'],
+    ['p', 'Last updated: December 23, 2026.'],
     ['h2', 'What this page collects.'],
     ['p', 'A random id in a cookie named pk_v, kept 90 days, so one visitor is not counted twice. Event rows: the page viewed, which buttons were tapped (the App Store links and Android’s, and before launch Reserve, Yearly and Monthly), whether the plan price came into view before launch, seconds on the page, the utm tags in the link, the website the link was opened from, the device type, the browser’s identification string, and whether the page opened inside the TikTok, Instagram or Facebook app. An email address, only if one is typed in for Android.'],
     ['h2', 'Why.'],
@@ -547,7 +550,7 @@ test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE
     ['p', DELETION],
     ['p', 'Nothing is charged on this website. Plans are bought in the app, through Apple.']
   ]);
-  assert.match(main[1], /<p>Any address or id is deleted on request, at any time: <a href="mailto:support\.parakeet@gmail\.com">support\.parakeet@gmail\.com<\/a>\. To have your purchase record deleted at RevenueCat, [^<]*<\/p>/, 'Deletion: the address, a link, then RevenueCat\'s line with no tag');
+  assert.match(main[1], /<p>Any address or id is deleted on request, at any time: <a href="mailto:support\.parakeet@gmail\.com">support\.parakeet@gmail\.com<\/a>\. For the app’s counts, send us your App ID\. [^<]* To have your purchase record deleted at RevenueCat, [^<]*<\/p>/, 'Deletion: the address, a link, then the App ID\'s line and RevenueCat\'s with no tag');
   assert.doesNotMatch(main[1], /'/, 'no straight apostrophe: the boards\' ’');
   assert.doesNotMatch(main[1], /, and to send one email/, 'Why. in SITE-03\'s corrected wording, one "and" fewer');
 });
@@ -686,8 +689,8 @@ test('app.js: the endpoint, the cookie name, the transport, no http literal, no 
   for (const s of ['sendBeacon', 'keepalive', 'visibilitychange', 'pagehide', 'pageshow', 'IntersectionObserver', 'visualViewport']) {
     assert.ok(app.includes(s), `app.js uses ${s}`);
   }
-  // post() sends every row with keepalive: true. On a computer Apple's badge and "Get it for iPhone" leave
-  // the page at once, so keepalive is what keeps the app_store row (SITE-16).
+  // post() sends every row with keepalive: true. Apple's badge and "Get it for iPhone" leave the page at once, so
+  // where sendBeacon is missing or says no, keepalive is what keeps the app_store row (SITE-16, SITE-18 §3).
   const post = /function post\(body, attempt\) \{[\s\S]*?\n  \}\n/.exec(app);
   assert.ok(post, 'app.js has post()');
   const options = /win\.fetch\(ENDPOINT, \{([\s\S]*?)\n {6}\}\)/.exec(post[0]);
@@ -699,7 +702,7 @@ test('app.js: the endpoint, the cookie name, the transport, no http literal, no 
   assert.doesNotMatch(app, /'video'|'blocked'|'playing'/, 'hero B has no clip: no video row, no video state');
   assert.doesNotMatch(app, /via|'seen'|selectedPlan|holdButton|data-plan|'reserve'/, 'no plan, no Hold my spot, no seen and no Reserve: reservations closed on launch day (SITE-16)');
   assert.match(app, /send\('email', \{ email: v, plan: 'android' \}\)/, 'the email row carries Android\'s plan, the only one left');
-  assert.match(app, /send\('tap', \{ button: button \}\)/, 'every tap, the App Store links\' included, is sent before its action');
+  assert.match(app, /if \(button === 'app_store'\) beacon\('tap', \{ button: button \}\);\s*else send\('tap', \{ button: button \}\);[\s\S]*?openSheet\(\)/, 'every tap is sent once, before its action: an App Store link\'s the way the leave goes, Android\'s with send() (SITE-18 §3)');
   assert.doesNotMatch(app, /preventDefault\(\)[^\n]*\n[^\n]*app_store|app_store[^\n]*preventDefault|location\.(href|assign)|window\.open/, 'the App Store links stay plain links: the script never holds or redirects them');
   assert.match(app, /\.style\.setProperty\('--vvh'/, 'the sheet height follows the visual viewport');
   assert.match(app, /classList\.add\('in'\)/, 'the scroll fade adds .in');
@@ -918,13 +921,13 @@ const FAQ_ANDROID = {
 };
 const FAQ_RESERVE_ONLY = [0, 1];   // the cost, cancelling: hidden on an Android phone
 
-test('Recipes from (SITE-10 §2.3): after Prices and Recipes and before the questions, its label, then the eleven sources in order, each a link to its site in a new tab, with no image and no count, then the line that a name there is no endorsement (SITE-13)', () => {
+test('Recipes from (SITE-10 §2.3): after Prices and Recipes and before the questions, its label, then the twelve sources in order, each a link to its site in a new tab, with no image and no count, then the line that a name there is no endorsement (SITE-13)', () => {
   const m = /<div class="facts" data-reveal>[\s\S]*?<\/div>\s*<\/div>\s*<div class="sources" data-reveal>([\s\S]*?)<\/div>\s*<section class="faq" id="faq"/.exec(index);
   assert.ok(m, 'the tile, right after Prices and Recipes and before the questions');
   const tile = m[1];
   assert.match(tile, /^\s*<h2 class="label">Recipes from<\/h2>\s*<ul class="chips">/, 'its label, then the chips');
   const links = [...tile.matchAll(/<li><a ([^>]*)>([^<]*)<\/a><\/li>/g)];
-  assert.deepEqual(links.map((l) => textOf(l[2])), SOURCES.map(([name]) => name), 'the eleven names, in order');
+  assert.deepEqual(links.map((l) => textOf(l[2])), SOURCES.map(([name]) => name), 'the twelve names, in order');
   assert.deepEqual(links.map((l) => (/href="([^"]*)"/.exec(l[1]) || [])[1]), SOURCES.map(([, url]) => url), 'each one\'s link, in order');
   for (const l of links) {
     assert.match(l[1], /\brel="noopener"/, `${l[2]}: rel="noopener"`);

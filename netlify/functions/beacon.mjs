@@ -1,20 +1,33 @@
 // The funnel beacon's receiver and its read: one function, two routes (via netlify.toml rewrites). The contract is
 // parakeet-app's docs/BEACON.md; the briefs are its docs/SITE-01-BEACON.md and, for the leftovers notes and their
-// read, docs/SITE-05-LEFTOVERS-NOTES.md; for not_listed and its read, docs/SITE-09-THE-RECEIVER-TAKES-NOT-LISTED.md.
+// read, docs/SITE-05-LEFTOVERS-NOTES.md; for not_listed and its read, docs/SITE-09-THE-RECEIVER-TAKES-NOT-LISTED.md; for one write a batch, the copies
+// left at the door and the read by day, offer and version, docs/SITE-18-A-NAME-THE-APP-ID-AND-A-CLEARER-COUNT.md.
 //   POST /beacon                  the app's notes. The x-beacon-key header must be BEACON_KEY (401); a batch over 64 KB
 //                                 or 200 notes, an install that isn't a lowercase UUID or a build that isn't release or
 //                                 dev is turned away (400). Each note is checked against BEACON.md §3: a note with an
 //                                 unknown name or prop, a missing prop or a value §3 doesn't allow is dropped, never the
 //                                 batch, and so is one whose at is more than 90 days back or 1 day ahead. At most 2,000
-//                                 notes per install per UTC day are kept. A kept note is one raw row in the Blobs store
-//                                 "app-events", key day/hour/<ms>-<16 hex>-<name> of the time it arrived. Then 204.
+//                                 notes per install per UTC day are kept. A batch's kept notes are one value in the
+//                                 Blobs store "app-events", key day/hour/<ms>-<16 hex>-batch of the time it arrived:
+//                                 { install, build, version, received, notes: [{ name, at, props }, ...] }. Then 204.
+//                                 Before SITE-18 each note was a value of its own, key day/hour/<ms>-<16 hex>-<name>;
+//                                 the read takes both (rowsOf).
 //   GET  /admin/app?key=ADMIN_KEY BEACON.md §5's numbers from the release rows. An install first seen before LAUNCH_AT
 //                                 is a test install and stays under before_launch for good, rows after LAUNCH_AT
 //                                 included, as Gate 0 kept its prestart visitors (Umyt, Nov 17); while LAUNCH_AT is
 //                                 empty, every install is there. Dev rows are only counted.
 //
 // A row holds the install, the build, the version, the note's name, at and props, and the time it arrived: never an IP
-// address or a user agent. The daily cap's counters are in "app-caps" (key day/install).
+// address or a user agent.
+//
+// iOS often stops the app before it hears the 204, so it sends the batch again. The install's counter in "app-caps" (key
+// day/install) is { n, last }: the notes kept that day, for the cap, and a short hash of each note of its last batch
+// (noteHash: its name, at and props, and the build that sent it). A note whose hash is there is a copy: it is left out and not counted toward the
+// cap, and the answer is the same 204. While the day has no counter for the install, yesterday's is looked at, so a copy
+// sent across midnight is known. A copy that comes later than that is stored again, and counts once everywhere but in
+// by_name. The counter is written only once the batch is stored, so a note known here is always one that is kept, and
+// a note the cap turned away is never among them. It is written after the answer, with Netlify's waitUntil, the one
+// thing the handler takes from what Netlify passes beside the request.
 //
 // Closed hours are summed once into "app-summaries" (key day/hour), and a closed day's hours are folded into one
 // summary (key day/day), the way event.mjs keeps closed hours, so a read reads raw rows only for the hours still open.
@@ -43,11 +56,12 @@ export const DAILY_CAP = 2000; // notes kept per install per UTC day
 export const AT_BACK_MS = 90 * DAY;
 export const AT_AHEAD_MS = DAY;
 export const KEEP_YEARS = 2; // rows and summaries (BEACON.md §6)
-export const CAP_KEEP_DAYS = 2; // the daily counters: today and yesterday
+export const CAP_KEEP_DAYS = 2; // the daily counters: today and yesterday, which the copies need too
 // Version of the hour and day summaries: every change to what a summary keeps bumps it, and the summaries kept are
 // summed again from the rows. 2: the leftovers facts (SITE-05); a version-1 summary holds none, so its days are summed
-// again from their rows, which are kept 2 years.
-export const SUMMARY_VERSION = 2;
+// again from their rows, which are kept 2 years. 3: each offer's earliest trial_started and the latest version
+// (SITE-18 §5), summed again the same way.
+export const SUMMARY_VERSION = 3;
 
 const HOUR_GRACE_MS = 2 * MINUTE;
 const READ_CONCURRENCY = 32;
@@ -204,13 +218,13 @@ export function stateOfZip3(zip3) {
 }
 
 export function createHandler({ getStore = blobStore, env = process.env, now = Date.now, logger = console } = {}) {
-  async function handler(req) {
+  async function handler(req, context) {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '');
     const isRead = req.method === 'GET' || path.endsWith('/admin/app');
     try {
       if (isRead) return await read(req, url);
-      if (req.method === 'POST') return await receive(req);
+      if (req.method === 'POST') return await receive(req, context);
       if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: noStore() });
       return json({ error: 'method not allowed' }, 405, { Allow: 'POST' });
     } catch (err) {
@@ -221,7 +235,7 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
 
   /* ---------------- POST /beacon ---------------- */
 
-  async function receive(req) {
+  async function receive(req, context) {
     const expected = env.BEACON_KEY;
     if (!expected) return json({ error: 'BEACON_KEY is not set in the Netlify environment' }, 503);
     if (!safeEqual(req.headers.get('x-beacon-key') || '', expected)) return json({ error: 'unauthorized' }, 401);
@@ -252,28 +266,49 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     }
 
     let stored = 0;
+    let copies = 0;
     if (kept.length) {
       const caps = getStore({ name: CAPS_STORE, consistency: 'strong' });
-      const capKey = `${day}/${data.install}`;
-      const counted = await caps.get(capKey, { type: 'json' }).catch(() => null);
-      const used = counted && Number.isInteger(counted.n) && counted.n > 0 ? counted.n : 0;
-      const notes = kept.slice(0, Math.max(0, DAILY_CAP - used));
+      const { used, known } = await countedFor(caps, day, data.install);
+      const fresh = kept.filter((note) => !known.has(noteHash(note, data.build)));
+      copies = kept.length - fresh.length;
+      const notes = fresh.slice(0, Math.max(0, DAILY_CAP - used));
       if (notes.length) {
         const events = getStore({ name: EVENTS_STORE, consistency: 'strong' });
-        const { error } = await mapLimit(notes, WRITE_CONCURRENCY, (note) => events.setJSON(
-          `${day}/${hour}/${at}-${randomBytes(8).toString('hex')}-${note.name}`,
-          { install: data.install, build: data.build, version, name: note.name, at: note.at, props: note.props, received }
-        ));
-        if (error) throw error; // 500: the app keeps the batch and sends it again; a note stored twice counts once
-        await caps.setJSON(capKey, { n: used + notes.length });
+        // a write that fails is a 500: the app keeps the batch and sends it again
+        await events.setJSON(
+          `${day}/${hour}/${at}-${randomBytes(8).toString('hex')}-batch`,
+          { install: data.install, build: data.build, version, received, notes }
+        );
         stored = notes.length;
+        const turnedAway = new Set(fresh.slice(notes.length));
+        const last = kept.filter((note) => !turnedAway.has(note)).map((note) => noteHash(note, data.build));
+        const counting = caps.setJSON(`${day}/${data.install}`, { n: used + notes.length, last });
+        if (context && typeof context.waitUntil === 'function') {
+          // the answer doesn't wait for the counter; one that isn't written only lets a copy be stored again
+          context.waitUntil(counting.catch((err) => logger.error('beacon: the counter was not written', err)));
+        } else {
+          await counting;
+        }
       }
-      if (kept.length > notes.length) dropped.cap = kept.length - notes.length;
+      if (fresh.length > notes.length) dropped.cap = fresh.length - notes.length;
     }
     // Netlify's function log shows why notes were dropped (reasons, names and props, never a value), so a note the
     // app and this file disagree on is seen.
-    if (Object.keys(dropped).length) logger.log(`beacon: kept ${stored} of ${data.events.length} (${data.build}); dropped ${JSON.stringify(sorted(dropped))}`);
+    if (Object.keys(dropped).length) logger.log(`beacon: kept ${stored} of ${data.events.length} (${data.build})${copies ? `, ${copies} stored before` : ''}; dropped ${JSON.stringify(sorted(dropped))}`);
     return new Response(null, { status: 204, headers: noStore() });
+  }
+
+  // The install's counter for the day: how many of its notes are kept, and the hashes of its last batch's notes, which
+  // are yesterday's while the day has none. A counter that can't be read counts as none.
+  async function countedFor(caps, day, install) {
+    const get = (d) => caps.get(`${d}/${install}`, { type: 'json' }).catch(() => null);
+    const today = await get(day);
+    const from = today || await get(dayBefore(day));
+    return {
+      used: today && Number.isInteger(today.n) && today.n > 0 ? today.n : 0,
+      known: new Set(from && Array.isArray(from.last) ? from.last : [])
+    };
   }
 
   /* ---------------- GET /admin/app ---------------- */
@@ -362,15 +397,14 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     return s;
   }
 
-  // Reads rows with bounded concurrency, one retry per key, and the read's deadline; reports what it could not read.
+  // Reads the rows under each key (rowsOf) with bounded concurrency, one retry per key, and the read's deadline; reports what it could not read.
   async function readRows(store, keys, deadline) {
     const got = { rows: [], failed: 0, skipped: 0 };
     await mapLimit(keys, READ_CONCURRENCY, async (key) => {
       if (now() > deadline) { got.skipped += 1; return; }
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const row = await store.get(key, { type: 'json' });
-          if (row && typeof row === 'object') got.rows.push(row);
+          got.rows.push(...rowsOf(await store.get(key, { type: 'json' })));
           return;
         } catch (err) {
           if (attempt === 1) { logger.error('read failed', key, err); got.failed += 1; }
@@ -422,6 +456,21 @@ export function checkNote(raw, receivedMs) {
   return { note: { name, at: new Date(t).toISOString(), props } };
 }
 
+// A kept note's short hash, by which a copy of it is known: of its name, at and props as checkNote() gives them, so the
+// same note always has the same one, and of the build, so a release build's note is never left out for the same one a
+// dev build on that phone sent before it, whose row is only counted.
+export function noteHash(note, build) {
+  return createHash('sha256').update(JSON.stringify([build, note.name, note.at, note.props])).digest('hex').slice(0, 16);
+}
+
+// The rows a stored value holds: a batch's notes, each as the row it was before SITE-18, or a row stored on its own.
+export function rowsOf(value) {
+  if (!value || typeof value !== 'object') return [];
+  if (!Array.isArray(value.notes)) return [value];
+  const { install, build, version, received } = value;
+  return value.notes.filter((n) => n && typeof n === 'object').map(({ name, at, props }) => ({ install, build, version, name, at, props, received }));
+}
+
 // The log's word for a drop: the reason, the note's name and the prop, never a value; a name or a prop that is not a
 // plain word shows as "?".
 function dropReason(checked) {
@@ -456,7 +505,7 @@ export function newFacts() {
     hides: {}, // dinner -> [at, on], the last
     swaps: {}, // "at week night from to" -> from: each swap, once
     paywall: null, // the earliest paywall_seen
-    trial: null, // the earliest trial_started
+    trials: {}, // offer -> its earliest trial_started
     subscribed: null, // the earliest subscribed
     lists: {}, // week -> 1: each week with a list_opened
     ticks: {}, // week -> 1: each week with a list_tick
@@ -465,7 +514,8 @@ export function newFacts() {
     expired: {}, // "week item" -> 1: each item with a left_expired
     grocery: {}, // "at week" -> how: each grocery_day, once
     grocery_days: {}, // week -> [at, day], its last grocery_day
-    not_listed: {} // "screen pick" -> [at, zip3 or null], its last not_listed
+    not_listed: {}, // "screen pick" -> [at, zip3 or null], its last not_listed
+    version: null // ["at received", version], the latest note's: of two at the same time, the one that arrived later
   };
 }
 
@@ -489,6 +539,7 @@ function addFact(f, row) {
   const p = row.props && typeof row.props === 'object' ? row.props : {};
   f.seen = earliest(f.seen, typeof row.received === 'string' ? row.received : at);
   f.first = earliest(f.first, at);
+  f.version = later(f.version, [`${at} ${row.received}`, typeof row.version === 'string' ? row.version : '']);
   count(f.by_name, row.name);
   switch (row.name) {
     case 'open':
@@ -558,7 +609,7 @@ function addFact(f, row) {
       f.paywall = earliest(f.paywall, at);
       break;
     case 'trial_started':
-      f.trial = earliest(f.trial, at);
+      if (OFFERS.includes(p.offer)) f.trials[p.offer] = earliest(own(f.trials, p.offer), at);
       break;
     case 'subscribed':
       f.subscribed = earliest(f.subscribed, at);
@@ -575,10 +626,10 @@ function place(f, at, p) {
 }
 
 function mergeFacts(a, b) {
-  for (const k of ['seen', 'first', 'first_open', 'setup', 'list', 'paywall', 'trial', 'subscribed']) a[k] = earliest(a[k], b[k]);
-  for (const k of ['chain', 'zip3']) a[k] = later(a[k], b[k]);
+  for (const k of ['seen', 'first', 'first_open', 'setup', 'list', 'paywall', 'subscribed']) a[k] = earliest(a[k], b[k]);
+  for (const k of ['chain', 'zip3', 'version']) a[k] = later(a[k], b[k]);
   for (const [name, n] of Object.entries(b.by_name || {})) count(a.by_name, name, n);
-  for (const [page, at] of Object.entries(b.pages || {})) a.pages[page] = earliest(own(a.pages, page), at);
+  for (const map of ['pages', 'trials']) for (const [k, at] of Object.entries(b[map] || {})) a[map][k] = earliest(own(a[map], k), at);
   for (const [week, w] of Object.entries(b.weeks || {})) a.weeks[week] = mergeWeek(own(a.weeks, week), w);
   for (const map of ['cooked', 'thumbs', 'hides', 'grocery_days', 'not_listed']) for (const [k, x] of Object.entries(b[map] || {})) a[map][k] = later(own(a[map], k), x);
   for (const map of ['prices', 'swaps', 'lists', 'ticks', 'kitchen', 'expired', 'grocery']) for (const [k, x] of Object.entries(b[map] || {})) a[map][k] = x;
@@ -620,7 +671,8 @@ export function finalizeRead(summary, { launchAt = null, now = Date.now() } = {}
 }
 
 // §5's numbers for a group of installs. The funnel and the goals count from each install's first open: its open with
-// first: true, or its earliest note when that one never came. A goal over N days counts only the installs whose N
+// first: true, or its earliest note when that one never came; by_day counts each install once, on that open's day in
+// Dallas, whatever day a later step came. A goal over N days counts only the installs whose N
 // days are over; a week of weeks_built_by_week counts only the installs that have lived through it.
 export function numbers(installs, nowMs) {
   const byName = {};
@@ -638,7 +690,9 @@ export function numbers(installs, nowMs) {
   const funnel = {};
   const price14 = { reached: 0, of: 0 };
   const cooked7 = { reached: 0, of: 0 };
-  const paywall = { seen: 0, free_week_started: 0, subscribed: 0 };
+  const paywall = { seen: 0, free_week_started: 0, code_started: 0, subscribed: 0 };
+  const byDay = {};
+  const byVersion = {};
   const byWeek = Array.from({ length: 8 }, (_, i) => ({ week: i + 1, of: 0, built: 0, weeks: 0 }));
   const dinner = (id) => own(dinners, id) || (dinners[id] = { swapped_away: 0, hidden: 0, thumbs_down: 0 });
   const ticked = { ticked: 0, of: 0 };
@@ -674,10 +728,12 @@ export function numbers(installs, nowMs) {
     for (const [id, [, on]] of Object.entries(f.hides)) if (on) dinner(id).hidden += 1;
     for (const from of Object.values(f.swaps)) dinner(from).swapped_away += 1;
     if (f.paywall) paywall.seen += 1;
-    if (f.trial) paywall.free_week_started += 1;
+    if (f.trials.free_week) paywall.free_week_started += 1;
+    if (f.trials.code) paywall.code_started += 1;
     if (f.subscribed) paywall.subscribed += 1;
     addLeftovers(f, { ticked, kitchen, items, goneWithinADayByItem, expiredByItem, grocery, groceryDays });
     addNotListed(f, notListed, storesByState);
+    count(byVersion, (f.version && f.version[1]) || 'unknown');
 
     const open = Date.parse(f.first_open || f.first);
     if (!Number.isFinite(open)) continue;
@@ -690,6 +746,17 @@ export function numbers(installs, nowMs) {
     if (cookedOn.length) c.dinner_cooked += 1;
     if (weeks.length >= 2) c.second_week_built += 1;
     for (const page of Object.keys(f.pages)) count(c.onboarding_pages, page);
+
+    const day = dayInDallas(open);
+    const d = own(byDay, day) || (byDay[day] = { opened: 0, store_page: 0, setup_done: 0, week_built: 0, paywall_seen: 0, free_week: 0, code: 0, subscribed: 0 });
+    d.opened += 1;
+    if (own(f.pages, 'store')) d.store_page += 1;
+    if (f.setup) d.setup_done += 1;
+    if (weeks.length >= 1) d.week_built += 1;
+    if (f.paywall) d.paywall_seen += 1;
+    if (f.trials.free_week) d.free_week += 1;
+    if (f.trials.code) d.code += 1;
+    if (f.subscribed) d.subscribed += 1;
 
     if (nowMs - open >= 14 * DAY) {
       price14.of += 1;
@@ -725,6 +792,8 @@ export function numbers(installs, nowMs) {
       likes: sorted(likes)
     },
     funnel: cohorts,
+    by_day: sorted(byDay),
+    installs_by_version: byVersionOrder(byVersion),
     goals: {
       price_typed_within_14_days: { ...price14, rate: rate(price14.reached, price14.of) },
       dinner_cooked_within_7_days: { ...cooked7, rate: rate(cooked7.reached, cooked7.of) },
@@ -861,10 +930,21 @@ function isDay(v) {
   return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === v;
 }
 
+function dayBefore(day) {
+  return new Date(Date.parse(`${day}T00:00:00Z`) - DAY).toISOString().slice(0, 10);
+}
+
 // The Monday (UTC) of the week a time falls in: the funnel's cohorts.
 function mondayOf(ms) {
   const d = new Date(ms);
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7))).toISOString().slice(0, 10);
+}
+
+// The day a time falls on in Dallas (America/Chicago), its clock changes included: by_day's days.
+const DALLAS = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' });
+function dayInDallas(ms) {
+  const parts = Object.fromEntries(DALLAS.formatToParts(ms).map((p) => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
 function own(o, k) { return Object.hasOwn(o, k) ? o[k] : null; }
@@ -897,6 +977,14 @@ function sooner(a, b) {
 function byCount(o) {
   const out = {};
   for (const [k, n] of Object.entries(o).sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0))) out[k] = n;
+  return out;
+}
+
+// A count per app version, the oldest first (1.9.0 before 1.10.0), unknown last.
+function byVersionOrder(o) {
+  const out = {};
+  const old = (a, b) => (a === 'unknown') - (b === 'unknown') || a.localeCompare(b, 'en', { numeric: true });
+  for (const k of Object.keys(o).sort(old)) out[k] = o[k];
   return out;
 }
 

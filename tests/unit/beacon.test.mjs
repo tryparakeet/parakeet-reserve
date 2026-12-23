@@ -1,17 +1,22 @@
 // POST /beacon through beacon.mjs's createHandler(): the key, the batch's limits, the note-by-note check against
-// parakeet-app's docs/BEACON.md §3 (a bad note is dropped, never the batch), the at window, the stored row, the daily
-// cap, and that no stored row holds an IP address or a user agent.
+// parakeet-app's docs/BEACON.md §3 (a bad note is dropped, never the batch), the at window, the stored batch, the daily
+// cap, the copies left at the door (SITE-18 §4), and that no stored row holds an IP address or a user agent.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { MAX_BODY, MAX_NOTES, DAILY_CAP, NOTES } from '../../netlify/functions/beacon.mjs';
 import { createMemoryBlobs } from '../helpers/memory-blobs.mjs';
-import { createBeaconTest, send, sendOk, readApp, batch, note, installId, BEACON_KEY, T0 } from '../helpers/beacon.mjs';
+import { createBeaconTest, send, sendOk, readApp, batch, note, noteRows, netlifyContext, installId, BEACON_KEY, T0 } from '../helpers/beacon.mjs';
 import { DAY, HOUR } from '../helpers/http.mjs';
 
 const I = installId('receiver');
 const AT = '2026-10-25T11:59:00.000Z'; // a minute before T0, when the batches arrive
 const ROW_KEYS = ['at', 'build', 'install', 'name', 'props', 'received', 'version'];
+const BATCH_KEYS = ['build', 'install', 'notes', 'received', 'version'];
+
+// What the counter keeps of a note (SITE-18 §4.2): 16 hex of the SHA-256 of the build, its name, at and props.
+const hashOf = (n) => createHash('sha256').update(JSON.stringify(['release', n.name, n.at, n.props])).digest('hex').slice(0, 16);
 
 // One good note of each kind in BEACON.md §3.
 const GOOD = {
@@ -45,7 +50,7 @@ async function stored(body, opts) {
   const t = createBeaconTest(opts);
   const res = await send(t.handler, body);
   assert.equal(res.status, 204, await res.text());
-  return { ...t, rows: t.blobs.rows('app-events') };
+  return { ...t, rows: noteRows(t.blobs) };
 }
 
 async function turnedAway(body, status, error, sendOpts = {}, testOpts = {}) {
@@ -62,7 +67,7 @@ test('the test set covers every note of BEACON.md §3', () => {
   assert.deepEqual(Object.keys(GOOD).sort(), Object.keys(NOTES).sort());
 });
 
-test('a good batch: 204, no body, no-store; one row per note with the install, build, version, name, at, props and the time it arrived', async () => {
+test('a good batch: 204, no body, no-store; one value for the batch, with the install, build, version, the time it arrived and each note\'s name, at and props', async () => {
   const events = Object.entries(GOOD).map(([name, props]) => note(name, props, AT));
   const t = createBeaconTest();
   const res = await send(t.handler, batch(I, events, { version: '1.2.0' }));
@@ -71,7 +76,7 @@ test('a good batch: 204, no body, no-store; one row per note with the install, b
   assert.equal(res.headers.get('cache-control'), 'no-store');
   assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow');
   assert.equal(res.headers.get('set-cookie'), null, 'no cookie');
-  const rows = t.blobs.rows('app-events');
+  const rows = noteRows(t.blobs);
   assert.equal(rows.length, events.length);
   for (const row of rows) {
     assert.deepEqual(Object.keys(row).sort(), ROW_KEYS);
@@ -83,11 +88,15 @@ test('a good batch: 204, no body, no-store; one row per note with the install, b
     assert.deepEqual(row.props, GOOD[row.name], `${row.name} keeps its props as sent`);
   }
   assert.deepEqual(rows.map((r) => r.name).sort(), Object.keys(GOOD).sort());
-  assert.deepEqual(t.blobs.dump('app-caps'), { [`2026-10-25/${I}`]: { n: events.length } });
+  const batches = t.blobs.rows('app-events');
+  assert.equal(batches.length, 1, 'one write for the batch');
+  assert.deepEqual(Object.keys(batches[0]).sort(), BATCH_KEYS);
+  assert.deepEqual(batches[0].notes, events.map(({ name, at, props }) => ({ name, at, props })), 'the notes in the batch\'s order, each with its name, at and props only');
+  assert.deepEqual(t.blobs.dump('app-caps'), { [`2026-10-25/${I}`]: { n: events.length, last: events.map(hashOf) } }, 'the counter: how many, and a hash of each');
   assert.deepEqual(t.logs, [], 'nothing dropped, nothing logged');
 });
 
-test('the key is day/hour/<ms>-<16 hex>-<name> of the time the batch arrived; at is kept as UTC ISO 8601', async () => {
+test('the key is day/hour/<ms>-<16 hex>-batch of the time the batch arrived; at is kept as UTC ISO 8601', async () => {
   const t = createBeaconTest({ t0: '2026-10-24T23:59:59.500Z' });
   await sendOk(t.handler, batch(I, [note('open', { first: true }, '2026-10-24T18:59:00-05:00')]));
   t.clock.advance(HOUR);
@@ -95,10 +104,10 @@ test('the key is day/hour/<ms>-<16 hex>-<name> of the time the batch arrived; at
   const dump = t.blobs.dump('app-events');
   const keys = Object.keys(dump);
   const ms = Date.parse('2026-10-24T23:59:59.500Z');
-  assert.match(keys[0], new RegExp(`^2026-10-24/23/${ms}-[0-9a-f]{16}-open$`));
-  assert.match(keys[1], new RegExp(`^2026-10-25/00/${ms + HOUR}-[0-9a-f]{16}-list_opened$`));
-  assert.equal(dump[keys[0]].at, '2026-10-24T23:59:00.000Z', 'an offset is kept as the same instant in UTC');
-  assert.equal(dump[keys[1]].at, '2026-10-25T00:30:00.000Z');
+  assert.match(keys[0], new RegExp(`^2026-10-24/23/${ms}-[0-9a-f]{16}-batch$`));
+  assert.match(keys[1], new RegExp(`^2026-10-25/00/${ms + HOUR}-[0-9a-f]{16}-batch$`));
+  assert.equal(dump[keys[0]].notes[0].at, '2026-10-24T23:59:00.000Z', 'an offset is kept as the same instant in UTC');
+  assert.equal(dump[keys[1]].notes[0].at, '2026-10-25T00:30:00.000Z');
 });
 
 test('401 for a wrong or missing x-beacon-key, 503 while BEACON_KEY is not set; nothing stored', async () => {
@@ -119,7 +128,7 @@ test('400 for a body over 64 KB, by bytes; a body of exactly 64 KB is read', asy
   assert.equal(Buffer.byteLength(exact), MAX_BODY);
   const t = createBeaconTest();
   assert.equal((await send(t.handler, null, { raw: exact })).status, 204);
-  assert.equal(t.blobs.rows('app-events').length, 1);
+  assert.equal(noteRows(t.blobs).length, 1);
   await turnedAway(null, 400, 'too large', { raw: exact + ' ' });
   // 2-byte characters: under 64 K characters, over 64 KB
   const wide = JSON.stringify(batch(I, [note('open', { first: true }, AT)], { version: '1.0.0' })).slice(0, -1) + `,"pad":"${'é'.repeat(MAX_BODY / 2)}"}`;
@@ -131,7 +140,7 @@ test('400 for more than 200 notes; 200 are read', async () => {
   const events = (n) => Array.from({ length: n }, (_, i) => note('list_tick', { week: '2026-10-25' }, new Date(Date.parse(AT) - i * 1000).toISOString()));
   const t = createBeaconTest();
   await sendOk(t.handler, batch(I, events(MAX_NOTES)));
-  assert.equal(t.blobs.rows('app-events').length, MAX_NOTES);
+  assert.equal(noteRows(t.blobs).length, MAX_NOTES);
   await turnedAway(batch(I, events(MAX_NOTES + 1)), 400, 'too many notes');
 });
 
@@ -216,9 +225,9 @@ test('a note with an unknown name or prop, a missing prop or a value §3 does no
   const good = [note('open', { first: true }, AT), note('list_opened', { week: '2026-10-25' }, AT), note('week_built', W, AT)];
   const t = createBeaconTest();
   await sendOk(t.handler, batch(I, [...bad.slice(0, 20), good[0], ...bad.slice(20), good[1], good[2]]));
-  const rows = t.blobs.rows('app-events');
+  const rows = noteRows(t.blobs);
   assert.deepEqual(rows.map((r) => r.name).sort(), ['list_opened', 'open', 'week_built']);
-  assert.deepEqual(t.blobs.dump('app-caps'), { [`2026-10-25/${I}`]: { n: 3 } });
+  assert.deepEqual(t.blobs.dump('app-caps'), { [`2026-10-25/${I}`]: { n: 3, last: [good[0], good[1], good[2]].map(hashOf) } });
   // the log names the reasons, the notes and the props, never a value
   assert.equal(t.logs.length, 1);
   const [kind, line] = t.logs[0];
@@ -250,7 +259,7 @@ test('each leftovers note is kept with good props, at the edges of its ranges to
   const good = LEFTOVERS.map((name) => note(name, GOOD[name], AT));
   const t = createBeaconTest();
   await sendOk(t.handler, batch(I, [...good, ...edges]));
-  const rows = t.blobs.rows('app-events');
+  const rows = noteRows(t.blobs);
   assert.equal(rows.length, good.length + edges.length);
   const sent = [...good, ...edges].map((n) => JSON.stringify([n.name, n.props])).sort();
   assert.deepEqual(rows.map((r) => JSON.stringify([r.name, r.props])).sort(), sent, 'each kept with its props as sent');
@@ -292,7 +301,7 @@ test('a leftovers note with a missing prop, an unknown prop or a value outside i
     const t = createBeaconTest();
     const res = await send(t.handler, batch(I, [n, ...good]));
     assert.equal(res.status, 204, `${reason}: the batch is never turned away`);
-    assert.deepEqual(t.blobs.rows('app-events').map((r) => r.name).sort(), ['open', ...LEFTOVERS].sort(), `${reason}: the rest kept`);
+    assert.deepEqual(noteRows(t.blobs).map((r) => r.name).sort(), ['open', ...LEFTOVERS].sort(), `${reason}: the rest kept`);
     assert.deepEqual(t.logs, [['log', `beacon: kept ${good.length} of ${good.length + 1} (release); dropped ${JSON.stringify({ [reason]: 1 })}`]], JSON.stringify(n));
   }
   assert.equal(missing.length, 10, 'every prop of the four is required (3, 1, 4 and 2)');
@@ -304,7 +313,7 @@ test('see_dish is kept with where source and where web; a where not one of the t
   const others = [note('open', { first: true }, AT), note('recipe_opened', GOOD.recipe_opened, AT)];
   const t = createBeaconTest();
   await sendOk(t.handler, batch(I, [...kept, ...others]));
-  const rows = t.blobs.rows('app-events');
+  const rows = noteRows(t.blobs);
   assert.deepEqual(rows.map((r) => JSON.stringify([r.name, r.props])).sort(), [...kept, ...others].map((n) => JSON.stringify([n.name, n.props])).sort(), 'each kept with its props as sent');
   assert.deepEqual(t.logs, [], 'nothing dropped');
 
@@ -318,7 +327,7 @@ test('see_dish is kept with where source and where web; a where not one of the t
     const t2 = createBeaconTest();
     const res = await send(t2.handler, batch(I, [n, ...good]));
     assert.equal(res.status, 204, `${reason}: the batch is never turned away`);
-    assert.deepEqual(t2.blobs.rows('app-events').map((r) => r.name).sort(), good.map((g) => g.name).sort(), `${reason}: the rest kept`);
+    assert.deepEqual(noteRows(t2.blobs).map((r) => r.name).sort(), good.map((g) => g.name).sort(), `${reason}: the rest kept`);
     assert.deepEqual(t2.logs, [['log', `beacon: kept ${good.length} of ${good.length + 1} (release); dropped ${JSON.stringify({ [reason]: 1 })}`]], JSON.stringify(n));
   }
 });
@@ -338,7 +347,7 @@ test('not_listed is kept with a pick its screen takes, and a zip3 on a store not
   const others = [note('open', { first: true }, AT), note('onboarding_done', GOOD.onboarding_done, AT)];
   const t = createBeaconTest();
   await sendOk(t.handler, batch(I, [...kept, ...others]));
-  const rows = t.blobs.rows('app-events');
+  const rows = noteRows(t.blobs);
   assert.deepEqual(rows.map((r) => JSON.stringify([r.name, r.props])).sort(), [...kept, ...others].map((n) => JSON.stringify([n.name, n.props])).sort(), 'each kept with its props as sent');
   assert.deepEqual(t.logs, [], 'nothing dropped');
 
@@ -359,7 +368,7 @@ test('not_listed is kept with a pick its screen takes, and a zip3 on a store not
     const t2 = createBeaconTest();
     const res = await send(t2.handler, batch(I, [n, ...good]));
     assert.equal(res.status, 204, `${reason}: the batch is never turned away`);
-    assert.deepEqual(t2.blobs.rows('app-events').map((r) => r.name).sort(), good.map((g) => g.name).sort(), `${reason}: the rest kept`);
+    assert.deepEqual(noteRows(t2.blobs).map((r) => r.name).sort(), good.map((g) => g.name).sort(), `${reason}: the rest kept`);
     assert.deepEqual(t2.logs, [['log', `beacon: kept ${good.length} of ${good.length + 1} (release); dropped ${JSON.stringify({ [reason]: 1 })}`]], JSON.stringify(n));
   }
 });
@@ -377,7 +386,7 @@ test('a note at each of the eight new chains is kept, in all three notes that ca
   ];
   const t = createBeaconTest();
   await sendOk(t.handler, batch(I, [...added.flatMap(withChain), ...others.flatMap(withChain)]));
-  const rows = t.blobs.rows('app-events');
+  const rows = noteRows(t.blobs);
   assert.equal(rows.length, added.length * 3);
   for (const name of ['onboarding_done', 'week_built', 'price_typed']) {
     assert.deepEqual(rows.filter((r) => r.name === name).map((r) => r.props.chain).sort(), [...added].sort(), name);
@@ -394,8 +403,7 @@ test('open may leave first out; budget and zip3 may be null; nothing else is opt
     note('week_built', { ...GOOD.week_built, budget: null }, AT)
   ]));
   assert.equal(rows.length, 5);
-  // one batch's rows share their time; the random part of the key orders them, so they are compared sorted
-  assert.deepEqual(rows.filter((r) => r.name === 'open').map((r) => JSON.stringify(r.props)).sort(), ['{"first":false}', '{}', '{}']);
+  assert.deepEqual(rows.filter((r) => r.name === 'open').map((r) => JSON.stringify(r.props)), ['{}', '{}', '{"first":false}']);
 });
 
 test('at: ISO 8601 within 90 days back and 1 day ahead of the batch, else the note is dropped', async () => {
@@ -405,7 +413,7 @@ test('at: ISO 8601 within 90 days back and 1 day ahead of the batch, else the no
   const drop = [iso(t0 - 90 * DAY - 1), iso(t0 + DAY + 1), 'Oct 25 2026', '2026-10-25', '2026-10-25 11:00:00Z', '2026-02-30T00:00:00Z', 1793102400000, null, undefined];
   const t = createBeaconTest();
   await sendOk(t.handler, batch(I, [...keep, ...drop].map((at) => note('list_tick', { week: '2026-10-25' }, at))));
-  const ats = t.blobs.rows('app-events').map((r) => r.at).sort();
+  const ats = noteRows(t.blobs).map((r) => r.at).sort();
   assert.deepEqual(ats, [iso(t0 - 90 * DAY), '2026-10-25T11:00:00.123Z', '2026-10-25T12:00:00.000Z', '2026-10-25T12:00:00.000Z', iso(t0 + DAY)].sort());
   const dropped = JSON.parse(t.logs[0][1].replace(/^[^{]*/, ''));
   assert.deepEqual(dropped, { 'at:list_tick': 7, 'when:list_tick': 2 });
@@ -426,7 +434,7 @@ test('no stored row holds an IP address or a user agent, whatever the request ca
     const text = JSON.stringify(t.blobs.dump(store));
     for (const s of [IP, UA, 'CFNetwork', 'Dallas', 'eyJjaXR5', 'example.com']) assert.ok(!text.includes(s), `${store} holds ${s}`);
   }
-  for (const row of t.blobs.rows('app-events')) assert.deepEqual(Object.keys(row).sort(), ROW_KEYS);
+  for (const row of noteRows(t.blobs)) assert.deepEqual(Object.keys(row).sort(), ROW_KEYS);
   // and after a read, the summaries hold none either
   t.clock.advance(2 * DAY);
   assert.equal((await readApp(t.handler)).status, 200);
@@ -435,45 +443,230 @@ test('no stored row holds an IP address or a user agent, whatever the request ca
   for (const s of [IP, UA, 'CFNetwork']) assert.ok(!summaries.includes(s), `app-summaries holds ${s}`);
 });
 
+// n ticks no other call gave: each its own at, a second apart, going back from `from`.
+function ticker(from) {
+  let t = Date.parse(from);
+  return (n) => Array.from({ length: n }, () => note('list_tick', { week: '2026-10-25' }, new Date(t -= 1000).toISOString()));
+}
+
 test('the daily cap: 2,000 notes per install per UTC day are kept, the rest dropped with a 204; other installs and the next day are not touched', async () => {
   const t = createBeaconTest({ t0: '2026-10-25T08:00:00.000Z' });
-  const ticks = (n) => Array.from({ length: n }, () => note('list_tick', { week: '2026-10-25' }, '2026-10-25T07:00:00.000Z'));
+  const ticks = ticker('2026-10-25T07:00:00.000Z');
   for (let i = 0; i < 9; i++) await sendOk(t.handler, batch(I, ticks(200)));
   await sendOk(t.handler, batch(I, ticks(150)));
-  assert.equal(t.blobs.rows('app-events').length, 1950);
-  await sendOk(t.handler, batch(I, [note('open', { first: false }, '2026-10-25T07:00:00.000Z'), ...ticks(99)]));
-  const rows = t.blobs.rows('app-events');
+  assert.equal(noteRows(t.blobs).length, 1950);
+  const across = [note('open', { first: false }, '2026-10-25T07:00:00.000Z'), ...ticks(99)];
+  await sendOk(t.handler, batch(I, across));
+  const rows = noteRows(t.blobs);
   assert.equal(rows.length, DAILY_CAP, 'the first 50 of the batch were kept');
   assert.equal(rows.filter((r) => r.name === 'open').length, 1, 'in the batch\'s order');
   assert.match(t.logs.at(-1)[1], /^beacon: kept 50 of 100 \(release\); dropped \{"cap":50\}$/);
   await sendOk(t.handler, batch(I, ticks(10)));
-  assert.equal(t.blobs.rows('app-events').length, DAILY_CAP);
+  assert.equal(noteRows(t.blobs).length, DAILY_CAP);
   const other = installId('another');
-  await sendOk(t.handler, batch(other, ticks(10)));
-  assert.equal(t.blobs.rows('app-events').filter((r) => r.install === other).length, 10);
+  const others = ticks(10);
+  await sendOk(t.handler, batch(other, others));
+  assert.equal(noteRows(t.blobs).filter((r) => r.install === other).length, 10);
   t.clock.set('2026-10-26T00:00:00.000Z');
-  await sendOk(t.handler, batch(I, ticks(10)));
-  assert.equal(t.blobs.rows('app-events').filter((r) => r.install === I).length, DAILY_CAP + 10, 'a new UTC day, a new count');
+  const next = ticks(10);
+  await sendOk(t.handler, batch(I, next));
+  assert.equal(noteRows(t.blobs).filter((r) => r.install === I).length, DAILY_CAP + 10, 'a new UTC day, a new count');
   assert.deepEqual(t.blobs.dump('app-caps'), {
-    [`2026-10-25/${I}`]: { n: DAILY_CAP },
-    [`2026-10-25/${other}`]: { n: 10 },
-    [`2026-10-26/${I}`]: { n: 10 }
-  });
+    [`2026-10-25/${I}`]: { n: DAILY_CAP, last: across.slice(0, 50).map(hashOf) },
+    [`2026-10-25/${other}`]: { n: 10, last: others.map(hashOf) },
+    [`2026-10-26/${I}`]: { n: 10, last: next.map(hashOf) }
+  }, 'no hash of a note the cap turned away');
 });
 
-test('a write that fails is a 500 and the day\'s count is not raised, so the app sends the batch again', async () => {
+// The writes to the notes' and the counters' stores, and the reads, since the log was last emptied.
+function storeCalls(t) {
+  const n = (op, store) => t.blobs.log.filter((l) => l.op === op && l.store === store).length;
+  const out = { events: n('setJSON', 'app-events'), caps: n('setJSON', 'app-caps'), reads: n('get', 'app-caps'), all: t.blobs.log.length };
+  t.blobs.log.length = 0;
+  return out;
+}
+
+test('a batch of 200 is one write, whatever it holds: 4 store calls for the day\'s first, 3 after, and 1 for a copy', async () => {
+  const t = createBeaconTest();
+  const ticks = ticker(AT);
+  await sendOk(t.handler, batch(I, ticks(200)));
+  assert.deepEqual(storeCalls(t), { events: 1, caps: 1, reads: 2, all: 4 }, 'the day\'s first looks at yesterday\'s counter too');
+  const second = batch(I, ticks(200));
+  await sendOk(t.handler, second);
+  assert.deepEqual(storeCalls(t), { events: 1, caps: 1, reads: 1, all: 3 });
+  await sendOk(t.handler, second);
+  assert.deepEqual(storeCalls(t), { events: 0, caps: 0, reads: 1, all: 1 }, 'a copy writes nothing');
+  assert.equal(noteRows(t.blobs).length, 400);
+});
+
+test('the same batch sent twice is stored once, then again with new notes behind it only the new ones are; each answer a 204, and nothing logged', async () => {
+  const t = createBeaconTest();
+  const ticks = ticker(AT);
+  const first = [note('open', { first: true }, AT), note('week_built', GOOD.week_built, AT), ...ticks(3)];
+  const more = [...first, ...ticks(2)];
+  const most = [...more, note('list_opened', { week: '2026-10-25' }, AT)];
+  const res = [];
+  for (const events of [first, first, more, more, most]) {
+    res.push((await send(t.handler, batch(I, events))).status);
+    t.clock.advance(20 * 1000);
+  }
+  assert.deepEqual(res, [204, 204, 204, 204, 204]);
+  assert.deepEqual(t.blobs.rows('app-events').map((b) => b.notes.length), [5, 2, 1], 'the first, then the new notes alone');
+  assert.deepEqual(noteRows(t.blobs).map(({ name, at, props }) => ({ name, at, props })), most, 'every note, once');
+  assert.deepEqual(t.blobs.dump('app-caps'), { [`2026-10-25/${I}`]: { n: most.length, last: most.map(hashOf) } }, 'the count holds no copy; the hashes are the last batch\'s, its copies among them');
+  assert.deepEqual(t.logs, []);
+});
+
+test('a note is a copy only when its name, at and props are all the same, for the same install', async () => {
+  const t = createBeaconTest();
+  const thumb = (dinner, mark, at) => note('thumb', { dinner, mark }, at);
+  await sendOk(t.handler, batch(I, [thumb('bean_chili', 'up', AT)]));
+  const near = [thumb('bean_chili', 'none', AT), thumb('chicken_tacos', 'up', AT), thumb('bean_chili', 'up', '2026-10-25T11:59:00.001Z'), note('hide', { dinner: 'bean_chili', on: true }, AT)];
+  await sendOk(t.handler, batch(I, [thumb('bean_chili', 'up', AT), ...near]));
+  assert.equal(noteRows(t.blobs).length, 1 + near.length);
+  await sendOk(t.handler, batch(installId('another'), [thumb('bean_chili', 'up', AT)]));
+  assert.equal(noteRows(t.blobs).length, 2 + near.length, 'another install\'s is its own');
+  // the same instant written another way, and its props in another order, are the same note
+  await sendOk(t.handler, batch(installId('another'), [note('thumb', { mark: 'up', dinner: 'bean_chili' }, '2026-10-25T06:59:00-05:00')]));
+  assert.equal(noteRows(t.blobs).length, 2 + near.length);
+});
+
+test('a release build\'s note is no copy of the same one a dev build on that phone sent: it is stored, once', async () => {
+  const t = createBeaconTest();
+  const events = [note('open', { first: true }, AT), note('trial_started', { plan: 'yearly', offer: 'free_week' }, AT)];
+  for (const build of ['dev', 'dev', 'release', 'release']) {
+    await sendOk(t.handler, batch(I, events, { build }));
+    t.clock.advance(1000); // the key begins with the time, so the batches read back in order
+  }
+  assert.deepEqual(noteRows(t.blobs).map((r) => `${r.build} ${r.name}`), ['dev open', 'dev trial_started', 'release open', 'release trial_started']);
+});
+
+test('a copy sent across midnight UTC is known by yesterday\'s counter; the new notes behind it start the new day\'s; a copy that comes days later is stored again', async () => {
+  const t = createBeaconTest({ t0: '2026-10-25T23:59:58.000Z' });
+  const ticks = ticker(AT);
+  const first = ticks(4);
+  await sendOk(t.handler, batch(I, first));
+  t.clock.set('2026-10-26T00:00:03.000Z');
+  await sendOk(t.handler, batch(I, first));
+  assert.equal(noteRows(t.blobs).length, 4, 'a copy, whole');
+  assert.deepEqual(Object.keys(t.blobs.dump('app-caps')), [`2026-10-25/${I}`], 'nothing kept, so no counter for the new day');
+  const more = [...first, ...ticks(2)];
+  await sendOk(t.handler, batch(I, more));
+  assert.equal(noteRows(t.blobs).length, 6);
+  assert.deepEqual(t.blobs.dump('app-caps')[`2026-10-26/${I}`], { n: 2, last: more.map(hashOf) }, 'only the new ones count toward the new day');
+  await sendOk(t.handler, batch(I, more));
+  assert.equal(noteRows(t.blobs).length, 6, 'and now by today\'s own');
+  t.clock.set('2026-10-28T00:00:00.000Z');
+  await sendOk(t.handler, batch(I, more));
+  assert.equal(noteRows(t.blobs).length, 12, 'two days on, no counter is looked at: stored again');
+});
+
+test('the cap with copies in the batch: a copy takes no room, and a note the cap turned away is no copy the next day', async () => {
+  const t = createBeaconTest({ t0: '2026-10-25T23:00:00.000Z' });
+  const ticks = ticker('2026-10-25T07:00:00.000Z');
+  for (let i = 0; i < 9; i++) await sendOk(t.handler, batch(I, ticks(200)));
+  const last = ticks(100);
+  await sendOk(t.handler, batch(I, last)); // 1,900
+  const news = ticks(100);
+  await sendOk(t.handler, batch(I, [...last, ...news])); // the 100 copies take no room: 2,000
+  assert.equal(noteRows(t.blobs).length, DAILY_CAP);
+  assert.equal(t.blobs.dump('app-caps')[`2026-10-25/${I}`].n, DAILY_CAP);
+  assert.deepEqual(t.logs, [], 'nothing was turned away');
+
+  const u = createBeaconTest({ t0: '2026-10-25T23:00:00.000Z' });
+  const base = ticks(195);
+  await u.blobs.getStore({ name: 'app-caps' }).setJSON(`2026-10-25/${I}`, { n: DAILY_CAP - 197 }); // a counter from before SITE-18
+  await sendOk(u.handler, batch(I, base)); // 1,998
+  const five = ticks(5);
+  await sendOk(u.handler, batch(I, [...base, ...five]));
+  assert.equal(noteRows(u.blobs).length, 197, 'two of the five fit');
+  assert.deepEqual(u.logs.at(-1), ['log', 'beacon: kept 2 of 200 (release), 195 stored before; dropped {"cap":3}']);
+  u.clock.set('2026-10-26T00:00:01.000Z');
+  await sendOk(u.handler, batch(I, [...base, ...five]));
+  assert.equal(noteRows(u.blobs).length, 200, 'the other three, on the new day');
+  assert.deepEqual(noteRows(u.blobs).slice(-3).map((r) => r.at), five.slice(2).map((n) => n.at));
+});
+
+test('a write that fails is a 500 and the day\'s count is not raised, so the app sends the batch again, and then it is stored whole', async () => {
   const blobs = createMemoryBlobs();
+  let down = true;
   const getStore = (opts) => {
     const store = blobs.getStore(opts);
     if (opts.name !== 'app-events') return store;
-    return { ...store, setJSON: async () => { throw new Error('blobs down'); } };
+    return { ...store, setJSON: async (...args) => { if (down) throw new Error('blobs down'); return store.setJSON(...args); } };
   };
   const t = createBeaconTest({ blobs: { ...blobs, getStore } });
-  const res = await send(t.handler, batch(I, [note('open', { first: true }, AT)]));
-  assert.equal(res.status, 500);
-  assert.deepEqual(await res.json(), { error: 'internal error' });
-  assert.equal(blobs.rows('app-caps').length, 0);
-  assert.equal(t.logs[0][0], 'error');
+  const events = [note('open', { first: true }, AT), note('list_opened', { week: '2026-10-25' }, AT)];
+  const { context, waiting } = netlifyContext();
+  for (const opts of [{}, { context }]) {
+    const res = await send(t.handler, batch(I, events), opts);
+    assert.equal(res.status, 500);
+    assert.deepEqual(await res.json(), { error: 'internal error' });
+    assert.equal(blobs.rows('app-caps').length, 0);
+    assert.equal(t.logs.at(-1)[0], 'error');
+  }
+  assert.equal(waiting.length, 0, 'nothing left for after a 500');
+  down = false;
+  await sendOk(t.handler, batch(I, events));
+  assert.equal(noteRows(t.blobs).length, 2, 'none was taken for a copy');
+});
+
+test('a counter that can\'t be read counts as none: the batch is stored, a note at worst twice, never lost', async () => {
+  const t = createBeaconTest();
+  const events = ticker(AT)(3);
+  await sendOk(t.handler, batch(I, events));
+  t.blobs.failing.add(`app-caps:2026-10-25/${I}`);
+  t.blobs.failing.add(`app-caps:2026-10-24/${I}`);
+  await sendOk(t.handler, batch(I, events));
+  assert.equal(noteRows(t.blobs).length, 6);
+  t.blobs.failing.clear();
+  for (const broken of [{ n: 3, last: 'x' }, { n: 'x' }, [], 7]) {
+    await t.blobs.getStore({ name: 'app-caps' }).setJSON(`2026-10-25/${I}`, broken);
+    const before = noteRows(t.blobs).length;
+    await sendOk(t.handler, batch(I, events));
+    assert.equal(noteRows(t.blobs).length, before + 3, JSON.stringify(broken));
+  }
+});
+
+test('with Netlify\'s waitUntil the answer comes once the batch is stored, before the counter is written; a counter that isn\'t written is logged and loses nothing', async () => {
+  const blobs = createMemoryBlobs();
+  let release;
+  let fail = false;
+  const getStore = (opts) => {
+    const store = blobs.getStore(opts);
+    if (opts.name !== 'app-caps') return store;
+    return { ...store, setJSON: async (...args) => {
+      await new Promise((r) => { release = r; });
+      if (fail) throw new Error('caps down');
+      return store.setJSON(...args);
+    } };
+  };
+  const t = createBeaconTest({ blobs: { ...blobs, getStore } });
+  const ticks = ticker(AT);
+  const first = ticks(3);
+  const one = netlifyContext();
+  assert.equal((await send(t.handler, batch(I, first), { context: one.context })).status, 204);
+  assert.equal(noteRows(blobs).length, 3, 'stored before the answer');
+  assert.equal(blobs.rows('app-caps').length, 0, 'the counter is still to come');
+  assert.equal(one.waiting.length, 1);
+  release();
+  await Promise.all(one.waiting);
+  assert.deepEqual(blobs.dump('app-caps'), { [`2026-10-25/${I}`]: { n: 3, last: first.map(hashOf) } });
+
+  fail = true;
+  const two = netlifyContext();
+  const more = [...first, ...ticks(1)];
+  assert.equal((await send(t.handler, batch(I, more), { context: two.context })).status, 204);
+  release();
+  await Promise.all(two.waiting); // settled, never thrown after the answer
+  assert.match(t.logs.at(-1).join(' '), /^error beacon: the counter was not written Error: caps down$/);
+  assert.equal(noteRows(blobs).length, 4);
+  fail = false;
+  const three = netlifyContext();
+  assert.equal((await send(t.handler, batch(I, more), { context: three.context })).status, 204);
+  release();
+  await Promise.all(three.waiting);
+  assert.equal(noteRows(blobs).length, 5, 'the note its counter missed is stored twice; it counts once in the read');
 });
 
 test('methods: OPTIONS 204; PUT and DELETE 405 with Allow: POST; a GET is the read and needs the admin key', async () => {
