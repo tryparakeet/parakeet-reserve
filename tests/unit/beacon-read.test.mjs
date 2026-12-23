@@ -42,10 +42,12 @@ const EMPTY_GROUP = {
     states: { count: 0, by_state: {}, unmatched: 0 }, likes: {}
   },
   funnel: {},
+  by_day: {},
+  installs_by_version: {},
   goals: {
     price_typed_within_14_days: { reached: 0, of: 0, rate: 0 },
     dinner_cooked_within_7_days: { reached: 0, of: 0, rate: 0 },
-    paywall: { seen: 0, free_week_started: 0, subscribed: 0 },
+    paywall: { seen: 0, free_week_started: 0, code_started: 0, subscribed: 0 },
     weeks_built_by_week: [1, 2, 3, 4, 5, 6, 7, 8].map((week) => ({ week, of: 0, built: 0, weeks: 0 })),
     installs_by_chain: byChain(),
     dinners: {}
@@ -228,9 +230,18 @@ test('every number of BEACON.md §5 on the scripted launch', async () => {
     '2026-11-09': { opened: 2, setup_done: 1, week_built: 2, list_opened: 0, dinner_cooked: 1, second_week_built: 1, onboarding_pages: {} },
     '2026-11-16': { opened: 1, setup_done: 1, week_built: 0, list_opened: 0, dinner_cooked: 0, second_week_built: 0, onboarding_pages: {} }
   });
+  const day = (counts) => ({ opened: 1, store_page: 0, setup_done: 0, week_built: 0, paywall_seen: 0, free_week: 0, code: 0, subscribed: 0, ...counts });
+  assert.deepEqual(g.by_day, {
+    '2026-11-02': day({ store_page: 1, setup_done: 1, week_built: 1, paywall_seen: 1, free_week: 1 }), // A, its paywall that evening
+    '2026-11-04': day(), // B
+    '2026-11-09': day({ setup_done: 1, week_built: 1, subscribed: 1 }), // C, subscribed three days later
+    '2026-11-10': day({ week_built: 1 }), // D, by its earliest note
+    '2026-11-16': day({ setup_done: 1 }) // E
+  });
+  assert.deepEqual(g.installs_by_version, { '1.0.0': 5 });
   assert.deepEqual(g.goals.price_typed_within_14_days, { reached: 1, of: 2, rate: 0.5 }, 'A and B are 14 days in; A typed a price');
   assert.deepEqual(g.goals.dinner_cooked_within_7_days, { reached: 2, of: 4, rate: 0.5 }, 'A, B, C and D are 7 days in; A and D cooked');
-  assert.deepEqual(g.goals.paywall, { seen: 1, free_week_started: 1, subscribed: 1 });
+  assert.deepEqual(g.goals.paywall, { seen: 1, free_week_started: 1, code_started: 0, subscribed: 1 });
   assert.deepEqual(g.goals.weeks_built_by_week.slice(0, 3), [
     { week: 1, of: 4, built: 3, weeks: 4 }, // A 1, C 2, D 1; E's first week isn't over
     { week: 2, of: 2, built: 1, weeks: 1 }, // A's next week; C and D aren't 14 days in
@@ -512,7 +523,7 @@ test('the leftovers are in before_launch while LAUNCH_AT is empty, as testers co
 });
 
 test('a kept version-1 summary holds no leftovers facts, so its day is summed again from its rows', async () => {
-  assert.equal(SUMMARY_VERSION, 2);
+  assert.equal(SUMMARY_VERSION, 3);
   const t = createBeaconTest({ env: { LAUNCH_AT } });
   await leftoversScenario(t);
   const first = await readJson(t.handler);
@@ -537,7 +548,7 @@ test('a kept version-1 summary holds no leftovers facts, so its day is summed ag
   assert.ok(t.blobs.log.some((l) => l.store === 'app-events' && l.op === 'get'), 'the rows are read again');
   assert.deepEqual({ ...again, generated: null }, { ...first, generated: null });
   assert.deepEqual(again.launch.leftovers, SCENARIO_LEFTOVERS);
-  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 2, 'kept again as version 2');
+  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 3, 'kept again as version 3');
 });
 
 test('leftovers facts merge in any order, and the same rows twice change nothing', () => {
@@ -611,8 +622,8 @@ test('what people don\'t see: installs per pick on each screen, each install onc
   assert.deepEqual(out.dev, { rows: 3, installs: 1, by_name: { not_listed: 3 } }, 'the simulator\'s picks are only counted');
 });
 
-test('a kept version-2 summary from before not_listed holds none of its facts, and reads as none', () => {
-  assert.equal(SUMMARY_VERSION, 2);
+test('a kept summary from before not_listed holds none of its facts, and reads as none', () => {
+  assert.equal(SUMMARY_VERSION, 3);
   const I = installId('before-not-listed');
   const s = newSummary('2026-11-03', '15');
   addRow(s, { install: I, build: 'release', version: '1.0.0', name: 'open', at: '2026-11-03T15:00:00.000Z', props: { first: true }, received: '2026-11-03T15:05:00.000Z' });
@@ -638,4 +649,151 @@ test('not_listed facts merge in any order, and the same rows twice change nothin
   assert.deepEqual(read(sum(rows)), expected);
   assert.deepEqual(read(mergeSummary(mergeSummary(newSummary(), sum(rows.slice(2))), sum(rows.slice(0, 2)))), expected);
   assert.deepEqual(read(mergeSummary(sum(rows), sum(rows))), expected);
+});
+
+// SITE-18 §5: the read by day, by offer and by version.
+const dayOf = (counts) => ({ opened: 0, store_page: 0, setup_done: 0, week_built: 0, paywall_seen: 0, free_week: 0, code: 0, subscribed: 0, ...counts });
+const trial = (offer) => ['trial_started', { plan: 'yearly', offer }];
+
+test('by_day: the day in Dallas of the first open, on both sides of its midnight and across both clock changes, oldest first', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT: '2026-10-01T00:00:00-05:00' } });
+  // Dallas leaves daylight time on Sun Nov 1, 2026 and goes back to it on Sun Mar 14, 2027: midnight is 05:00 UTC, then
+  // 06:00, then 05:00 again. The later opens are sent first, so the order is the read's own.
+  const opens = [
+    ['2027-03-15T05:00:00.000Z', '2027-03-15'], ['2027-03-15T04:59:59.999Z', '2027-03-14'], ['2027-03-14T06:00:00.000Z', '2027-03-14'], ['2027-03-14T05:59:59.999Z', '2027-03-13'],
+    ['2026-11-02T06:00:00.000Z', '2026-11-02'], ['2026-11-02T05:59:59.999Z', '2026-11-01'], ['2026-11-01T05:00:00.000Z', '2026-11-01'], ['2026-11-01T04:59:59.999Z', '2026-10-31']
+  ];
+  for (const [iso] of opens) await sendAt(t, iso, installId(`day-${iso}`), [openFirst]);
+  t.clock.set('2027-03-20T12:00:00.000Z');
+  const { by_day: byDay } = (await readJson(t.handler)).launch;
+  assert.deepEqual(byDay, {
+    '2026-10-31': dayOf({ opened: 1 }), '2026-11-01': dayOf({ opened: 2 }), '2026-11-02': dayOf({ opened: 1 }),
+    '2027-03-13': dayOf({ opened: 1 }), '2027-03-14': dayOf({ opened: 2 }), '2027-03-15': dayOf({ opened: 1 })
+  });
+  assert.deepEqual(Object.keys(byDay), [...new Set(opens.map(([, day]) => day))].sort(), 'oldest first; a day with no first open isn\'t listed');
+});
+
+test('by_day counts an install once, on its first day, whatever day a later step came; without an open with first: true, by its earliest note', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  const I = installId('by-day-I'), J = installId('by-day-J');
+  const page = (p) => ['onboarding_page', { page: p }];
+  await sendAt(t, '2026-11-04T03:00:00.000Z', I, [openFirst, page('zip'), page('store')]); // Tue Nov 3, 9 pm in Dallas
+  await sendAt(t, '2026-11-05T15:00:00.000Z', I, [page('store'), setup(), week('2026-11-05', 'first', 60)]);
+  await sendAt(t, '2026-11-06T15:00:00.000Z', I, [['open', { first: false }], week('2026-11-06', 'next', 61), ['paywall_seen', { from: 'home' }], ['paywall_seen', { from: 'home' }], trial('free_week')]);
+  await sendAt(t, '2026-11-13T15:00:00.000Z', I, [['subscribed', { plan: 'yearly' }]]);
+  await sendAt(t, '2026-11-05T12:00:00.000Z', J, [page('zip'), ['open', { first: false }]]);
+  await sendAt(t, '2026-11-07T12:00:00.000Z', J, [setup()]);
+  // K's first open tells its day, not a note dated the day before it
+  const K = installId('by-day-K');
+  await sendAt(t, '2026-11-09T15:00:00.000Z', K, [page('zip')]);
+  await sendAt(t, '2026-11-10T15:00:00.000Z', K, [openFirst]);
+  t.clock.set(NOW);
+  const g = (await readJson(t.handler)).launch;
+  assert.deepEqual(g.by_day, {
+    '2026-11-10': dayOf({ opened: 1 }),
+    '2026-11-03': dayOf({ opened: 1, store_page: 1, setup_done: 1, week_built: 1, paywall_seen: 1, free_week: 1, subscribed: 1 }),
+    '2026-11-05': dayOf({ opened: 1, setup_done: 1 })
+  });
+});
+
+test('a free week and a code: each counted by its own offer; an install with both counts in both, however often each came', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  const free = installId('offer-free'), code = installId('offer-code'), both = installId('offer-both'), none = installId('offer-none');
+  await sendAt(t, '2026-11-03T15:00:00.000Z', free, [openFirst, trial('free_week')]);
+  await sendAt(t, '2026-11-03T16:00:00.000Z', code, [openFirst, trial('code')]);
+  await sendAt(t, '2026-11-03T17:00:00.000Z', both, [openFirst, trial('code')]);
+  await sendAt(t, '2026-11-09T17:00:00.000Z', both, [trial('free_week')]);
+  await sendAt(t, '2026-11-10T17:00:00.000Z', both, [trial('code')]);
+  await sendAt(t, '2026-11-03T18:00:00.000Z', none, [openFirst]);
+  t.clock.set(NOW);
+  const g = (await readJson(t.handler)).launch;
+  assert.deepEqual(g.goals.paywall, { seen: 0, free_week_started: 2, code_started: 2, subscribed: 0 });
+  assert.deepEqual(g.by_day, { '2026-11-03': dayOf({ opened: 4, free_week: 2, code: 2 }) });
+});
+
+test('installs_by_version: the version of each install\'s latest note, so one that updates moves; oldest version first; none is unknown', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  const at = (iso, label, version, notes = [['open', { first: false }]]) => sendAt(t, iso, installId(label), notes, { version });
+  await at('2026-11-03T15:00:00.000Z', 'stays', '1.0.1', [openFirst]);
+  await at('2026-11-03T15:00:00.000Z', 'updates', '1.0.1', [openFirst]);
+  await at('2026-11-05T15:00:00.000Z', 'updates', '1.1.1');
+  // another updates within one hour, so one hour's rows hold both versions
+  await at('2026-11-05T15:00:00.000Z', 'updates-soon', '1.0.1', [openFirst]);
+  await at('2026-11-05T15:20:00.000Z', 'updates-soon', '1.1.1');
+  await at('2026-11-05T15:00:00.000Z', 'ten', '1.10.0');
+  await at('2026-11-05T15:00:00.000Z', 'nine', '1.9.0');
+  await at('2026-11-05T15:00:00.000Z', 'none', 'not a version');
+  // an old note of the updated install, arriving late from before the update: its latest note is still 1.1.1's
+  t.clock.set('2026-11-08T15:00:00.000Z');
+  await sendOk(t.handler, batch(installId('updates'), [note('list_opened', { week: '2026-11-02' }, '2026-11-04T10:00:00.000Z')], { version: '1.0.1' }));
+  // one note stored under 1.9.0, then again days later under 1.10.0: the later one tells
+  await sendAt(t, '2026-11-05T16:00:00.000Z', installId('same-note'), [openFirst], { version: '1.9.0' });
+  t.clock.set('2026-11-09T15:00:00.000Z');
+  await sendOk(t.handler, batch(installId('same-note'), [note(...openFirst, '2026-11-05T16:00:00.000Z')], { version: '1.10.0' }));
+  await sendAt(t, '2026-11-05T15:00:00.000Z', installId('simulator-version'), [openFirst], { version: '9.9.9', build: 'dev' });
+  t.clock.set(NOW);
+  const g = (await readJson(t.handler)).launch;
+  assert.deepEqual(g.installs_by_version, { '1.0.1': 1, '1.1.1': 2, '1.9.0': 1, '1.10.0': 2, unknown: 1 });
+  assert.deepEqual(Object.keys(g.installs_by_version), ['1.0.1', '1.1.1', '1.9.0', '1.10.0', 'unknown']);
+  assert.equal(Object.values(g.installs_by_version).reduce((a, b) => a + b, 0), g.installs);
+});
+
+test('the three new parts are in before_launch too, and merge in any order', async () => {
+  const t = createBeaconTest(); // LAUNCH_AT empty: every install is there
+  const I = installId('before');
+  await sendAt(t, '2026-11-03T15:00:00.000Z', I, [openFirst, trial('code')], { version: '1.0.1' });
+  await sendAt(t, '2026-11-04T15:00:00.000Z', I, [trial('free_week')], { version: '1.1.1' });
+  t.clock.set(NOW);
+  const out = await readJson(t.handler);
+  assert.deepEqual(out.launch, EMPTY_GROUP);
+  assert.deepEqual(out.before_launch.by_day, { '2026-11-03': dayOf({ opened: 1, free_week: 1, code: 1 }) });
+  assert.deepEqual(out.before_launch.installs_by_version, { '1.1.1': 1 });
+  const rows = noteRows(t.blobs);
+  const sum = (list) => { const s = newSummary(); for (const r of list) addRow(s, r); return s; };
+  const read = (s) => ({ ...finalizeRead(s, { launchAt: null, now: Date.parse(NOW) }).before_launch, rows: 0, by_name: {} });
+  const whole = read(sum(rows));
+  assert.deepEqual(read(mergeSummary(sum(rows.slice(0, 1)), sum(rows.slice(1)))), whole);
+  assert.deepEqual(read(mergeSummary(sum(rows.slice(1)), JSON.parse(JSON.stringify(sum(rows.slice(0, 1)))))), whole);
+  assert.deepEqual(read(mergeSummary(sum(rows), sum([...rows].reverse()))), whole, 'the same rows twice change nothing');
+});
+
+test('the summaries version 2 kept are summed again from their rows, so the new parts count the old days too', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  await launchScenario(t);
+  await asOld(t.blobs);
+  const first = await said(t);
+  const store = t.blobs.getStore({ name: 'app-summaries' });
+  for (const [key, s] of Object.entries(t.blobs.dump('app-summaries'))) {
+    const installs = Object.fromEntries(Object.entries(s.installs).map(([id, { trials, version, ...f }]) => [id, { ...f, trial: trials.free_week || null }]));
+    await store.setJSON(key, { ...s, v: 2, installs });
+  }
+  assert.deepEqual(await said(t), first);
+  assert.equal(first.launch.goals.paywall.free_week_started, 1);
+  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 3);
+});
+
+test('the first read after the deploy, with 6,200 rows stored the old way: it may run out of time, and the next one finishes', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  // 6,200 rows over 12 days, as one install a day's hour; one busy hour holds 1,000
+  let left = 6200;
+  for (let h = 0; left > 0; h++) {
+    const received = new Date(Date.parse('2026-11-08T00:00:00.000Z') + h * HOUR + 10 * MINUTE).toISOString();
+    const n = Math.min(left, h === 100 ? 1000 : 20);
+    await storeOld(t.blobs, { install: installId(`many-${h}`), build: 'release', version: '1.0.1', received, notes: Array.from({ length: n }, (_, i) => note('list_tick', { week: '2026-11-08' }, new Date(Date.parse(received) - i * 1000).toISOString())) });
+    left -= n;
+  }
+  t.clock.set(NOW);
+  // each stored row costs 2 ms of the read's 8 seconds: about 4,000 fit in one read
+  const getStore = (opts) => {
+    const store = t.blobs.getStore(opts);
+    return { ...store, get: async (...args) => { t.clock.advance(2); return store.get(...args); } };
+  };
+  const { createHandler } = await import('../../netlify/functions/beacon.mjs');
+  const handler = createHandler({ getStore, env: t.env, now: t.clock.now, logger: { log() {}, error() {} } });
+  const one = await readJson(handler);
+  assert.equal(one.partial, true);
+  const two = await readJson(handler);
+  assert.equal(two.partial, false);
+  assert.deepEqual(two.pending, []);
+  assert.equal(two.launch.by_name.list_tick, 6200);
 });

@@ -59,8 +59,9 @@ export const KEEP_YEARS = 2; // rows and summaries (BEACON.md §6)
 export const CAP_KEEP_DAYS = 2; // the daily counters: today and yesterday, which the copies need too
 // Version of the hour and day summaries: every change to what a summary keeps bumps it, and the summaries kept are
 // summed again from the rows. 2: the leftovers facts (SITE-05); a version-1 summary holds none, so its days are summed
-// again from their rows, which are kept 2 years.
-export const SUMMARY_VERSION = 2;
+// again from their rows, which are kept 2 years. 3: each offer's earliest trial_started and the latest version
+// (SITE-18 §5), summed again the same way.
+export const SUMMARY_VERSION = 3;
 
 const HOUR_GRACE_MS = 2 * MINUTE;
 const READ_CONCURRENCY = 32;
@@ -504,7 +505,7 @@ export function newFacts() {
     hides: {}, // dinner -> [at, on], the last
     swaps: {}, // "at week night from to" -> from: each swap, once
     paywall: null, // the earliest paywall_seen
-    trial: null, // the earliest trial_started
+    trials: {}, // offer -> its earliest trial_started
     subscribed: null, // the earliest subscribed
     lists: {}, // week -> 1: each week with a list_opened
     ticks: {}, // week -> 1: each week with a list_tick
@@ -513,7 +514,8 @@ export function newFacts() {
     expired: {}, // "week item" -> 1: each item with a left_expired
     grocery: {}, // "at week" -> how: each grocery_day, once
     grocery_days: {}, // week -> [at, day], its last grocery_day
-    not_listed: {} // "screen pick" -> [at, zip3 or null], its last not_listed
+    not_listed: {}, // "screen pick" -> [at, zip3 or null], its last not_listed
+    version: null // ["at received", version], the latest note's: of two at the same time, the one that arrived later
   };
 }
 
@@ -537,6 +539,7 @@ function addFact(f, row) {
   const p = row.props && typeof row.props === 'object' ? row.props : {};
   f.seen = earliest(f.seen, typeof row.received === 'string' ? row.received : at);
   f.first = earliest(f.first, at);
+  f.version = later(f.version, [`${at} ${row.received}`, typeof row.version === 'string' ? row.version : '']);
   count(f.by_name, row.name);
   switch (row.name) {
     case 'open':
@@ -606,7 +609,7 @@ function addFact(f, row) {
       f.paywall = earliest(f.paywall, at);
       break;
     case 'trial_started':
-      f.trial = earliest(f.trial, at);
+      if (OFFERS.includes(p.offer)) f.trials[p.offer] = earliest(own(f.trials, p.offer), at);
       break;
     case 'subscribed':
       f.subscribed = earliest(f.subscribed, at);
@@ -623,10 +626,10 @@ function place(f, at, p) {
 }
 
 function mergeFacts(a, b) {
-  for (const k of ['seen', 'first', 'first_open', 'setup', 'list', 'paywall', 'trial', 'subscribed']) a[k] = earliest(a[k], b[k]);
-  for (const k of ['chain', 'zip3']) a[k] = later(a[k], b[k]);
+  for (const k of ['seen', 'first', 'first_open', 'setup', 'list', 'paywall', 'subscribed']) a[k] = earliest(a[k], b[k]);
+  for (const k of ['chain', 'zip3', 'version']) a[k] = later(a[k], b[k]);
   for (const [name, n] of Object.entries(b.by_name || {})) count(a.by_name, name, n);
-  for (const [page, at] of Object.entries(b.pages || {})) a.pages[page] = earliest(own(a.pages, page), at);
+  for (const map of ['pages', 'trials']) for (const [k, at] of Object.entries(b[map] || {})) a[map][k] = earliest(own(a[map], k), at);
   for (const [week, w] of Object.entries(b.weeks || {})) a.weeks[week] = mergeWeek(own(a.weeks, week), w);
   for (const map of ['cooked', 'thumbs', 'hides', 'grocery_days', 'not_listed']) for (const [k, x] of Object.entries(b[map] || {})) a[map][k] = later(own(a[map], k), x);
   for (const map of ['prices', 'swaps', 'lists', 'ticks', 'kitchen', 'expired', 'grocery']) for (const [k, x] of Object.entries(b[map] || {})) a[map][k] = x;
@@ -668,7 +671,8 @@ export function finalizeRead(summary, { launchAt = null, now = Date.now() } = {}
 }
 
 // §5's numbers for a group of installs. The funnel and the goals count from each install's first open: its open with
-// first: true, or its earliest note when that one never came. A goal over N days counts only the installs whose N
+// first: true, or its earliest note when that one never came; by_day counts each install once, on that open's day in
+// Dallas, whatever day a later step came. A goal over N days counts only the installs whose N
 // days are over; a week of weeks_built_by_week counts only the installs that have lived through it.
 export function numbers(installs, nowMs) {
   const byName = {};
@@ -686,7 +690,9 @@ export function numbers(installs, nowMs) {
   const funnel = {};
   const price14 = { reached: 0, of: 0 };
   const cooked7 = { reached: 0, of: 0 };
-  const paywall = { seen: 0, free_week_started: 0, subscribed: 0 };
+  const paywall = { seen: 0, free_week_started: 0, code_started: 0, subscribed: 0 };
+  const byDay = {};
+  const byVersion = {};
   const byWeek = Array.from({ length: 8 }, (_, i) => ({ week: i + 1, of: 0, built: 0, weeks: 0 }));
   const dinner = (id) => own(dinners, id) || (dinners[id] = { swapped_away: 0, hidden: 0, thumbs_down: 0 });
   const ticked = { ticked: 0, of: 0 };
@@ -722,10 +728,12 @@ export function numbers(installs, nowMs) {
     for (const [id, [, on]] of Object.entries(f.hides)) if (on) dinner(id).hidden += 1;
     for (const from of Object.values(f.swaps)) dinner(from).swapped_away += 1;
     if (f.paywall) paywall.seen += 1;
-    if (f.trial) paywall.free_week_started += 1;
+    if (f.trials.free_week) paywall.free_week_started += 1;
+    if (f.trials.code) paywall.code_started += 1;
     if (f.subscribed) paywall.subscribed += 1;
     addLeftovers(f, { ticked, kitchen, items, goneWithinADayByItem, expiredByItem, grocery, groceryDays });
     addNotListed(f, notListed, storesByState);
+    count(byVersion, (f.version && f.version[1]) || 'unknown');
 
     const open = Date.parse(f.first_open || f.first);
     if (!Number.isFinite(open)) continue;
@@ -738,6 +746,17 @@ export function numbers(installs, nowMs) {
     if (cookedOn.length) c.dinner_cooked += 1;
     if (weeks.length >= 2) c.second_week_built += 1;
     for (const page of Object.keys(f.pages)) count(c.onboarding_pages, page);
+
+    const day = dayInDallas(open);
+    const d = own(byDay, day) || (byDay[day] = { opened: 0, store_page: 0, setup_done: 0, week_built: 0, paywall_seen: 0, free_week: 0, code: 0, subscribed: 0 });
+    d.opened += 1;
+    if (own(f.pages, 'store')) d.store_page += 1;
+    if (f.setup) d.setup_done += 1;
+    if (weeks.length >= 1) d.week_built += 1;
+    if (f.paywall) d.paywall_seen += 1;
+    if (f.trials.free_week) d.free_week += 1;
+    if (f.trials.code) d.code += 1;
+    if (f.subscribed) d.subscribed += 1;
 
     if (nowMs - open >= 14 * DAY) {
       price14.of += 1;
@@ -773,6 +792,8 @@ export function numbers(installs, nowMs) {
       likes: sorted(likes)
     },
     funnel: cohorts,
+    by_day: sorted(byDay),
+    installs_by_version: byVersionOrder(byVersion),
     goals: {
       price_typed_within_14_days: { ...price14, rate: rate(price14.reached, price14.of) },
       dinner_cooked_within_7_days: { ...cooked7, rate: rate(cooked7.reached, cooked7.of) },
@@ -919,6 +940,13 @@ function mondayOf(ms) {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7))).toISOString().slice(0, 10);
 }
 
+// The day a time falls on in Dallas (America/Chicago), its clock changes included: by_day's days.
+const DALLAS = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' });
+function dayInDallas(ms) {
+  const parts = Object.fromEntries(DALLAS.formatToParts(ms).map((p) => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 function own(o, k) { return Object.hasOwn(o, k) ? o[k] : null; }
 
 function count(o, k, n = 1) { o[k] = (own(o, k) || 0) + n; }
@@ -949,6 +977,14 @@ function sooner(a, b) {
 function byCount(o) {
   const out = {};
   for (const [k, n] of Object.entries(o).sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0))) out[k] = n;
+  return out;
+}
+
+// A count per app version, the oldest first (1.9.0 before 1.10.0), unknown last.
+function byVersionOrder(o) {
+  const out = {};
+  const old = (a, b) => (a === 'unknown') - (b === 'unknown') || a.localeCompare(b, 'en', { numeric: true });
+  for (const k of Object.keys(o).sort(old)) out[k] = o[k];
   return out;
 }
 
