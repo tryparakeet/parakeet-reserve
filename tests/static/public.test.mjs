@@ -528,14 +528,14 @@ test('privacy.html: each part under its heading; the part about the app, word fo
 // the App ID in In the app. and Deletion., and its date. SITE-20 §4: what's shared and the kind of phone, in In the app.
 // SITE-22 §6: how long the cookie stays, the screen's size, whether a program runs the browser, the totals that stay, and
 // its date, the day of the merge.
-test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, SITE-17\'s buttons, SITE-16\'s launch-day words, SITE-18\'s App ID, SITE-20\'s shares and kind of phone, and SITE-22\'s cookie, screen, totals and date', () => {
+test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, SITE-17\'s buttons, SITE-16\'s launch-day words, SITE-18\'s App ID, SITE-20\'s shares and kind of phone, and SITE-22\'s cookie, times, screen, address, totals and date', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   assert.deepEqual([...main[1].matchAll(/<(h1|h2|p)(?: class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Privacy'],
     ['p', 'Last updated: December 24, 2026.'],
     ['h2', 'What this page collects.'],
-    ['p', 'A random id in a cookie named pk_v, kept until 90 days after your last visit, so one visitor is not counted twice. Event rows: the page viewed, which buttons were tapped (the App Store links and Android’s, and before launch Reserve, Yearly and Monthly), whether the plan price came into view before launch, seconds on the page, the utm tags in the link, the website the link was opened from, the device type, the screen’s size, the browser’s identification string, whether the browser says a program is running it, and whether the page opened inside the TikTok, Instagram or Facebook app. An email address, only if one is typed in for Android.'],
+    ['p', 'A random id in a cookie named pk_v, kept until 90 days after your last visit, so one visitor is not counted twice. Event rows, each with its time: the page viewed, which buttons were tapped (the App Store links and Android’s, and before launch Reserve, Yearly and Monthly), whether the plan price came into view before launch, seconds on the page, the utm tags in the link, the website the link was opened from, the device type, the screen’s size, the browser’s identification string, whether the browser says a program is running it, and whether the page opened inside the TikTok, Instagram or Facebook app. An email address, only if one is typed in for Android, with the day it came and the source in its link.'],
     ['h2', 'Why.'],
     ['p', 'To count how many visitors from our videos go to the App Store (and before launch, how many picked a plan), to check the page works inside the apps, and to write to people who asked for Android.'],
     ['h2', 'What is not collected.'],
