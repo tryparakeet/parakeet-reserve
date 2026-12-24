@@ -244,20 +244,12 @@ test('the scripted week read on Oct 31 with no day params', async () => {
   assert.equal(out.days[1].sources.tiktok.uniques, 3);
   assert.equal(out.days[1].sources.tiktok.plan_taps, 2);
 
-  // the email table: EMAIL_COLUMNS only, with the plan, oldest first
-  assert.equal(out.emails.length, 2);
-  for (const e of out.emails) for (const k of Object.keys(e)) assert.ok(EMAIL_COLUMNS.includes(k), `email column ${k}`);
-  assert.equal(out.emails[0].email, 'a@example.com');
-  assert.equal(out.emails[0].plan, 'yearly');
-  assert.equal(out.emails[0].vid, A);
-  assert.equal(out.emails[0].flag, 'gate');
-  assert.equal(out.emails[0].utm_content, 'sat24');
-  assert.equal(out.emails[0].inapp, 'tiktok');
-  assert.equal(out.emails[1].email, 'e@example.com');
-  assert.equal(out.emails[1].plan, 'monthly');
-  assert.equal(out.emails[1].utm_source, 'typed');
-  assert.equal(out.emails[0].ts, undefined);
-  assert.equal(out.emails[0].ref, undefined);
+  // the email table: the day, the address, its source and the plan, and nothing else (SITE-22 §2), oldest first
+  assert.deepEqual(EMAIL_COLUMNS, ['day', 'email', 'utm_source', 'plan']);
+  assert.deepEqual(out.emails, [
+    { day: '2026-10-24', email: 'a@example.com', utm_source: 'tiktok', plan: 'yearly' },
+    { day: '2026-10-25', email: 'e@example.com', utm_source: 'typed', plan: 'monthly' }
+  ]);
 });
 
 test('day, from and to limit the days; the pre-start exclusion still comes from every earlier day', async () => {
@@ -311,7 +303,7 @@ test('the closed hours are cached with v and gs; the open hour never is', async 
   assert.equal(blobs.dump('summaries')['2026-10-30/23'].rows, 2);
 });
 
-test('a second read serves the cached hours: no row reads but the email keys, no listing of those hours', async () => {
+test('a second read serves the cached hours: no row reads but the email keys, and only the hours with an email are listed', async () => {
   const { handler, clock, blobs } = await scriptedWeek();
   clock.set(READ_AT);
   const first = await read(handler);
@@ -323,8 +315,8 @@ test('a second read serves the cached hours: no row reads but the email keys, no
   const gets = blobs.log.filter((e) => e.store === 'events' && e.op === 'get');
   assert.ok(gets.length > 0, 'the email table still reads its rows');
   for (const g of gets) assert.ok(g.key.endsWith('-email'), `read of a non-email key ${g.key}`);
-  const lists = blobs.log.filter((e) => e.store === 'events' && e.op === 'list' && !e.directories);
-  for (const l of lists) assert.ok(!/^\d{4}-\d{2}-\d{2}\/\d{2}\/$/.test(l.prefix), `listed an hour prefix ${l.prefix}`);
+  const lists = blobs.log.filter((e) => e.store === 'events' && e.op === 'list' && !e.directories).map((e) => e.prefix);
+  assert.deepEqual(lists.sort(), ['2026-10-24/06/', '2026-10-25/10/']);
   assert.equal(blobs.log.filter((e) => e.store === 'summaries' && e.op === 'setJSON').length, 0, 'nothing re-cached');
   assert.equal(blobs.log.filter((e) => e.store === 'summaries' && e.op === 'get').length, 5);
 });
@@ -492,9 +484,8 @@ test('the emails table: EMAIL_COLUMNS with plan, as JSON and CSV', async () => {
   const lines = (await res.text()).slice(0, -2).split('\r\n');
   assert.equal(lines[0], EMAIL_COLUMNS.join(','));
   assert.equal(lines.length, 3);
-  assert.ok(lines[1].startsWith('2026-10-24T06:00:00.000Z,a@example.com,'));
-  assert.ok(lines[1].endsWith(',yearly'));
-  assert.ok(lines[2].endsWith(',monthly'));
+  assert.equal(lines[1], '2026-10-24,a@example.com,tiktok,yearly');
+  assert.equal(lines[2], '2026-10-25,e@example.com,typed,monthly');
   const answers = await read(handler, { table: 'answers' });
   assert.equal(answers.answers, undefined, 'no answers table any more');
   assert.equal(answers.version, 10, 'an unknown table is the summary');
@@ -577,20 +568,12 @@ test('an Android phone: its tap and its email are counted apart from the reserve
   // the email table, JSON and CSV: the Android address with plan android
   const table = await read(handler, { table: 'emails' });
   assert.equal(table.emails.length, 3);
-  const androidRows = table.emails.filter((e) => e.plan === 'android');
-  assert.equal(androidRows.length, 1);
-  for (const e of androidRows) {
-    assert.equal(e.email, 'g@example.com');
-    assert.equal(e.vid, G);
-    assert.equal(e.device, 'android');
-    assert.equal(e.utm_content, 'tue27');
-  }
+  assert.deepEqual(table.emails.filter((e) => e.plan === 'android'), [{ day: '2026-10-27', email: 'g@example.com', utm_source: 'tiktok', plan: 'android' }]);
   const res = await adminGet(handler, { table: 'emails', format: 'csv' });
   const rows = (await res.text()).slice(0, -2).split('\r\n');
   assert.equal(rows[0], EMAIL_COLUMNS.join(','));
   assert.equal(rows.length, 4);
-  assert.ok(rows[3].startsWith('2026-10-27T09:00:00.000Z,g@example.com,'));
-  assert.ok(rows[3].endsWith(',android'));
+  assert.equal(rows[3], '2026-10-27,g@example.com,tiktok,android');
 });
 
 test('SITE-22 §1: an address left for Android is on the list once, as it first came, however often, from whatever visitor and in whatever capitals it was sent; reservations are listed as they came', async () => {
@@ -605,7 +588,7 @@ test('SITE-22 §1: an address left for Android is on the list once, as it first 
   await left('three', 'ana+2@example.com', 'android', 'instagram');
   await left('four', 'ana@example.com', 'yearly', 'typed');
   await left('four', 'ana@example.com', 'yearly', 'typed');
-  const want = [['Ana@Example.com', 'android', 'tiktok'], ['ana+2@example.com', 'android', 'instagram'], ['ana@example.com', 'yearly', 'typed'], ['ana@example.com', 'yearly', 'typed']];
+  const want = [['ana+2@example.com', 'android', 'instagram'], ['ana@example.com', 'yearly', 'typed'], ['ana@example.com', 'yearly', 'typed'], ['Ana@Example.com', 'android', 'tiktok']];
   const table = await read(handler, { table: 'emails' });
   assert.deepEqual(table.emails.map((e) => [e.email, e.plan, e.utm_source]), want);
   const out = await read(handler);
@@ -615,7 +598,7 @@ test('SITE-22 §1: an address left for Android is on the list once, as it first 
   assert.equal(csvText.trim().split('\r\n').length, 1 + want.length);
 });
 
-test('SITE-17: an iPhone\'s and a computer\'s "Android" tap and address are read as an Android phone\'s, apart from the reserves; the email table keeps each device', async () => {
+test('SITE-17: an iPhone\'s and a computer\'s "Android" tap and address are read as an Android phone\'s, apart from the reserves; their rows keep each device', async () => {
   const { handler, clock } = await scriptedWeek();
   const I = vid('week-I'), M = vid('week-M');
   const send = async (body) => assert.equal((await post(handler, body)).status, 204);
@@ -625,8 +608,7 @@ test('SITE-17: an iPhone\'s and a computer\'s "Android" tap and address are read
   await send({ event: 'pageview', vid: I, ...TT('tue27'), ...ios, ua: REAL_UAS.tiktok_ios, scr: '390x844' });
   await send({ event: 'tap', vid: I, ...TT('tue27'), ...ios, button: 'android' });
   await send({ event: 'email', vid: I, ...TT('tue27'), ...ios, email: 'i@example.com', plan: 'android' });
-  // M: a computer from the typed link, a minute later (the email table is in received order); "Android" in the
-  // header, then the address
+  // M: a computer from the typed link, a minute later; "Android" in the header, then the address
   clock.set('2026-10-27T09:01:00.000Z');
   const mac = { device: 'other', inapp: 'none' };
   await send({ event: 'pageview', vid: M, ...TYPED, ...mac, ua: COMPUTER_UAS.safari_mac, scr: '1440x900' });
@@ -658,8 +640,9 @@ test('SITE-17: an iPhone\'s and a computer\'s "Android" tap and address are read
   assert.equal(blended.device.android, 1, 'the device count: B\'s pageview only');
 
   const table = await read(handler, { table: 'emails' });
-  const androidRows = table.emails.filter((e) => e.plan === 'android');
-  assert.deepEqual(androidRows.map((e) => [e.email, e.device, e.inapp]), [['i@example.com', 'ios', 'tiktok'], ['m@example.com', 'other', 'none']]);
+  assert.deepEqual(table.emails.filter((e) => e.plan === 'android').map((e) => [e.email, e.utm_source]), [['i@example.com', 'tiktok'], ['m@example.com', 'typed']]);
+  const raw = await read(handler, { table: 'raw', day: '2026-10-27' });
+  assert.deepEqual(raw.rows.filter((r) => r.event === 'email').map((r) => [r.email, r.device, r.inapp]), [['i@example.com', 'ios', 'tiktok'], ['m@example.com', 'other', 'none']]);
 });
 
 test('SITE-16: the badge\'s and "Get it for iPhone"\'s app_store taps from an iPhone and a computer are read in their own columns; the reserve, plan and Android counts are as before', async () => {

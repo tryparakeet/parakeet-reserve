@@ -5,10 +5,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHandler } from '../../netlify/functions/beacon-delete.mjs';
 import { createHandler as createBeacon } from '../../netlify/functions/beacon.mjs';
 import { createBeaconTest, sendOk, readApp, readJson, batch, note, noteRows, storeOld, installId, ADMIN_KEY, BEACON_KEY } from '../helpers/beacon.mjs';
-import { ORIGIN, MINUTE } from '../helpers/http.mjs';
+import { deleter, address, open, post, parse, find, press, erase, AGAIN } from '../helpers/delete-page.mjs';
+import { MINUTE } from '../helpers/http.mjs';
 
 const LAUNCH_AT = '2026-12-01T00:00:00-06:00';
 const NOW = '2026-12-23T18:30:00.000Z';
@@ -18,39 +18,6 @@ const STORES = ['app-events', 'app-summaries', 'app-caps'];
 
 const DELETED = (n) => `Deleted: ${n}. If they still have the app, it keeps counting from now on.`;
 const NOTHING = 'Nothing is kept for this App ID.';
-const AGAIN = (button) => `Not finished yet. Press ${button} again.`;
-
-// The page's handler over a beacon test's stores and clock, or over `getStore` and `now`; its log lines are in `logs`.
-function deleter(t, { getStore = t.blobs.getStore, now = t.clock.now, env = t.env } = {}) {
-  const logs = [];
-  const keep = (...args) => logs.push(args.map((a) => (a instanceof Error ? a.stack : String(a))).join(' '));
-  const strong = (opts) => { assert.equal(opts.consistency, 'strong'); return getStore(opts); };
-  return { handler: createHandler({ getStore: strong, env, now, logger: { log: keep, error: keep } }), logs };
-}
-
-function address({ key = ADMIN_KEY, ...more } = {}) {
-  const url = new URL(`${ORIGIN}/admin/app/delete`);
-  if (key !== null) url.searchParams.set('key', key);
-  for (const [k, v] of Object.entries(more)) url.searchParams.set(k, v);
-  return url;
-}
-
-const open = (d, params) => d.handler(new Request(address(params)));
-const post = (d, fields, params) => d.handler(new Request(address(params), { method: 'POST', body: new URLSearchParams(fields) }));
-
-// A page as { status, words, fields, button }: its sentences, and what pressing its button sends.
-async function parse(res) {
-  const html = await res.text();
-  const plain = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n));
-  const fields = Object.fromEntries([...html.matchAll(/<input[^>]* name="([^"]+)"[^>]* value="([^"]*)"/g)].map((m) => [m[1], plain(m[2])]));
-  const button = /<button class="btn" name="do" value="(\w+)">(\w+)<\/button>/.exec(html);
-  if (button) fields.do = button[1];
-  return { status: res.status, html, words: [...html.matchAll(/<p>([^<]*)<\/p>/g)].map((m) => plain(m[1])), fields, button: button && button[2] };
-}
-
-const find = async (d, id) => parse(await post(d, { id, do: 'find' }));
-const press = async (d, page) => parse(await post(d, page.fields));
-const erase = async (d, id) => parse(await post(d, { id, do: 'delete' }));
 
 const held = (blobs, id = ID) => STORES.filter((s) => [...blobs.stores.get(s) || []].some(([key, text]) => key.includes(id) || text.includes(id)));
 
@@ -111,7 +78,7 @@ test('opening the address deletes nothing and reads no store, whatever it carrie
     assert.match(res.headers.get('content-security-policy'), /^default-src 'none'; style-src 'self'; form-action 'self';.*frame-ancestors 'none'$/);
     const page = await parse(res);
     assert.match(page.html, /<h1>Delete one person’s counts<\/h1>/);
-    assert.match(page.html, /<label for="id">App ID<\/label>/);
+    assert.match(page.html, /<label for="id">App ID, email address or visitor’s id<\/label>/);
     assert.equal(page.button, 'Find');
     assert.deepEqual(page.fields, { id: '', do: 'find' });
     assert.deepEqual(page.words, []);
@@ -159,7 +126,7 @@ test('an id that isn\'t a whole UUID is turned away, for Find and Delete, and th
       const res = await post(d, { id, do: what });
       assert.equal(res.status, 400, id);
       const page = await parse(res);
-      assert.deepEqual(page.words, ['That isn’t a whole App ID.']);
+      assert.deepEqual(page.words, ['That isn’t a whole App ID, an email address or a visitor’s id.']);
       assert.equal(page.button, 'Find');
       assert.equal(page.fields.id, id.trim(), 'what was typed stays in the field');
       assert.ok(!page.html.includes('<script'), 'as words, never as HTML');

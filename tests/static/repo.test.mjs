@@ -261,6 +261,9 @@ test('beacon-delete.mjs: a default handler with no schedule and no path of its o
   // every line it can write, literally
   assert.deepEqual([...src.matchAll(/logger\.(?:log|error)\((.*)\);/g)].map((m) => m[1]), [
     "'beacon-delete: failed'",
+    // an App ID's, then a visitor's (SITE-22 §2)
+    '`beacon-delete: find ${JSON.stringify({ failed: work.failed, done: false })}`',
+    '`beacon-delete: ${JSON.stringify({ ...work.gone, failed: work.failed, done })}`',
     '`beacon-delete: find ${JSON.stringify({ failed: work.failed, done: false })}`',
     '`beacon-delete: ${JSON.stringify({ ...work.gone, failed: work.failed, done })}`'
   ]);

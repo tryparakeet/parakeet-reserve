@@ -1,5 +1,6 @@
 // Umyt's page to delete one person's counts (parakeet-app's docs/SITE-19-DELETE-ONE-APP-IDS-COUNTS.md): the privacy
-// page asks people for their App ID, the install id beacon.mjs keeps their notes under.
+// page asks people for their App ID, the install id beacon.mjs keeps their notes under. It takes an email address and a
+// visitor's id too, for what the website keeps (event.mjs; SITE-22 §2).
 //   GET  /admin/app/delete?key=ADMIN_KEY   the page with an empty field, whatever else the address carries. It reads no
 //                                          store, so a browser, a link preview or a scanner opening it does nothing.
 //   POST the same address                  what the page's own buttons send: Find looks for the id, and only do=delete,
@@ -16,20 +17,33 @@
 // with the old facts, and the app can send new notes, so it looks again until a look finds nothing, and only then says
 // "Deleted".
 //
+// Where a visitor of the website is (event.mjs): their rows in "events", under the hour they arrived; their id in that
+// hour's summary in "summaries"; and the address they left for Android in "android-emails". An address leads to the
+// visitors who left it, and a visitor's id to the addresses they left and to whoever else left one of those: one address
+// is one person. The summaries that hold them go first, then their rows, then the address, and last the email rows that
+// tie the two together, so a Delete that was cut short finds the rest by what was typed. An address one of them left
+// besides those stays on the list. It looks again until a look finds nothing.
+//
 // Find and Delete each stop at their budget, or at a store call that fails, and say "Not finished yet". What they did so
 // far goes back in the page's form (progress), and the next press goes on from there.
 //
 // The log holds counts only: never the id, the key, or an error's own words, which may name either.
 
 import { getStore as blobStore } from '@netlify/blobs';
+import { createHash } from 'node:crypto';
 import {
   EVENTS_STORE, SUMMARIES_STORE, CAPS_STORE, SUMMARY_VERSION, READ_CONCURRENCY, HOUR, DAY_RE, HOUR_RE, INSTALL_RE,
   createSums, rowsOf, noteHash, dayInDallas, own, listDirs, listKeys, mapLimit, safeEqual, noStore, json
 } from './beacon.mjs';
+import {
+  ADDRESSES_STORE, VID_RE, READS_AT_ONCE, addressKey, hasEmail, hasVisitor, hourClosed, isCurrent, keepAddress, keyEvent, looksLikeEmail
+} from './event.mjs';
 
 export const DELETE_BUDGET_MS = 8000; // the read's
 const HOUR_CONCURRENCY = 8; // hours of a day gone through at once
 const MOST_LOOKS = 5; // in one press; a look finds something only when a read or the app wrote behind it
+const STEP = 1000; // rows of an hour gone through between two notes of how far it is
+const WHOLE = '~'; // how far, when an hour is gone through: after every key
 
 export function createHandler({ getStore = blobStore, env = process.env, now = Date.now, logger = console } = {}) {
   // the sums are the read's, but not their log lines: here a failure is only counted
@@ -53,10 +67,12 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
 
     const form = new URLSearchParams(await req.text());
     const typed = (form.get('id') || '').trim();
-    const install = typed.toLowerCase();
-    if (!INSTALL_RE.test(install)) return page(findForm(typed) + line('That isn’t a whole App ID.'), 400);
+    const id = typed.toLowerCase();
+    const erasing = form.get('do') === 'delete';
     const progress = readProgress(form.get('progress'));
-    return page(form.get('do') === 'delete' ? await erase(install, progress) : await find(install, progress));
+    if (INSTALL_RE.test(id)) return page(erasing ? await erase(id, progress) : await find(id, progress));
+    if (VID_RE.test(id) || looksLikeEmail(id)) return page(erasing ? await eraseVisitor(id, progress) : await findVisitor(id, progress));
+    return page(findForm(typed) + line('That isn’t a whole App ID, an email address or a visitor’s id.'), 400);
   }
 
   /* ---------------- Find and Delete ---------------- */
@@ -96,11 +112,145 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     return line(`Deleted: ${notes(work.seen.size)}. If they still have the app, it keeps counting from now on.`);
   }
 
+  /* ---------------- a visitor of the website: Find and Delete ---------------- */
+
+  function many(items, work, fn) { return each(items, work, fn, READS_AT_ONCE); }
+
+  async function findVisitor(id, progress) {
+    const work = start(progress);
+    const left = await lookForVisitor(id, work);
+    if (left) await goThrough(left.hours, work);
+    if (work.cut) {
+      if (work.failed) logger.log(`beacon-delete: find ${JSON.stringify({ failed: work.failed, done: false })}`);
+      return again(id, 'Find', work);
+    }
+    if (left.nothing && !work.seen.size) return findForm(id) + line(nothing(id));
+    // their rows are gone and a summary still holds them: a Delete that was cut short, or a read behind it
+    if (!work.seen.size && !left.listed) return again(id, 'Delete', start());
+    const byId = VID_RE.test(id);
+    return found(id)
+      + (left.listed && !byId ? line('This address is on the Android list.') : '')
+      + (work.seen.size ? line(`${whose(byId, work.vids.size)} ${count(work.seen.size, 'row')}, ${span(work.from, work.to)}.`) : '')
+      + (left.listed && byId ? line(left.listed === 1 ? 'The address they left for Android goes too.' : `The ${left.listed} addresses they left for Android go too.`) : '')
+      + line(`Delete ${work.seen.size + left.listed === 1 ? 'it' : 'them'}? This can’t be undone.`)
+      + buttonForm(id, 'Delete');
+  }
+
+  async function eraseVisitor(id, progress) {
+    const work = start(progress);
+    let done = false;
+    for (let n = 0; n < MOST_LOOKS && !done && !work.cut; n++) done = await removeVisitor(id, work);
+    logger.log(`beacon-delete: ${JSON.stringify({ ...work.gone, failed: work.failed, done })}`);
+    if (!done) return again(id, 'Delete', work);
+    const gone = [];
+    if (work.addresses.size) gone.push(VID_RE.test(id) ? count(work.addresses.size, 'address') : 'the address');
+    if (work.seen.size) gone.push(count(work.seen.size, 'row'));
+    if (!gone.length) return findForm(id) + line(nothing(id));
+    return line(`Deleted: ${gone.join(' and ')}. If they open the website again, it counts them from then on.`);
+  }
+
+  // Deletes what one look finds; true when there was nothing to find.
+  async function removeVisitor(id, work) {
+    const left = await lookForVisitor(id, work);
+    if (!left) return false;
+    const before = work.gone.rows;
+    const remove = (keys, name, what) => many(keys, work, async (key) => { await store(name).delete(key); work.gone[what] += 1; });
+    if (!await remove(left.sums, 'summaries', 'summaries')) return false;
+    if (!await goThrough(left.hours, work, async (key, row) => {
+      if (left.ties.has(key)) return;
+      // an address besides those looked for: it stays on the list, and this row may be the only one to know it
+      if (row.event === 'email' && row.plan === 'android') await keepAddress(getStore, { email: row.email, day: row.received.slice(0, 10), utm_source: row.utm_source });
+      await store('events').delete(key);
+      work.gone.rows += 1;
+    })) return false;
+    if (!await remove(left.kept, ADDRESSES_STORE, 'addresses')) return false;
+    // the typed id's own last: only they lead from it to the address, and so to another visitor's row with it
+    const own = [...left.ties].filter(([, row]) => row.vid === id).map(([key]) => key);
+    if (!await remove([...left.ties.keys()].filter((key) => !own.includes(key)), 'events', 'rows')) return false;
+    if (!await remove(own, 'events', 'rows')) return false;
+    return left.nothing && work.gone.rows === before;
+  }
+
+  // What is kept of a visitor: the email rows with their address (ties), the entries of those addresses by their keys
+  // (kept), how many of them the Android list shows (listed), the summaries that hold the visitor (sums), and the hours to
+  // go through for the rest of their rows: those whose summary holds them, those with none and those still open. Null
+  // when the press was cut.
+  async function lookForVisitor(id, work) {
+    const days = [];
+    const at = { events: [], summaries: [] }; // the hours with rows, and those with a summary
+    if (!await many(Object.keys(at), work, async (name) => {
+      for (const day of await listDirs(store(name), '')) if (DAY_RE.test(day)) days.push([name, day]);
+    })) return null;
+    if (!await many(days, work, async ([name, day]) => {
+      if (name === 'events') at.events.push(...(await listDirs(store(name), `${day}/`)).map((hour) => `${day}/${hour}`));
+      else at.summaries.push(...await listKeys(store(name), `${day}/`));
+    })) return null;
+    const sums = new Map();
+    if (!await many(at.summaries, work, async (key) => { sums.set(key, await store('summaries').get(key, { type: 'json' })); })) return null;
+    // the hours a summary can't rule out; an hour still open has none
+    const hours = (test) => at.events.filter((hour) => !isCurrent(sums.get(hour)) || test(sums.get(hour))).sort();
+
+    const keys = [];
+    if (!await many(hours(hasEmail), work, async (hour) => {
+      keys.push(...(await listKeys(store('events'), `${hour}/`)).filter((key) => [null, 'email'].includes(keyEvent(key))));
+    })) return null;
+    const mail = [];
+    if (!await many(keys, work, async (key) => {
+      const row = await store('events').get(key, { type: 'json' });
+      if (row && row.event === 'email') mail.push([key, row]);
+    })) return null;
+    const emails = new Set(VID_RE.test(id) ? mail.filter(([, row]) => row.vid === id).map(([, row]) => row.email.toLowerCase()) : [id]);
+    const ties = new Map(mail.filter(([, row]) => emails.has(row.email.toLowerCase())));
+    const known = work.vids.size;
+    if (VID_RE.test(id)) work.vids.add(id);
+    for (const row of ties.values()) work.vids.add(row.vid);
+    if (work.vids.size > known) work.upto.clear(); // the hours gone through before weren't looked at for this one
+
+    const kept = [];
+    if (!await many([...emails].map(addressKey), work, async (key) => {
+      if (await store(ADDRESSES_STORE).get(key, { type: 'json' }) !== null) kept.push(key);
+    })) return null;
+    const listed = new Set([...kept, ...[...ties.values()].filter((row) => row.plan === 'android').map((row) => addressKey(row.email))]);
+    for (const key of listed) work.addresses.add(key.slice(0, 16));
+    const holds = (s) => hasVisitor(s, work.vids);
+    const holding = [...sums].filter(([, s]) => s && holds(s)).map(([key]) => key);
+    return {
+      ties, kept, listed: listed.size, sums: holding, hours: work.vids.size ? hours(holds) : [],
+      nothing: !ties.size && !kept.length && !holding.length
+    };
+  }
+
+  // The visitor's rows in these hours, one hour after the other: counted, and handed to `then` when there is one. How far
+  // it is goes along in `work.upto`, so the next press goes on in an hour too big for one; an hour still open is gone
+  // through again each time. False when the press was cut.
+  async function goThrough(hours, work, then = null) {
+    for (const at of hours) {
+      const upto = work.upto.get(at) || '';
+      if (upto === WHOLE) continue;
+      const closed = hourClosed(at, now());
+      let keys = [];
+      if (!await many([at], work, async () => { keys = (await listKeys(store('events'), `${at}/`)).filter((key) => key > upto).sort(); })) return false;
+      for (let i = 0; i < keys.length; i += STEP) {
+        const step = keys.slice(i, i + STEP);
+        if (!await many(step, work, async (key) => {
+          const row = await store('events').get(key, { type: 'json' });
+          if (!row || !work.vids.has(row.vid)) return;
+          // counted first: a delete can happen and still answer with an error
+          see(work, createHash('sha256').update(key).digest('hex').slice(0, 16), row.received);
+          if (then) await then(key, row);
+        })) return false;
+        if (closed) work.upto.set(at, step[step.length - 1]);
+      }
+      if (closed) work.upto.set(at, WHOLE);
+    }
+    return true;
+  }
+
   /* ---------------- the stores ---------------- */
 
   function store(name) { return getStore({ name, consistency: 'strong' }); }
 
-  function start({ hours = [], days = [], seen = [], from = null, to = null } = {}) {
+  function start({ hours = [], days = [], seen = [], from = null, to = null, vids = [], upto = [], addresses = [] } = {}) {
     return {
       deadline: now() + DELETE_BUDGET_MS,
       hours: new Set(hours), // closed hours whose rows are done: counted by Find, deleted by Delete
@@ -108,16 +258,19 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
       seen: new Set(seen), // the notes counted so far, by noteHash, so a copy stored twice is one
       from, // the earliest and the latest of those notes' times
       to,
-      gone: { rows: 0, summaries: 0, counters: 0 },
+      vids: new Set(vids), // a visitor's: the ids found for the address so far
+      upto: new Map(upto), // and the last key gone through in each closed hour, or WHOLE
+      addresses: new Set(addresses), // and the addresses found on the list, by a piece of their hash
+      gone: { rows: 0, summaries: 0, counters: 0, addresses: 0 },
       failed: 0,
       cut: false // out of time, or a store call failed: this press ends here
     };
   }
 
   // fn over the items while there is time; false when one was left or failed, and the press is cut.
-  async function each(items, work, fn) {
+  async function each(items, work, fn, limit = READ_CONCURRENCY) {
     let left = 0;
-    await mapLimit(items, READ_CONCURRENCY, async (item) => {
+    await mapLimit(items, limit, async (item) => {
       if (now() > work.deadline) { left += 1; return; }
       try { await fn(item); } catch { left += 1; work.failed += 1; }
     });
@@ -191,7 +344,7 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
       const value = await events.get(key, { type: 'json' });
       if (!value || value.install !== install) return;
       // counted first: a delete can happen and still answer with an error
-      for (const row of rowsOf(value)) see(work, row);
+      for (const row of rowsOf(value)) see(work, noteHash(row, row.build), row.at);
       if (erasing) { await events.delete(key); work.gone.rows += 1; }
     })) return false;
     if (closed) work.hours.add(at);
@@ -216,11 +369,11 @@ function holds(summary, install) {
   return Boolean(own(summary.installs || {}, install) || own((summary.dev || {}).installs || {}, install));
 }
 
-function see(work, row) {
-  work.seen.add(noteHash(row, row.build));
-  if (!Number.isFinite(Date.parse(row.at))) return;
-  if (work.from === null || row.at < work.from) work.from = row.at;
-  if (work.to === null || row.at > work.to) work.to = row.at;
+function see(work, hash, at) {
+  work.seen.add(hash);
+  if (!Number.isFinite(Date.parse(at))) return;
+  if (work.from === null || at < work.from) work.from = at;
+  if (work.to === null || at > work.to) work.to = at;
 }
 
 // What the form carried back from the last press: anything of another shape is left out, which only means the work or
@@ -236,7 +389,10 @@ function readProgress(text) {
     days: list(p.days, DAY_RE),
     seen: list(p.seen, /^[0-9a-f]{16}$/),
     from: time(p.from),
-    to: time(p.to)
+    to: time(p.to),
+    vids: list(p.vids, VID_RE),
+    upto: Array.isArray(p.upto) ? p.upto.filter((x) => Array.isArray(x) && list(x, /^[\w/~-]+$/).length === 2) : [],
+    addresses: list(p.addresses, /^[0-9a-f]{16}$/)
   };
 }
 
@@ -275,7 +431,7 @@ ${body}</main>
 
 // The forms have no action, so they post to the page's own address, and the key is nowhere in the page.
 function findForm(typed = '') {
-  return `  <h2><label for="id">App ID</label></h2>
+  return `  <h2><label for="id">App ID, email address or visitor’s id</label></h2>
   <form method="post">
     <div class="field"><input id="id" name="id" type="text" value="${esc(typed)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required></div>
     <button class="btn" name="do" value="find">Find</button>
@@ -284,24 +440,35 @@ function findForm(typed = '') {
 }
 
 // The id looked for, as words and not a field, so the id on the page is always the one the button is for.
-function found(install) { return `  <h2>App ID</h2>\n  <p>${esc(install)}</p>\n`; }
+function found(id) { return `  <h2>${INSTALL_RE.test(id) ? 'App ID' : VID_RE.test(id) ? 'Visitor’s id' : 'Email address'}</h2>\n  <p>${esc(id)}</p>\n`; }
 
-function buttonForm(install, button, progress = '') {
+function buttonForm(id, button, progress = '') {
   return `  <form method="post">
-    <input type="hidden" name="id" value="${esc(install)}">
+    <input type="hidden" name="id" value="${esc(id)}">
 ${progress ? `    <input type="hidden" name="progress" value="${esc(progress)}">\n` : ''}    <button class="btn" name="do" value="${button.toLowerCase()}">${button}</button>
   </form>
 `;
 }
 
-function again(install, button, work) {
+function again(id, button, work) {
   const progress = { hours: [...work.hours], days: [...work.days], seen: [...work.seen], from: work.from, to: work.to };
-  return found(install) + line(`Not finished yet. Press ${button} again.`) + buttonForm(install, button, JSON.stringify(progress));
+  if (!INSTALL_RE.test(id)) Object.assign(progress, { vids: [...work.vids], upto: [...work.upto], addresses: [...work.addresses] });
+  return found(id) + line(`Not finished yet. Press ${button} again.`) + buttonForm(id, button, JSON.stringify(progress));
 }
 
 function line(words) { return `  <p>${words}</p>\n`; }
 
-function notes(n) { return `${n.toLocaleString('en-US')} ${n === 1 ? 'note' : 'notes'}`; }
+function count(n, one) { return `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : one.endsWith('s') ? 'es' : 's'}`; }
+
+function notes(n) { return count(n, 'note'); }
+
+function nothing(id) { return `Nothing is kept for this ${VID_RE.test(id) ? 'visitor’s id' : 'address'}.`; }
+
+// Who the rows are of: an address's visitors, or the visitor and whoever left the same address.
+function whose(byId, visitors) {
+  if (!byId) return visitors === 1 ? 'The visitor who left it has' : `The ${visitors} visitors who left it have`;
+  return visitors === 1 ? 'This visitor has' : `This visitor and ${visitors - 1} more who left the same address have`;
+}
 
 // "from Dec 21 to Dec 23, 2026": the days in Dallas of the first and the last note, by the notes' own times.
 function span(from, to) {

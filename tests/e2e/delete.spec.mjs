@@ -4,6 +4,7 @@
 
 import { test, expect, ADMIN_KEY } from './fixtures.mjs';
 import { installId, storeOld, noteRows, note } from '../helpers/beacon.mjs';
+import { vid } from '../helpers/rows.mjs';
 
 const ID = installId('the one');
 const PATH = `/admin/app/delete?key=${ADMIN_KEY}`;
@@ -28,7 +29,7 @@ test('Find, then Delete, with a pasted id: the words, one button each time, and 
   await page.goto(PATH);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Delete one person’s counts');
   await expect(page.getByRole('button')).toHaveText(['Find']);
-  const field = page.getByLabel('App ID');
+  const field = page.getByLabel('App ID, email address or visitor’s id');
   await field.fill(`  ${ID.toUpperCase()} `);
   await fits();
   await page.getByRole('button', { name: 'Find' }).click();
@@ -57,10 +58,55 @@ test('Find, then Delete, with a pasted id: the words, one button each time, and 
   await expect(page.locator('p')).toHaveText(['Nothing is kept for this App ID.']);
   await field.fill('not an id');
   await field.press('Enter');
-  await expect(page.locator('p')).toHaveText(['That isn’t a whole App ID.']);
+  await expect(page.locator('p')).toHaveText(['That isn’t a whole App ID, an email address or a visitor’s id.']);
 
   expect([...new Set(asked.map(([, path]) => path))].sort()).toEqual(['/admin/app/delete', '/styles.css']);
   expect(asked.map(([, , referer]) => referer).filter(Boolean)).toEqual([]);
+});
+
+test('an email address, then a visitor\'s id (SITE-22 §2): the same Find, then Delete; the address is off the Android list, and the others\' stay', async ({ page, request, harness }) => {
+  const [ana, bea] = [vid('ana'), vid('bea')];
+  for (const [who, email] of [[ana, 'Ana@example.com'], [bea, 'bea@example.com']]) {
+    for (const body of [{ event: 'pageview' }, { event: 'tap', button: 'android' }, { event: 'email', email, plan: 'android' }]) {
+      expect((await request.post('/api/event', { data: { vid: who, utm_source: 'tiktok', device: 'android', ...body } })).status()).toBe(204);
+    }
+  }
+  const list = async () => (await harness.admin({ table: 'emails' })).emails.map((e) => e.email);
+  expect(await list()).toEqual(['Ana@example.com', 'bea@example.com']);
+  const fits = async () => expect(await page.locator('body').evaluate((b) => b.getBoundingClientRect().width)).toBeLessThanOrEqual(375);
+
+  await page.goto(PATH);
+  const field = page.getByLabel('App ID, email address or visitor’s id');
+  await field.fill(' ana@EXAMPLE.com ');
+  await fits();
+  await page.getByRole('button', { name: 'Find' }).click();
+  await expect(page.locator('h2')).toHaveText('Email address');
+  await expect(page.locator('p')).toHaveText([
+    'ana@example.com', 'This address is on the Android list.', 'The visitor who left it has 3 rows, on Dec 23, 2026.', 'Delete them? This can’t be undone.'
+  ]);
+  await fits();
+  expect(await list()).toHaveLength(2);
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.locator('p')).toHaveText(['Deleted: the address and 3 rows. If they open the website again, it counts them from then on.']);
+  await fits();
+  expect(await list()).toEqual(['bea@example.com']);
+  expect(harness.blobs.rows('events').map((r) => r.vid)).toEqual([bea, bea, bea]);
+
+  await page.goto(PATH);
+  await field.fill(bea);
+  await field.press('Enter');
+  await expect(page.locator('h2')).toHaveText('Visitor’s id');
+  await expect(page.locator('p')).toHaveText([bea, 'This visitor has 3 rows, on Dec 23, 2026.', 'The address they left for Android goes too.', 'Delete them? This can’t be undone.']);
+  await fits();
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.locator('p')).toHaveText(['Deleted: 1 address and 3 rows. If they open the website again, it counts them from then on.']);
+  expect(await list()).toEqual([]);
+  expect(harness.blobs.rows('events')).toEqual([]);
+
+  await page.goto(PATH);
+  await field.fill('ana@example.com');
+  await field.press('Enter');
+  await expect(page.locator('p')).toHaveText(['Nothing is kept for this address.']);
 });
 
 test('without the key it is the read\'s 401', async ({ request }) => {

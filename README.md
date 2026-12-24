@@ -13,7 +13,7 @@ The instrument (the function, the client script, the sheet mechanics, the visito
 ```
 netlify/functions/event.mjs         Gate 0's function: POST /api/event, GET /admin
 netlify/functions/beacon.mjs        the app's beacon: POST /beacon, GET /admin/app (SITE-01; see "The app's beacon" below)
-netlify/functions/beacon-delete.mjs the page that deletes one App ID's counts: GET and POST /admin/app/delete (SITE-19)
+netlify/functions/beacon-delete.mjs the page that deletes one person's counts, by App ID, email address or visitor's id: GET and POST /admin/app/delete (SITE-19, SITE-22)
 netlify/functions/beacon-prune.mjs  deletes the beacon's rows and summaries once 2 years old, daily (scheduled, no route)
 netlify/functions/zip3-states.json  the ZIP3-to-state table the beacon's read uses, from USPS's prefix ranges
 public/                             index.html, styles.css, app.js, privacy.html, terms.html, support.html, robots.txt, icons, media/
@@ -54,7 +54,7 @@ Admin URL pattern:
 ```
 https://tryparakeet.netlify.app/admin?key=KEY                                   summary JSON (all days; version, gate_start, partial, pending, days[], total, emails[])
 https://tryparakeet.netlify.app/admin?key=KEY&format=csv                        summary as CSV
-https://tryparakeet.netlify.app/admin?key=KEY&table=emails&format=csv           the email table
+https://tryparakeet.netlify.app/admin?key=KEY&table=emails&format=csv           the email table: day, email, utm_source, plan
 https://tryparakeet.netlify.app/admin?key=KEY&table=raw&day=2026-10-25&format=csv   every row of one UTC day
 ```
 
@@ -63,6 +63,8 @@ https://tryparakeet.netlify.app/admin?key=KEY&table=raw&day=2026-10-25&format=cs
 On launch day (parakeet-app's `docs/SITE-16-THE-LAUNCH-DAY-SITE.md`) an iPhone and a computer get Apple's "Download on the App Store" badge in Reserve's place, and the computer's header says "Get it for iPhone"; both open the App Store page and send a tap with button `app_store`, which the summary (version 10) counts as `app_store_taps` (visitors), `app_store_rate` (over uniques, as `reserve_rate` is) and `tap_events_app_store` (rows), with the same columns in the summary CSV. Reservations are closed, so the page sends no more `reserve`, plan or `seen` rows; their columns stay for the days before launch.
 
 An Android phone gets one button, "Email me when it's on Android" (parakeet-app's `docs/SITE-03-ANDROID-LIST.md`); an iPhone and a computer get an "Android" text button beside the badge that does the same (`docs/SITE-17-THE-ANDROID-BUTTON-FOR-IPHONES-AND-COMPUTERS.md`). The summary counts both alike, apart from the reserves, whatever the row's `device`. Its tap is `android_taps` (visitors) and `tap_events_android` (rows), beside the reserve taps and never in them or in the plan taps; like every button it is in `taps` and `tap_events`. Its email carries plan `android`: `emails` and `email_events` count the reservation emails only, and the Android ones sit beside them as `android_emails` and `email_events_android`. The summary CSV has the same columns; its bare `android` column is still the device (pageviews from Android phones). The email table (`table=emails`) and the summary's `emails[]` list every address with its plan, so the Android ones are the rows with plan `android`.
+
+An address left for Android also has a place of its own, the Blobs store `android-emails` (parakeet-app's `docs/SITE-22-THE-HUNTS-FIXES.md` §2): one entry an address, `{ email, day, utm_source }`, under the SHA-256 of the address in small letters, with the day it first came (UTC) and that visit's source. The page says "We'll email" only once the entry is stored. The email table reads the Android addresses from there, and shows beside them an address that is only in an older row; each is on it once, however often it was sent. The reservations from before launch are only in the rows. A read that can't finish in its 8 seconds has `partial: true`, and its file says so in its name (`parakeet-emails-partial.csv`) and in its last line: open it again a minute later.
 
 ## The app's beacon
 
@@ -88,6 +90,8 @@ The read: `https://tryparakeet.netlify.app/admin/app?key=KEY` gives JSON with `l
 - `shares` (SITE-20): `list` and `recipe` apart, each with `times` (share sheets closed), `done` (how many the phone says were sent, saved or copied), `unknown` (how many it can't tell, as on Android) and `installs` (installs with at least one that wasn't closed without sending).
 
 To delete one person's counts (the privacy page asks them for their App ID; parakeet-app's `docs/SITE-19-DELETE-ONE-APP-IDS-COUNTS.md`): open `https://tryparakeet.netlify.app/admin/app/delete?key=KEY`, paste the App ID, press Find, then Delete. Opening the address never deletes, whatever is in it; only the Delete button does, with a POST. An id that isn't a whole UUID is turned away. It deletes the id's batches and older rows (release and dev), then every hour and day summary of the days that held it, so the next read sums those days again, then its counters, and says "Deleted" only once another look finds the id nowhere. The number is of notes, a copy stored twice counted once, and the days are the notes' own, in Dallas. After 8 seconds of work, or when a store call fails, it says "Not finished yet" and the next press goes on from there. Don't have the read loading while you press Delete: a read that ends after the last look can still keep a summary with the old facts. To check, press Find once the read is done: it says "Not finished yet. Press Delete again." when it sees one, and Delete removes it. The function's log holds counts only, never the id or the key.
+
+The same page takes an email address or a visitor's id, the 24 letters and digits of the website's cookie `pk_v`, for what the website keeps (parakeet-app's `docs/SITE-22-THE-HUNTS-FIXES.md` §2). An address leads to the visitors who left it, and an id to the addresses that visitor left and to whoever else left one of them, since one address is one person. Delete takes the address off the Android list, deletes those visitors' rows, and deletes the hourly summaries with their ids, which the next `/admin` sums again from what's left. Another address one of them left besides the one that was typed stays on the list. Once the row that ties an address to a visitor is 90 days old and gone, the address alone no longer leads to that visitor's later rows; their id does. What is said above of the 8 seconds, of a read loading at the same time and of the log is true here too.
 
 Check `partial: false` and `pending: []` first; if not, read again a minute later. Each closed hour is summed once into `app-summaries`, and a closed day's hours are folded into one day summary, so a read reads raw rows only for the hours still open. A summary keeps facts per install id, so `beacon-prune.mjs` deletes the summaries with the rows once they are 2 years old, every day at midnight UTC, and the read leaves out any older day. The privacy page says so.
 
