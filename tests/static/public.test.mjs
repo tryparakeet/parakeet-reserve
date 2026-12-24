@@ -196,7 +196,7 @@ test('index.html head: title, description, theme-color, viewport flags, one defe
 });
 
 test('index.html ids: each required id exactly once', () => {
-  for (const id of ['sheet', 'sheet-panel', 'step-2', 'step-3', 'sheet-title-2', 'email-form', 'email', 'pk-mark']) {
+  for (const id of ['sheet', 'sheet-panel', 'step-2', 'step-3', 'sheet-title-2', 'email-form', 'email', 'not-sent', 'pk-mark']) {
     assert.equal(count(new RegExp(`\\sid="${id}"`, 'g'), index), 1, `id="${id}" exactly once`);
   }
   for (const id of ['price', 'step-1', 'sheet-title-1', 'hold']) {
@@ -369,6 +369,7 @@ test('index.html copy, verbatim', () => {
     'Support',
     '© 2026 Parakeet.',
     'Where should we send it?',
+    'That didn’t send. Check your connection and try again.',
     'Send',
     'We’ll email when Parakeet is on Android, with your 2 free weeks.',
     'We’ll email you when it’s on Android, with your 2 free weeks, and maybe once before, to ask if you’d like to try it early. Nothing else.'
@@ -416,6 +417,7 @@ test('index.html copy, verbatim', () => {
   assert.match(index, /<div class="sheet" id="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title-2" tabindex="-1">/);
   assert.match(index, /<div class="step" id="step-2">\s*<h2 class="sheet-title" id="sheet-title-2">Where should we send it\?<\/h2>/, 'the email step, shown from the start');
   assert.match(index, /<button class="btn" type="submit">Send<\/button>/, 'one submit button: Send');
+  assert.match(index, /<\/label>\s*<p class="sheet-small" id="not-sent" role="alert" hidden>That didn’t send\. Check your connection and try again\.<\/p>\s*<button class="btn" type="submit">/, 'the line that it didn\'t send, under the field in the small print\'s look, in an alert, hidden until then (SITE-22 §1)');
   assert.match(index, /<input id="email"[^>]*\splaceholder="Your email address"/);
   assert.match(index, /<div class="step" id="step-3" role="status" hidden>\s*<p class="done">We’ll email <b class="done-email"><\/b> when Parakeet is on Android, with your 2 free weeks\.<\/p>\s*<\/div>/, 'Android\'s done line, with its two free weeks (SITE-16 §2b)');
   assert.match(index, /<p class="sheet-small">We’ll email you when it’s on Android, with your 2 free weeks, and maybe once before, to ask if you’d like to try it early\. Nothing else\.<\/p>/, 'Android\'s small line, with its two free weeks (SITE-16 §2b)');
@@ -689,19 +691,27 @@ test('app.js: the endpoint, the cookie name, the transport, no http literal, no 
   for (const s of ['sendBeacon', 'keepalive', 'visibilitychange', 'pagehide', 'pageshow', 'IntersectionObserver', 'visualViewport']) {
     assert.ok(app.includes(s), `app.js uses ${s}`);
   }
-  // post() sends every row with keepalive: true. Apple's badge and "Get it for iPhone" leave the page at once, so
-  // where sendBeacon is missing or says no, keepalive is what keeps the app_store row (SITE-16, SITE-18 §3).
-  const post = /function post\(body, attempt\) \{[\s\S]*?\n  \}\n/.exec(app);
-  assert.ok(post, 'app.js has post()');
-  const options = /win\.fetch\(ENDPOINT, \{([\s\S]*?)\n {6}\}\)/.exec(post[0]);
-  assert.ok(options, 'post() sends its row with fetch');
-  assert.match(options[1], /\n {8}keepalive: true,\n/, 'post() sends keepalive: true');
+  // post() and ask() send every row through request(), with keepalive: true. Apple's badge and "Get it for iPhone" leave
+  // the page at once, so where sendBeacon is missing or says no, keepalive is what keeps the app_store row (SITE-16,
+  // SITE-18 §3); and it's what sends an address whose page is closed right after Send (SITE-22 §1).
+  const body = (name, args) => {
+    const found = new RegExp(`function ${name}\\(${args}\\) \\{[\\s\\S]*?\\n  \\}\\n`).exec(app);
+    assert.ok(found, `app.js has ${name}()`);
+    return found[0];
+  };
+  const options = /win\.fetch\(ENDPOINT, \{([\s\S]*?)\n {4}\}\)/.exec(body('request', 'body'));
+  assert.ok(options, 'request() sends a row with fetch');
+  assert.match(options[1], /\n {6}keepalive: true,\n/, 'with keepalive: true');
+  assert.match(body('post', 'body, attempt'), /\brequest\(body\)/, 'post() goes through it');
+  assert.match(body('ask', 'body, answer'), /\brequest\(body\)/, 'and so does ask()');
+  assert.equal(count(/\bfetch\(/g, app), 1, 'no other fetch in the script');
   assert.doesNotMatch(app, /keepalive\s*:\s*false/, 'and app.js never sends keepalive: false');
   assert.doesNotMatch(app, /http/, 'no http literal in app.js');
   assert.doesNotMatch(app, /'answer'/, 'the answer event is gone');
   assert.doesNotMatch(app, /'video'|'blocked'|'playing'/, 'hero B has no clip: no video row, no video state');
   assert.doesNotMatch(app, /via|'seen'|selectedPlan|holdButton|data-plan|'reserve'/, 'no plan, no Hold my spot, no seen and no Reserve: reservations closed on launch day (SITE-16)');
-  assert.match(app, /send\('email', \{ email: v, plan: 'android' \}\)/, 'the email row carries Android\'s plan, the only one left');
+  assert.match(app, /payload\('email', \{ email: v, plan: 'android' \}\)/, 'the email row carries Android\'s plan, the only one left');
+  assert.equal(count(/'email'/g, app), 2, 'the email row is made in one place, sendAddress(), which waits for the answer (SITE-22 §1); the other is the field\'s id');
   assert.match(app, /if \(button === 'app_store'\) beacon\('tap', \{ button: button \}\);\s*else send\('tap', \{ button: button \}\);[\s\S]*?openSheet\(\)/, 'every tap is sent once, before its action: an App Store link\'s the way the leave goes, Android\'s with send() (SITE-18 §3)');
   assert.doesNotMatch(app, /preventDefault\(\)[^\n]*\n[^\n]*app_store|app_store[^\n]*preventDefault|location\.(href|assign)|window\.open/, 'the App Store links stay plain links: the script never holds or redirects them');
   assert.match(app, /\.style\.setProperty\('--vvh'/, 'the sheet height follows the visual viewport');

@@ -395,7 +395,8 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
 .btn:active { filter: brightness(0.94); }
 
 .btn[disabled],
-.field:has(input:placeholder-shown) + .btn {
+.btn[aria-disabled="true"],
+.field:has(input:placeholder-shown) ~ .btn {
   background: var(--ink-10);
   color: var(--ink-48);
   cursor: default;
@@ -1154,8 +1155,9 @@ html.android { --sheet-pad-bottom: max(24px, env(safe-area-inset-bottom, 0px)); 
   text-wrap: balance;
 }
 
-/* The email step and the done state: the field 24 under the title, the button 12 under it, the small
-   print 16 under the button, or 12 under the done line once it shows */
+/* The email step and the done state: the field 24 under the title, the button 12 under it (or the line that the
+   address didn't send, in the small print's look, and the button 12 under that), the small print 16 under the
+   button, or 12 under the done line once it shows */
 #email-form {
   display: flex;
   flex-direction: column;

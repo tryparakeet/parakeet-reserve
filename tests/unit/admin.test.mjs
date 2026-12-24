@@ -555,8 +555,8 @@ test('an Android phone: its tap and its email are counted apart from the reserve
     assert.equal(x.android_taps, 0);
     assert.equal(x.android_emails, 0);
   }
-  // the summary's emails[] lists every address with its plan
-  assert.deepEqual(out.emails.map((e) => e.plan), ['yearly', 'monthly', 'android', 'android']);
+  // the summary's emails[] lists every address with its plan; sent twice, an Android one is there once (SITE-22 §1)
+  assert.deepEqual(out.emails.map((e) => e.plan), ['yearly', 'monthly', 'android']);
 
   // the summary CSV: the four Android columns beside the reserve taps and the reservation emails
   const csvText = await (await adminGet(handler, { format: 'csv' })).text();
@@ -574,11 +574,11 @@ test('an Android phone: its tap and its email are counted apart from the reserve
   assert.equal(col('email_events_android'), '2');
   assert.equal(col('android'), '3', 'the device count: the pageviews of B, G and H');
 
-  // the email table, JSON and CSV: the Android rows with plan android
+  // the email table, JSON and CSV: the Android address with plan android
   const table = await read(handler, { table: 'emails' });
-  assert.equal(table.emails.length, 4);
+  assert.equal(table.emails.length, 3);
   const androidRows = table.emails.filter((e) => e.plan === 'android');
-  assert.equal(androidRows.length, 2);
+  assert.equal(androidRows.length, 1);
   for (const e of androidRows) {
     assert.equal(e.email, 'g@example.com');
     assert.equal(e.vid, G);
@@ -588,10 +588,31 @@ test('an Android phone: its tap and its email are counted apart from the reserve
   const res = await adminGet(handler, { table: 'emails', format: 'csv' });
   const rows = (await res.text()).slice(0, -2).split('\r\n');
   assert.equal(rows[0], EMAIL_COLUMNS.join(','));
-  assert.equal(rows.length, 5);
+  assert.equal(rows.length, 4);
   assert.ok(rows[3].startsWith('2026-10-27T09:00:00.000Z,g@example.com,'));
   assert.ok(rows[3].endsWith(',android'));
-  assert.ok(rows[4].endsWith(',android'));
+});
+
+test('SITE-22 §1: an address left for Android is on the list once, as it first came, however often, from whatever visitor and in whatever capitals it was sent; reservations are listed as they came', async () => {
+  const { handler, clock } = createTestHandler({ t0: '2026-12-28T15:00:00.000Z' });
+  const left = async (who, email, plan, source) => {
+    assert.equal((await post(handler, { event: 'email', vid: vid(who), utm_source: source, utm_campaign: 'c', device: 'android', email, plan })).status, 204);
+    clock.advance(HOUR);
+  };
+  await left('one', 'Ana@Example.com', 'android', 'tiktok');
+  await left('one', 'ana@example.com', 'android', 'tiktok');
+  await left('two', 'ANA@example.com', 'android', 'instagram');
+  await left('three', 'ana+2@example.com', 'android', 'instagram');
+  await left('four', 'ana@example.com', 'yearly', 'typed');
+  await left('four', 'ana@example.com', 'yearly', 'typed');
+  const want = [['Ana@Example.com', 'android', 'tiktok'], ['ana+2@example.com', 'android', 'instagram'], ['ana@example.com', 'yearly', 'typed'], ['ana@example.com', 'yearly', 'typed']];
+  const table = await read(handler, { table: 'emails' });
+  assert.deepEqual(table.emails.map((e) => [e.email, e.plan, e.utm_source]), want);
+  const out = await read(handler);
+  assert.deepEqual(out.emails.map((e) => [e.email, e.plan, e.utm_source]), want);
+  assert.equal(out.total.blended.email_events_android, 4, 'every row is still a row');
+  const csvText = await (await adminGet(handler, { table: 'emails', format: 'csv' })).text();
+  assert.equal(csvText.trim().split('\r\n').length, 1 + want.length);
 });
 
 test('SITE-17: an iPhone\'s and a computer\'s "Android" tap and address are read as an Android phone\'s, apart from the reserves; the email table keeps each device', async () => {

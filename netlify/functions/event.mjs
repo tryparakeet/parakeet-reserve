@@ -210,7 +210,7 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
 
     if (table === 'emails') {
       const got = await eventRows(events, days, 'email', deadline);
-      const list = got.rows.map((r) => pick(r, EMAIL_COLUMNS));
+      const list = eachOnce(got.rows).map((r) => pick(r, EMAIL_COLUMNS));
       const partial = got.failed > 0 || got.skipped > 0;
       if (format === 'csv') return csv(list, EMAIL_COLUMNS, 'parakeet-emails.csv', partial);
       return json({ generated: new Date(now()).toISOString(), partial, emails: list }, 200, noStore());
@@ -269,7 +269,7 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
       pending,
       days: perDay.map((d) => finalizeDay(d, prestart)),
       total: finalizeDay(total, prestart),
-      emails: emails.rows.map((r) => pick(r, EMAIL_COLUMNS))
+      emails: eachOnce(emails.rows).map((r) => pick(r, EMAIL_COLUMNS))
     };
 
     if (format === 'csv') return csv(summaryRows(out), SUMMARY_COLUMNS, 'parakeet-summary.csv', partial);
@@ -739,6 +739,19 @@ async function mapLimit(items, limit, fn) {
   });
   await Promise.all(workers);
   return out;
+}
+
+// The email table's rows with an address left for Android there once, as it first came, however often it was sent
+// (SITE-22 §1); capitals make no other address.
+function eachOnce(rows) {
+  const there = new Set();
+  return rows.filter((r) => {
+    if (r.plan !== 'android') return true;
+    const address = r.email.toLowerCase();
+    if (there.has(address)) return false;
+    there.add(address);
+    return true;
+  });
 }
 
 function byReceived(a, b) { return a.received < b.received ? -1 : a.received > b.received ? 1 : 0; }
