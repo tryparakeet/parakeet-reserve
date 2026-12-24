@@ -368,6 +368,7 @@ test('not_listed is kept with a pick its screen takes, and a zip3 on a store not
   const NL = (props) => note('not_listed', props, AT);
   const kept = [
     NL({ screen: 'store', pick: 'ralphs', zip3: '900' }), // a store pick with a zip3
+    NL({ screen: 'store', pick: 'lidl', zip3: '221' }), // Lidl, one of our chains now, from the apps already out (SITE-20 §3)
     NL({ screen: 'store', pick: 'costco', zip3: null }), // a store pick with a null zip3
     NL({ screen: 'store', pick: 'other', zip3: '752' }), // other on each screen
     NL({ screen: 'skip', pick: 'other' }),
@@ -385,7 +386,7 @@ test('not_listed is kept with a pick its screen takes, and a zip3 on a store not
   const bad = [
     ['value:not_listed:screen', NL({ screen: 'diet', pick: 'other' })], // an unknown screen
     ['value:not_listed:pick', NL({ screen: 'appliance', pick: 'ralphs' })], // a store id on appliance
-    ['value:not_listed:pick', NL({ screen: 'store', pick: 'aldi', zip3: '752' })], // not a store of the list: one of our twelve
+    ['value:not_listed:pick', NL({ screen: 'store', pick: 'aldi', zip3: '752' })], // not a store of the list: one of our chains
     ['value:not_listed:pick', NL({ screen: 'store', pick: 'trader_joes_2', zip3: '752' })], // an unknown store id
     ['value:not_listed:pick', NL({ screen: 'appliance', pick: 'air_fryer' })], // an appliance not on the list
     ['prop:not_listed:zip3', NL({ screen: 'skip', pick: 'cilantro', zip3: '752' })], // a zip3 on a skip note
@@ -435,10 +436,11 @@ test('shared is kept with a list or a recipe and a done of true, false or null; 
   }
 });
 
-test('a note at each of the eight new chains is kept, in all three notes that carry a chain; a chain not among the twelve is still dropped', async () => {
-  // the eight the app adds to its four (parakeet-app's ENGINE-14 §1; SITE-02), Albertsons in Publix's place (SITE-07)
-  const added = ['heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'albertsons'];
-  // not among the twelve: Safeway, Costco (left out, parakeet-app's docs/PRICES.md), two near misses of the ids, and
+test('a note at each of the eight new chains and at Lidl is kept, in all three notes that carry a chain; a chain that isn\'t ours is still dropped', async () => {
+  // the eight the app adds to its four (parakeet-app's ENGINE-14 §1; SITE-02), Albertsons in Publix's place (SITE-07);
+  // and Lidl (SITE-20 §3)
+  const added = ['heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'albertsons', 'lidl'];
+  // not ours: Safeway, Costco (left out, parakeet-app's docs/PRICES.md), two near misses of the ids, and
   // Publix, which Albertsons replaced (SITE-07)
   const others = ['safeway', 'costco', 'HEB', 'whole_foods', 'publix'];
   const withChain = (chain) => [
@@ -453,7 +455,7 @@ test('a note at each of the eight new chains is kept, in all three notes that ca
   for (const name of ['onboarding_done', 'week_built', 'price_typed']) {
     assert.deepEqual(rows.filter((r) => r.name === name).map((r) => r.props.chain).sort(), [...added].sort(), name);
   }
-  assert.deepEqual(t.logs, [['log', 'beacon: kept 24 of 39 (release); dropped {"value:onboarding_done:chain":5,"value:price_typed:chain":5,"value:week_built:chain":5}']]);
+  assert.deepEqual(t.logs, [['log', 'beacon: kept 27 of 42 (release); dropped {"value:onboarding_done:chain":5,"value:price_typed:chain":5,"value:week_built:chain":5}']]);
 });
 
 test('open may leave first out; budget and zip3 may be null; nothing else is optional', async () => {

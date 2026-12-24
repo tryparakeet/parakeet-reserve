@@ -105,6 +105,9 @@ function withoutNewParts(out) {
   for (const group of [rest.launch, rest.before_launch]) {
     assert.deepEqual(group.shares, { list: NO_SHARES, recipe: NO_SHARES });
     delete group.shares;
+    assert.equal(Object.keys(group.goals.installs_by_chain).at(-1), 'lidl');
+    assert.equal(group.goals.installs_by_chain.lidl, 0);
+    delete group.goals.installs_by_chain.lidl;
   }
   // no batch here is an Android phone's, so its two groups are the read of no installs at all
   const none = live.numbers([], Date.parse(NOW));

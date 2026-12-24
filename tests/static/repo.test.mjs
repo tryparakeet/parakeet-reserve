@@ -203,8 +203,8 @@ test('beacon.mjs: the notes and props are exactly BEACON.md §3\'s, with its val
   assert.deepEqual(Object.keys(beacon.NOTES).sort(), Object.keys(BEACON_MD_3).sort());
   for (const [name, props] of Object.entries(BEACON_MD_3)) assert.deepEqual(Object.keys(beacon.NOTES[name]).sort(), [...props].sort(), name);
   assert.deepEqual([...beacon.NIGHT_IDS], ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
-  // the app's twelve chains, in its order (parakeet-app's ENGINE-14 §1; SITE-02), Albertsons in Publix's place (SITE-07)
-  assert.deepEqual([...beacon.CHAIN_IDS], ['walmart', 'kroger', 'target', 'aldi', 'heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'albertsons']);
+  // the app's twelve chains, in its order (parakeet-app's ENGINE-14 §1; SITE-02), Albertsons in Publix's place (SITE-07), and Lidl last (SITE-20 §3)
+  assert.deepEqual([...beacon.CHAIN_IDS], ['walmart', 'kroger', 'target', 'aldi', 'heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'albertsons', 'lidl']);
   assert.deepEqual([...beacon.DIET_IDS], ['anything', 'pescatarian', 'vegetarian', 'vegan']);
   assert.deepEqual([...beacon.PLAN_IDS], ['yearly', 'monthly']);
   assert.deepEqual([...beacon.OFFERS], ['free_week', 'code']);
@@ -216,12 +216,12 @@ test('beacon.mjs: the notes and props are exactly BEACON.md §3\'s, with its val
   assert.deepEqual([...beacon.WHERES], ['source', 'web']); // see_dish's where (parakeet-app's src/state/beaconNotes.ts)
   assert.deepEqual([...beacon.SHARED], ['list', 'recipe']); // shared's what (SITE-20 §1)
   // not_listed's lists (BEACON.md §3, Dec 11): its screens, the appliances, and the 101 ids of parakeet-app's
-  // docs/UI-58-DONT-SEE-YOURS.md, "The store list", none of them one of the twelve
+  // docs/UI-58-DONT-SEE-YOURS.md, "The store list", none of them one of our chains but Lidl, which stays for the apps already out (SITE-20 §3)
   assert.deepEqual([...beacon.LIST_SCREENS], ['store', 'skip', 'appliance']);
   assert.deepEqual([...beacon.LIST_APPLIANCES], ['pressure_cooker', 'grill', 'microwave', 'rice_cooker', 'toaster_oven', 'other']);
   assert.deepEqual([...beacon.WANTED_STORES].sort(), [...UI_58_STORES].sort());
   assert.equal(new Set(beacon.WANTED_STORES).size, 101);
-  assert.deepEqual(beacon.WANTED_STORES.filter((id) => beacon.CHAIN_IDS.includes(id) || id === 'other'), []);
+  assert.deepEqual(beacon.WANTED_STORES.filter((id) => beacon.CHAIN_IDS.includes(id) || id === 'other'), ['lidl']);
   assert.ok(Object.isFrozen(beacon.WANTED_STORES) && Object.isFrozen(beacon.LIST_SCREENS) && Object.isFrozen(beacon.LIST_APPLIANCES));
   const neverSent = ['price', 'text', 'note', 'search', 'item_name', 'name', 'email', 'zip', 'ip', 'lat', 'lon', 'location', 'idfv', 'idfa', 'device'];
   for (const [name, props] of Object.entries(beacon.NOTES)) {

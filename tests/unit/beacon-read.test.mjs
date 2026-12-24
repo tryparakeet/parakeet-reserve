@@ -11,9 +11,9 @@ import { MINUTE, HOUR, DAY } from '../helpers/http.mjs';
 const LAUNCH_AT = '2026-11-02T00:00:00-06:00'; // Mon Nov 2, 06:00 UTC
 const NOW = '2026-11-20T12:30:00.000Z';
 
-// The app's twelve chains, in its order (parakeet-app's ENGINE-14 §1; SITE-02), Albertsons in Publix's place (SITE-07):
-// installs_by_chain names each, 0 until an install has it. byChain() gives the twelve with the counts given.
-const CHAINS = ['walmart', 'kroger', 'target', 'aldi', 'heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'albertsons'];
+// The app's twelve chains, in its order (parakeet-app's ENGINE-14 §1; SITE-02), Albertsons in Publix's place (SITE-07), and
+// Lidl last (SITE-20 §3): installs_by_chain names each, 0 until an install has it. byChain() gives them all with the counts given.
+const CHAINS = ['walmart', 'kroger', 'target', 'aldi', 'heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'albertsons', 'lidl'];
 const byChain = (counts = {}) => ({ ...Object.fromEntries(CHAINS.map((c) => [c, 0])), ...counts });
 
 // The leftovers' read (SITE-05 §2): days_from_first_day holds the 21 days from -14 to 6, each 0 until a week's last
@@ -262,7 +262,7 @@ test('every number of BEACON.md §5 on the scripted launch', async () => {
   assert.equal(g.rows, Object.values(g.by_name).reduce((a, b) => a + b, 0));
 });
 
-test('installs by chain names the twelve in the app\'s order, each 0 until an install has it; an install at a new chain counts under it', async () => {
+test('installs by chain names the twelve in the app\'s order and Lidl last, each 0 until an install has it; an install at a new chain counts under it', async () => {
   const t = createBeaconTest({ env: { LAUNCH_AT } });
   const H = installId('at-heb'), J = installId('walmart-then-trader-joes');
   await sendAt(t, '2026-11-03T15:00:00.000Z', H, [openFirst, setup({ chain: 'heb' })]);
@@ -932,4 +932,22 @@ test('an install\'s phone is its latest note\'s: it is counted whole there, what
     assert.deepEqual(read(mergeSummary(sum(rows.slice(0, n)), sum(rows.slice(n)))), whole);
     assert.deepEqual(read(mergeSummary(sum(rows.slice(n)), sum(rows.slice(0, n)))), whole);
   }
+});
+
+// SITE-20 §3: Lidl, a chain and still a store people say they don't see.
+test('Lidl: installs at it count under it, on either phone; a pick of it in "Don\'t see yours?" still counts there', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  const L = installId('at-lidl'), M = installId('moves-to-lidl'), A = installId('lidl-android'), W = installId('wants-lidl');
+  await sendAt(t, '2026-11-03T15:00:00.000Z', L, [openFirst, setup({ chain: 'lidl' }), week('2026-11-03', 'first', 48.2, { chain: 'lidl' }), ['price_typed', { item: 'rice', chain: 'lidl' }]]);
+  await sendAt(t, '2026-11-03T15:00:00.000Z', M, [openFirst, setup({ chain: 'aldi' })]);
+  await sendAt(t, '2026-11-10T15:00:00.000Z', M, [week('2026-11-09', 'next', 50, { chain: 'lidl' })]);
+  await sendAt(t, '2026-11-03T15:00:00.000Z', A, [openFirst, setup({ chain: 'lidl' })], { phone: 'android' });
+  await sendAt(t, '2026-11-03T15:00:00.000Z', W, [openFirst, setup(), ['not_listed', { screen: 'store', pick: 'lidl', zip3: '221' }]]);
+  t.clock.set(NOW);
+  const out = await readJson(t.handler);
+  assert.deepEqual(out.launch.goals.installs_by_chain, byChain({ walmart: 1, lidl: 2 }));
+  assert.equal(out.launch.social_proof.groceries_planned_dollars, 98.2);
+  assert.equal(out.launch.social_proof.shelf_prices_checked, 1);
+  assert.deepEqual(out.launch.not_listed.store, { picks: { lidl: 1 }, by_state: { VA: { lidl: 1 } } });
+  assert.deepEqual(out.android.launch.goals.installs_by_chain, byChain({ lidl: 1 }));
 });

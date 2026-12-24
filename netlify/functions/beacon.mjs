@@ -80,9 +80,9 @@ export const PRUNE_BUDGET_MS = 20000; // a scheduled function gets 30 seconds
 
 // BEACON.md §3's values: parakeet-app's NIGHT_IDS, CHAIN_IDS and DIET_IDS (src/state/setupModel.ts) and PlanId
 // (src/state/access.ts). CHAIN_IDS is the twelve chains of the app's ENGINE-14, in the app's order (SITE-02);
-// Albertsons in Publix's place (SITE-07).
+// Albertsons in Publix's place (SITE-07); and Lidl, last, before the app has it, so none of its notes is lost (SITE-20).
 export const NIGHT_IDS = Object.freeze(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
-export const CHAIN_IDS = Object.freeze(['walmart', 'kroger', 'target', 'aldi', 'heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'albertsons']);
+export const CHAIN_IDS = Object.freeze(['walmart', 'kroger', 'target', 'aldi', 'heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'albertsons', 'lidl']);
 export const DIET_IDS = Object.freeze(['anything', 'pescatarian', 'vegetarian', 'vegan']);
 export const PLAN_IDS = Object.freeze(['yearly', 'monthly']);
 export const OFFERS = Object.freeze(['free_week', 'code']);
@@ -103,6 +103,7 @@ export const LIST_SCREENS = Object.freeze(['store', 'skip', 'appliance']);
 export const SHARED = Object.freeze(['list', 'recipe']);
 // A store's pick: the 101 ids of UI-58's store list (parakeet-app's docs/UI-58-DONT-SEE-YOURS.md, "The store list"; in
 // the app, the store list UI-58 §1 puts in src/state or src/data), or other. The ids never change once shipped.
+// Lidl is a chain too (CHAIN_IDS) and stays here, for the apps already out that list it as a store we don't have.
 export const WANTED_STORES = Object.freeze([
   // Kroger's other names (19)
   'bakers', 'city_market', 'dillons', 'food_4_less', 'foods_co', 'fred_meyer', 'frys', 'gerbes', 'harris_teeter', 'jay_c',
