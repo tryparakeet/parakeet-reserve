@@ -1,5 +1,5 @@
 // A local stand-in for the Netlify site: http://localhost:PORT serving public/ as static files and the
-// functions behind the toml's rewrites, so the page, the client script and the functions can be driven
+// functions at their addresses, so the page, the client script and the functions can be driven
 // together by a browser (the Playwright e2e) or by curl (scripts/serve.mjs).
 //
 // startHarness({ port = 0, adminKey = ADMIN_KEY, beaconKey = 'dev', now = T0, blobs = createMemoryBlobs(), publicDir })
@@ -7,11 +7,14 @@
 //
 // What it reproduces, in the order Netlify applies it:
 //   1. the path is decoded; anything containing ".." after decoding is rejected (404)
-//   2. forced rules first, for any status and whether or not a static file exists:
-//        /beacon and /admin/app -> beacon.mjs's createHandler({ getStore, env, now }), the beacon's receiver and read
-//        /admin/app/delete     -> beacon-delete.mjs's createHandler(), with the same dependencies
-//        /api/*  and  /admin   -> event.mjs's createHandler({ getStore, env, now }); both through a buffered
-//                                 Request/Response conversion (every Set-Cookie goes out separately via getSetCookie())
+//   2. the functions and the forced rules first, for any status and whether or not a static file exists. A function's
+//      address is the path in its file's config, and it has no other (a slash at the end makes no difference); its
+//      limit on requests isn't reproduced:
+//        beacon.mjs's and beacon-admin.mjs's -> beacon.mjs's createHandler({ getStore, env, now }), the receiver and read
+//        event.mjs's and event-admin.mjs's   -> event.mjs's createHandler({ getStore, env, now })
+//        /admin/app/delete     -> beacon-delete.mjs's createHandler(), with the same dependencies (a rule of the toml);
+//                                 all through a buffered Request/Response conversion (every Set-Cookie goes out
+//                                 separately via getSetCookie())
 //        /go                   -> 302 with the exact Location of the toml rule (the request's own query is
 //                                 dropped, as Netlify does when `to` carries one)
 //   3. a static file under public/ (a directory serves its index.html), with a MIME map, Range support
@@ -31,8 +34,10 @@ import { createServer } from 'node:http';
 import { createReadStream, promises as fs } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, normalize, resolve, sep, extname } from 'node:path';
-import { createHandler } from '../../netlify/functions/event.mjs';
-import { createHandler as createBeaconHandler } from '../../netlify/functions/beacon.mjs';
+import { createHandler, config as eventConfig } from '../../netlify/functions/event.mjs';
+import { config as eventAdminConfig } from '../../netlify/functions/event-admin.mjs';
+import { createHandler as createBeaconHandler, config as beaconConfig } from '../../netlify/functions/beacon.mjs';
+import { config as beaconAdminConfig } from '../../netlify/functions/beacon-admin.mjs';
 import { createHandler as createDeleteHandler } from '../../netlify/functions/beacon-delete.mjs';
 import { createMemoryBlobs } from './memory-blobs.mjs';
 import { clock as makeClock, ADMIN_KEY, T0 } from './http.mjs';
@@ -117,6 +122,9 @@ export async function startHarness({ port = 0, adminKey = ADMIN_KEY, beaconKey =
   const handler = createHandler({ getStore: blobs.getStore, env, now: clock.now });
   const beacon = createBeaconHandler({ getStore: blobs.getStore, env, now: clock.now, logger: quiet ? { log() {}, error() {} } : console });
   const beaconDelete = createDeleteHandler({ getStore: blobs.getStore, env, now: clock.now, logger: quiet ? { log() {}, error() {} } : console });
+  const functions = new Map([
+    [eventConfig.path, handler], [eventAdminConfig.path, handler], [beaconConfig.path, beacon], [beaconAdminConfig.path, beacon], ['/admin/app/delete', beaconDelete]
+  ]);
   const headerRules = parseHeaderRules(await fs.readFile(TOML_PATH, 'utf8'));
   const publicRoot = resolve(publicDir);
 
@@ -135,10 +143,9 @@ export async function startHarness({ port = 0, adminKey = ADMIN_KEY, beaconKey =
     if (pathname.split('/').includes('..') || pathname.includes('\\')) return text(res, 404, 'Not found');
     if (!pathname.startsWith('/')) pathname = '/' + pathname;
 
-    // 2. forced rules
-    if (/^\/admin\/app\/delete\/?$/.test(pathname)) return viaFunction(req, res, beaconDelete);
-    if (/^\/beacon\/?$/.test(pathname) || /^\/admin\/app\/?$/.test(pathname)) return viaFunction(req, res, beacon);
-    if (pathname.startsWith('/api/') || /^\/admin\/?$/.test(pathname)) return viaFunction(req, res);
+    // 2. the functions, and the forced rules
+    const fn = functions.get(pathname.replace(/\/$/, ''));
+    if (fn) return viaFunction(req, res, fn);
     if (/^\/go\/?$/.test(pathname)) {
       res.statusCode = 302;
       res.setHeader('location', GO_LOCATION);
@@ -220,7 +227,7 @@ export async function startHarness({ port = 0, adminKey = ADMIN_KEY, beaconKey =
   }
 
   // Buffers the Node request into a fetch Request, runs the function, and writes its Response back.
-  async function viaFunction(req, res, fn = handler) {
+  async function viaFunction(req, res, fn) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     const body = Buffer.concat(chunks);

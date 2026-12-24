@@ -151,6 +151,9 @@
 
   /* ---------- transport ---------- */
 
+  /* ms by a clock that only goes forward, whatever becomes of the phone's own */
+  function now() { return win.performance && win.performance.now ? win.performance.now() : Date.now(); }
+
   function payload(event, extra) {
     var row = { event: event, ts: new Date().toISOString() };
     for (var k in base) if (Object.prototype.hasOwnProperty.call(base, k)) row[k] = base[k];
@@ -163,24 +166,39 @@
     var retry = function () { if (attempt < 3) setTimeout(function () { post(body, attempt + 1); }, 600 * attempt); };
     try {
       if (!win.fetch) { xhr(body); return; }
-      win.fetch(ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: body,
-        keepalive: true,
-        credentials: 'same-origin',
-        cache: 'no-store'
-      }).then(function (r) { if (!r.ok && r.status !== 400) retry(); }, retry);
+      request(body).then(function (r) { if (!r.ok && r.status !== 400) retry(); }, retry);
     } catch (e) { xhr(body); }
   }
 
-  function xhr(body) {
+  function request(body) {
+    return win.fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: body,
+      keepalive: true,
+      credentials: 'same-origin',
+      cache: 'no-store'
+    });
+  }
+
+  function xhr(body, answer) {
     try {
       var x = new XMLHttpRequest();
       x.open('POST', ENDPOINT, true);
       x.setRequestHeader('Content-Type', 'application/json');
+      if (answer) x.onloadend = function () { answer(x.status, x.responseText); };
       x.send(body);
     } catch (e) {}
+  }
+
+  /* A row whose answer the page waits for: answer(status, the answer's text), the status 0 when none came */
+  function ask(body, answer) {
+    try {
+      if (!win.fetch) { xhr(body, answer); return; }
+      request(body).then(function (r) {
+        r.text().then(function (text) { answer(r.status, text); }, function () { answer(r.status, ''); });
+      }, function () { answer(0, ''); });
+    } catch (e) { xhr(body, answer); }
   }
 
   function send(event, extra) { post(payload(event, extra)); }
@@ -227,18 +245,25 @@
   } catch (e) { evidence = {}; }
   send('pageview', evidence);
 
-  /* hero B has no clip: no video row and no video state on the leave beacon */
-  var t0 = Date.now();
-  var left = false;
-  function leave() {
-    if (left) return;
-    left = true;
-    beacon('leave', { seconds: Math.max(0, Math.round((Date.now() - t0) / 1000)) });
+  /* The seconds the page is on the screen (SITE-22 §5): each time it goes out of sight, all of them so far are sent. A tab
+     in the background or a locked phone adds none, and a page nobody looked at sends none.
+     Hero B has no clip: no video row and no video state on the leave beacon. */
+  var shown = 0;     // ms, of the stretches that are over
+  var since = null;  // when this stretch began; null while the page is out of sight
+  function look() {
+    if (since === null && doc.visibilityState !== 'hidden') since = now();
   }
+  function leave() {
+    if (since === null) return;
+    shown += now() - since;
+    since = null;
+    beacon('leave', { seconds: Math.round(shown / 1000) });
+  }
+  look();
   win.addEventListener('pagehide', leave);
-  win.addEventListener('pageshow', function () { left = false; });
+  win.addEventListener('pageshow', look);
   doc.addEventListener('visibilitychange', function () {
-    if (doc.visibilityState === 'hidden') leave(); else left = false;
+    if (doc.visibilityState === 'hidden') leave(); else look();
   });
 
   /* The seen event watched the yearly plan's price in the sheet's plan step, which closed on launch day
@@ -441,12 +466,16 @@
   var emailInput = doc.getElementById('email');
   var sendButton = emailForm.querySelector('button[type="submit"]');
   var doneEmails = doc.querySelectorAll('.done-email');
+  var notSent = doc.getElementById('not-sent') || doc.createElement('p'); // a page loaded just before SITE-22 went live has no line
+  var ANSWER_MS = 10000;   // how long an address waits for the server's yes
+  var waiting = null;   // the press of Send that has no answer yet
   var lastFocus = null;
   var scrollY = 0;
   var sheetOpen = false;
   var closeTimer = 0;
   var SETTLE_MS = 500;   // presses inside the sheet are dropped this long after it opens (see below)
   var openedAt = 0;
+  var sentAt = 0;   // when Send was last pressed on an address that goes (see below)
   var settleTimer = 0;
 
   /* The sheet holds only Android's email step (SITE-16): the plan step closed with the reservations. The done
@@ -461,11 +490,15 @@
     panel.scrollTop = 0;
   }
 
-  /* The done state: the emptied field and the button are disabled. While the field is empty the button only
-     looks disabled (styles.css, :placeholder-shown), so an autofill that fires no input event never blocks it. */
-  function setEmailState(done) {
-    emailInput.disabled = done;
-    sendButton.disabled = done;
+  /* The field and Send: ready, waiting for the server's answer, or done. Waiting, the address stays and can't be
+     changed, and Send looks disabled and does nothing, but keeps the focus. Done, the field is empty and both are
+     disabled. While the field is empty the button only looks disabled (styles.css, :placeholder-shown), so an
+     autofill that fires no input event never blocks it. */
+  function setEmailState(state) {
+    emailInput.disabled = state === 'done';
+    emailInput.readOnly = state === 'waiting';
+    sendButton.disabled = state === 'done';
+    sendButton.setAttribute('aria-disabled', String(state === 'waiting'));
   }
 
   /* "Android" opens the sheet straight on its email step, with Android's words and its plan, android (SITE-03
@@ -489,7 +522,8 @@
     emailInput.value = '';
     emailInput.removeAttribute('aria-invalid');
     emailInput.classList.remove('shake');
-    setEmailState(false);
+    notSent.hidden = true;
+    setEmailState('ready');
     sheetRoot.hidden = false;
     // the scroll bar's width, where the window has a classic one: the lock gives it back (styles.css)
     try { root.style.setProperty('--sb', Math.max(0, win.innerWidth - root.clientWidth) + 'px'); } catch (e) {}
@@ -507,6 +541,7 @@
   function closeSheet() {
     if (!sheetOpen) return;
     sheetOpen = false;
+    waiting = null;   // an address on its way still goes; what becomes of it shows nowhere any more
     if (settleTimer) { clearTimeout(settleTimer); settleTimer = 0; }
     sheetRoot.classList.remove('settled');
     sheetRoot.classList.remove('open');
@@ -561,7 +596,12 @@
   sheetRoot.addEventListener('click', function (ev) {
     var t = ev.target;
     while (t && t !== sheetRoot) {
-      if (t.hasAttribute && t.hasAttribute('data-close')) { ev.preventDefault(); closeSheet(); return; }
+      if (t.hasAttribute && t.hasAttribute('data-close')) {
+        ev.preventDefault();
+        // Send closes the phone's keyboard and the sheet drops, so the second half of a double tap on Send lands beside it
+        if (t.tagName === 'BUTTON' || now() - sentAt >= SETTLE_MS) closeSheet();
+        return;
+      }
       t = t.parentNode;
     }
   });
@@ -592,29 +632,74 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
   }
 
+  function shake() {
+    emailInput.setAttribute('aria-invalid', 'true');
+    emailInput.classList.remove('shake');
+    void emailInput.offsetWidth; // restarts the shake on a repeat press
+    emailInput.classList.add('shake');
+    emailInput.focus();
+  }
+
   emailForm.addEventListener('submit', function (ev) {
     ev.preventDefault();
+    if (waiting) return;
+    notSent.hidden = true;
     var v = (emailInput.value || '').trim();
-    if (!validEmail(v)) {
-      emailInput.setAttribute('aria-invalid', 'true');
-      emailInput.classList.remove('shake');
-      void emailInput.offsetWidth; // restarts the shake on a repeat press
-      emailInput.classList.add('shake');
-      emailInput.focus();
-      return;
-    }
+    if (!validEmail(v)) { shake(); return; }
     emailInput.removeAttribute('aria-invalid');
-    send('email', { email: v, plan: 'android' });
-    try { emailInput.blur(); } catch (e) {}
+    sentAt = now();
+    // The phone's keyboard closes. The focus stays in the sheet, a computer's on Send, so that Enter sends again after a no.
+    try {
+      emailInput.blur();
+      if (!panel.contains(doc.activeElement)) (wide && wide.matches ? sendButton : panel).focus({ preventScroll: true });
+    } catch (e) {}
+    sendAddress(v);
+  });
+
+  /* The address, and the truth about it (SITE-22 §1): the done line shows only after the server's yes, its 204. Any
+     other answer, or no yes within ANSWER_MS, leaves the address in the field with the line under it that it
+     didn't send; an address the server turns away shakes the field, as one the page turns away does. A
+     connection that drops is tried again inside that time, as every row is (post), and with the sheet closed so
+     is any other no. A yes that comes later still counts while that address is in the field. */
+  function sendAddress(v) {
+    var press = waiting = {};
+    var over = false;   // no more tries
+    var body = payload('email', { email: v, plan: 'android' });
+    var tries = 0;
+    function no(show) {
+      over = true;
+      if (waiting !== press) return;
+      waiting = null;
+      setEmailState('ready');
+      show();
+    }
+    function didNotSend() { no(function () { notSent.hidden = false; }); }
+    function go() {
+      tries += 1;
+      ask(body, function (status, text) {
+        if (status === 204) { if (sheetOpen && (emailInput.value || '').trim() === v) sent(v); }
+        else if (status === 400 && text.indexOf('"bad email"') !== -1) no(shake);
+        else if (tries === 3 || (status !== 0 && waiting === press)) didNotSend();
+        else setTimeout(function () { if (!over) go(); }, 600 * tries);
+      });
+    }
+    setEmailState('waiting');
+    setTimeout(didNotSend, ANSWER_MS);
+    go();
+  }
+
+  function sent(v) {
+    waiting = null;
+    notSent.hidden = true;
     for (var d = 0; d < doneEmails.length; d++) doneEmails[d].textContent = v;
     emailInput.value = '';
-    setEmailState(true);
+    setEmailState('done');
     showStep(3, true);
     win.requestAnimationFrame(function () {
       try { panel.focus({ preventScroll: true }); } catch (e) {}
       fitSheet();
     });
-  });
+  }
 
   emailInput.addEventListener('input', function () { emailInput.removeAttribute('aria-invalid'); emailInput.classList.remove('shake'); });
   emailInput.addEventListener('animationend', function () { emailInput.classList.remove('shake'); });

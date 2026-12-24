@@ -1,4 +1,5 @@
-// The funnel beacon's receiver and its read: one function, two routes (via netlify.toml rewrites). The contract is
+// The funnel beacon's receiver and its read, in two functions: this file answers /beacon (its config, below), and
+// beacon-admin.mjs is the same handler at /admin/app. The contract is
 // parakeet-app's docs/BEACON.md; the briefs are its docs/SITE-01-BEACON.md and, for the leftovers notes and their
 // read, docs/SITE-05-LEFTOVERS-NOTES.md; for not_listed and its read, docs/SITE-09-THE-RECEIVER-TAKES-NOT-LISTED.md; for one write a batch, the copies
 // left at the door and the read by day, offer and version, docs/SITE-18-A-NAME-THE-APP-ID-AND-A-CLEARER-COUNT.md; for
@@ -238,6 +239,8 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
   async function handler(req, context) {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '');
+    // Netlify takes an address in capitals for the function's too, and its limit may not: none of ours has any.
+    if (/[A-Z%]/.test(path)) return json({ error: 'not found' }, 404);
     const isRead = req.method === 'GET' || path.endsWith('/admin/app');
     try {
       if (isRead) return await read(req, url);
@@ -448,6 +451,15 @@ export function createSums({ now, logger }) {
 }
 
 export default createHandler();
+
+// Netlify reads this from the source when it builds, so it's plain values. A function with a `path` has no other address:
+// /.netlify/functions/beacon is gone, and with it the way around the limit, 120 requests a minute from one address
+// (parakeet-app's docs/SITE-22-THE-HUNTS-FIXES.md §7). Over it Netlify answers 429, and the app keeps its notes for its
+// next chance. event.mjs has the other of the Free plan's two limits.
+export const config = {
+  path: '/beacon',
+  rateLimit: { windowLimit: 120, windowSize: 60, aggregateBy: ['ip', 'domain'] }
+};
 
 /* ---------------- the notes ---------------- */
 

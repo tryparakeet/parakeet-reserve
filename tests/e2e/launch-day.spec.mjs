@@ -522,8 +522,17 @@ for (const v of [VISITORS[0], VISITORS[2]]) {
       expect(await page.evaluate(() => window.__open), 'in place and opaque the moment it opens, nothing running').toEqual({ panel: ['none', '1'], running: 0 });
       await sheetSettled(page);
       await page.locator('#email').fill('still@example.com');
+      await page.evaluate(() => {
+        window.__done = null;
+        const step = document.getElementById('step-3');
+        new MutationObserver(() => {
+          if (window.__done || step.hidden) return;
+          window.__done = [getComputedStyle(step).opacity, document.getAnimations().length];
+        }).observe(step, { attributes: true, attributeFilter: ['hidden'] });
+      });
       await page.locator('#email-form button[type="submit"]').click();
-      expect(await page.evaluate(() => [document.getElementById('step-3').hidden, getComputedStyle(document.getElementById('step-3')).opacity, document.getAnimations().length])).toEqual([false, '1', 0]);
+      await page.waitForFunction(() => window.__done);   // after the server's yes (SITE-22 §1)
+      expect(await page.evaluate(() => window.__done), 'whole the moment it shows, nothing running').toEqual(['1', 0]);
       const [row] = await waitForRows(blobs, { event: 'email' });
       expect(row.plan).toBe('android');
     });

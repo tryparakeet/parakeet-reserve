@@ -584,7 +584,6 @@ test('GET /beacon is the read too: the admin key, never the beacon key', async (
   const t = createBeaconTest();
   assert.equal((await send(t.handler, null, { method: 'GET' })).status, 401);
   assert.equal((await readApp(t.handler, { path: '/beacon' })).status, 200);
-  assert.equal((await readApp(t.handler, { path: '/.netlify/functions/beacon' })).status, 200);
   assert.equal((await readApp(t.handler, { path: '/admin/app/' })).status, 200);
 });
 

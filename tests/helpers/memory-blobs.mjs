@@ -8,11 +8,15 @@
 // listDirs tolerates both and the live form is confirmed only by the first smoke row.
 //
 // failing: keys whose get() always throws; failOnce: keys whose first get() throws, then succeeds (the
-// function retries once). log records every call: { store, op, key } for get/setJSON, { store, op, prefix,
-// directories } for list.
+// function retries once). breaks: when set, a function of each call ({ store, op, key } or { store, op, prefix }): a call
+// it says true to throws, and nothing is stored or deleted; one it says 'after' to is done, and throws all the same. log
+// records every call: { store, op, key } for get/setJSON/delete, { store, op, prefix, directories } for list. copy() is
+// another set of stores with the same in it. emptyDirs lists a folder even when everything in it was deleted, as
+// @netlify/blobs' own local server does.
 
-export function createMemoryBlobs({ dirSlash = false } = {}) {
+export function createMemoryBlobs({ dirSlash = false, emptyDirs = false } = {}) {
   const stores = new Map();
+  const deleted = new Map(); // emptyDirs: each store's keys that were deleted
   const failing = new Set();
   const failOnce = new Set();
   const log = [];
@@ -20,6 +24,17 @@ export function createMemoryBlobs({ dirSlash = false } = {}) {
   function bucket(name) {
     if (!stores.has(name)) stores.set(name, new Map());
     return stores.get(name);
+  }
+
+  // Notes the call and does it, or fails it as the test's `breaks` says.
+  function call(entry, fn) {
+    log.push(entry);
+    const how = blobs.breaks && blobs.breaks(entry);
+    const failed = () => new Error(`memory-blobs: ${entry.op} of ${entry.store}/${entry.key ?? entry.prefix} failed`);
+    if (how && how !== 'after') throw failed();
+    const out = fn();
+    if (how) throw failed();
+    return out;
   }
 
   function shouldFail(name, key) {
@@ -36,37 +51,34 @@ export function createMemoryBlobs({ dirSlash = false } = {}) {
     const data = bucket(name);
     return {
       async get(key, options = {}) {
-        log.push({ store: name, op: 'get', key });
-        if (shouldFail(name, key)) throw new Error(`memory-blobs: read of ${name}/${key} failed`);
-        if (!data.has(key)) return null;
-        const text = data.get(key);
-        if (options.type === 'json') return JSON.parse(text);
-        return text;
+        return call({ store: name, op: 'get', key }, () => {
+          if (shouldFail(name, key)) throw new Error(`memory-blobs: read of ${name}/${key} failed`);
+          if (!data.has(key)) return null;
+          const text = data.get(key);
+          return options.type === 'json' ? JSON.parse(text) : text;
+        });
       },
-      async setJSON(key, value) {
-        log.push({ store: name, op: 'setJSON', key });
-        data.set(key, JSON.stringify(value));
-      },
-      async set(key, value) {
-        log.push({ store: name, op: 'set', key });
-        data.set(key, String(value));
-      },
+      async setJSON(key, value) { return call({ store: name, op: 'setJSON', key }, () => { data.set(key, JSON.stringify(value)); }); },
+      async set(key, value) { return call({ store: name, op: 'set', key }, () => { data.set(key, String(value)); }); },
       async delete(key) {
-        log.push({ store: name, op: 'delete', key });
-        data.delete(key);
+        return call({ store: name, op: 'delete', key }, () => {
+          if (emptyDirs && data.has(key)) deleted.set(name, (deleted.get(name) || new Set()).add(key));
+          data.delete(key);
+        });
       },
       async list({ prefix = '', directories = false } = {}) {
-        log.push({ store: name, op: 'list', prefix, directories });
-        const blobs = [];
-        const dirs = new Set();
-        for (const key of [...data.keys()].sort()) {
-          if (!key.startsWith(prefix)) continue;
-          const rest = key.slice(prefix.length);
-          const slash = rest.indexOf('/');
-          if (directories && slash !== -1) dirs.add(prefix + rest.slice(0, slash) + (dirSlash ? '/' : ''));
-          else blobs.push({ key, etag: `"${key.length}"` });
-        }
-        return { blobs, directories: [...dirs].sort() };
+        return call({ store: name, op: 'list', prefix, directories }, () => {
+          const found = [];
+          const dirs = new Set();
+          for (const key of [...data.keys(), ...(directories && deleted.get(name) || [])].sort()) {
+            if (!key.startsWith(prefix)) continue;
+            const rest = key.slice(prefix.length);
+            const slash = rest.indexOf('/');
+            if (directories && slash !== -1) dirs.add(prefix + rest.slice(0, slash) + (dirSlash ? '/' : ''));
+            else if (data.has(key)) found.push({ key, etag: `"${key.length}"` });
+          }
+          return { blobs: found, directories: [...dirs].sort() };
+        });
       }
     };
   }
@@ -81,5 +93,13 @@ export function createMemoryBlobs({ dirSlash = false } = {}) {
     return Object.values(dump(name));
   }
 
-  return { getStore, stores, failing, failOnce, log, dump, rows };
+  function copy() {
+    const other = createMemoryBlobs({ dirSlash, emptyDirs });
+    for (const [name, data] of stores) other.stores.set(name, new Map(data));
+    for (const [name, keys] of deleted) other.deleted.set(name, new Set(keys));
+    return other;
+  }
+
+  const blobs = { getStore, stores, deleted, failing, failOnce, breaks: null, log, dump, rows, copy };
+  return blobs;
 }

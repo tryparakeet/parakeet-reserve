@@ -68,7 +68,7 @@ export function hide(page) {
   });
 }
 
-// Back from hidden: pageshow, then visibilitychange (visible); the client resets its per-hide latch.
+// Back from hidden: pageshow, then visibilitychange (visible); the client's seconds go on from here.
 export function show(page) {
   return page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });

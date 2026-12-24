@@ -205,7 +205,8 @@ for (const browser of BROWSERS) {
         expect(tt.inapp[browser.inapp]).toBe(1);
         expect(out.emails.map((e) => [e.email, e.plan])).toEqual([['android@example.com', 'android']]);
         const table = await harness.admin({ table: 'emails' });
-        expect(table.emails.map((e) => [e.email, e.plan, e.device])).toEqual([['android@example.com', 'android', 'android']]);
+        expect(table.emails).toEqual([{ day: expect.stringMatching(/^2026-/), email: 'android@example.com', utm_source: 'tiktok', plan: 'android' }]);
+        expect(Object.values(blobs.dump('android-emails')), 'in its own store (SITE-22 §2)').toEqual([{ day: table.emails[0].day, email: 'android@example.com', utm_source: 'tiktok' }]);
       });
 
       test('the band crosses the button 3 times from 1 s after load, 1.2 s each and 0.6 s apart, then rests', async ({ page }) => {

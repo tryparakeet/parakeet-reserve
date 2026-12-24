@@ -1,7 +1,8 @@
 // The repo as a whole: package.json (one dependency, one pinned devDependency, the scripts), the identity
 // scrub over everything that ships, event.mjs's constants and exports, the cookie name agreeing across the
 // function, the client and the privacy page, .gitignore; the functions folder; beacon.mjs's exports, limits and
-// allowlist against parakeet-app's docs/BEACON.md §3, and the request headers it may read; beacon-prune.mjs's schedule.
+// allowlist against parakeet-app's docs/BEACON.md §3, and the request headers it may read; the schedules of
+// beacon-prune.mjs and event-prune.mjs.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,6 +13,7 @@ import * as mod from '../../netlify/functions/event.mjs';
 import * as beacon from '../../netlify/functions/beacon.mjs';
 import * as beaconDelete from '../../netlify/functions/beacon-delete.mjs';
 import * as beaconPrune from '../../netlify/functions/beacon-prune.mjs';
+import * as eventPrune from '../../netlify/functions/event-prune.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const rel = (f) => relative(ROOT, f);
@@ -90,10 +92,9 @@ test('event.mjs: the exact allowlists and version', () => {
   }
 });
 
-test('event.mjs exports: createHandler, a default handler, the pure functions; never config or handler', () => {
+test('event.mjs exports: createHandler, a default handler, the pure functions; never handler', () => {
   assert.match(eventSrc, /^export function createHandler\(/m);
   assert.match(eventSrc, /^export default createHandler\(\);/m);
-  assert.doesNotMatch(eventSrc, /^export const config\b/m, 'no export const config');
   assert.doesNotMatch(eventSrc, /^export (const|function|async function) handler\b/m, 'no named handler export');
   assert.doesNotMatch(eventSrc, /^export \{[^}]*\bhandler\b/m, 'no named handler export');
   assert.equal(typeof mod.default, 'function');
@@ -104,7 +105,6 @@ test('event.mjs exports: createHandler, a default handler, the pure functions; n
   for (const name of ['EVENTS', 'BUTTONS', 'PLANS', 'VID_SETS', 'GATE_START', 'SUMMARY_VERSION', 'BOT_UA', 'APP_LABEL_UA', 'RAW_COLUMNS', 'EMAIL_COLUMNS', 'SUMMARY_COLUMNS']) {
     assert.ok(name in mod, `export ${name}`);
   }
-  assert.ok(!('config' in mod), 'no config export');
   assert.ok(!('handler' in mod), 'no handler export');
 });
 
@@ -125,17 +125,69 @@ test('.gitignore keeps node_modules, test output and env files out', () => {
   for (const entry of ['node_modules/', '.netlify/', 'test-results/', 'playwright-report/', '.env']) assert.ok(lines.includes(entry), `.gitignore has ${entry}`);
 });
 
-test('netlify/functions holds the four functions and the ZIP3 table, nothing else Netlify would deploy as one', () => {
-  assert.deepEqual(readdirSync(join(ROOT, 'netlify', 'functions')).sort(), ['beacon-delete.mjs', 'beacon-prune.mjs', 'beacon.mjs', 'event.mjs', 'zip3-states.json']);
+test('netlify/functions holds the seven functions and the ZIP3 table, nothing else Netlify would deploy as one', () => {
+  assert.deepEqual(readdirSync(join(ROOT, 'netlify', 'functions')).sort(), ['beacon-admin.mjs', 'beacon-delete.mjs', 'beacon-prune.mjs', 'beacon.mjs', 'event-admin.mjs', 'event-prune.mjs', 'event.mjs', 'zip3-states.json']);
+});
+
+// Netlify reads each function's config from its source when it builds. A function with a `path` answers there and nowhere
+// else, and the Free plan takes two limits, so each is on a function with one path (SITE-22 §7).
+test('the functions\' addresses and schedules, and the two limits: 120 requests a minute from one address on /api/event and on /beacon', async () => {
+  const limit = { windowLimit: 120, windowSize: 60, aggregateBy: ['ip', 'domain'] };
+  const want = {
+    'beacon-admin.mjs': { path: '/admin/app' },
+    'beacon-delete.mjs': undefined,
+    'beacon-prune.mjs': { schedule: '@daily' },
+    'beacon.mjs': { path: '/beacon', rateLimit: limit },
+    'event-admin.mjs': { path: '/admin' },
+    'event-prune.mjs': { schedule: '@daily' },
+    'event.mjs': { path: '/api/event', rateLimit: limit }
+  };
+  for (const [file, config] of Object.entries(want)) {
+    const src = readFileSync(join(ROOT, 'netlify', 'functions', file), 'utf8');
+    assert.deepEqual((await import(`../../netlify/functions/${file}`)).config, config, file);
+    const written = /^export const config = (\{[\s\S]*?\});$/m.exec(src);
+    if (config) assert.deepEqual(new Function(`'use strict'; return ${written[1]}`)(), config, `${file}: plain values, nothing Netlify would have to run`);
+    else assert.equal(written, null);
+  }
+  assert.ok(appSrc.includes("'/api/event'"), 'the page sends to event.mjs\'s address');
+});
+
+test('event-admin.mjs and beacon-admin.mjs are the same handlers at the reads\' addresses, and take nothing in', async () => {
+  for (const [file, from, path, body] of [
+    ['event-admin.mjs', './event.mjs', '/admin', { event: 'pageview', vid: 'a'.repeat(24) }],
+    ['beacon-admin.mjs', './beacon.mjs', '/admin/app', { install: '11111111-2222-4333-8444-555555555555', build: 'release', version: '1.1.1', events: [] }]
+  ]) {
+    const src = readFileSync(join(ROOT, 'netlify', 'functions', file), 'utf8');
+    assert.ok(src.includes(`import { createHandler } from '${from}';\n\nexport default createHandler();\n`), file);
+    const { default: handler } = await import(`../../netlify/functions/${file}`);
+    for (const method of ['POST', 'PUT', 'DELETE']) {
+      const res = await handler(new Request(`https://tryparakeet.app${path}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+      assert.equal(res.status, 405, `${method} ${path}`);
+    }
+  }
+});
+
+// Netlify's own local server finds a function by its address in capitals too, and nothing says that its limit does.
+test('an address in capitals or with a %-code is none of ours: 404, whatever is sent there', async () => {
+  for (const file of ['event.mjs', 'event-admin.mjs', 'beacon.mjs', 'beacon-admin.mjs']) {
+    const { default: handler, config } = await import(`../../netlify/functions/${file}`);
+    for (const path of [config.path.toUpperCase(), `${config.path.toUpperCase()}/`, config.path.replace('/a', '/A'), config.path.replace(/.$/, (c) => `%${c.charCodeAt(0).toString(16)}`)]) {
+      if (path === config.path) continue;
+      for (const method of ['POST', 'GET']) {
+        const res = await handler(new Request(`https://tryparakeet.app${path}`, { method, body: method === 'POST' ? '{}' : undefined }));
+        assert.equal(res.status, 404, `${method} ${path}`);
+      }
+    }
+  }
 });
 
 const beaconSrc = readFileSync(join(ROOT, 'netlify', 'functions', 'beacon.mjs'), 'utf8');
 const pruneSrc = readFileSync(join(ROOT, 'netlify', 'functions', 'beacon-prune.mjs'), 'utf8');
 
-test('beacon.mjs exports: createHandler, a default handler, prune and the pure functions; never config or handler', () => {
+test('beacon.mjs exports: createHandler, a default handler, prune and the pure functions; never a schedule or handler', () => {
   assert.match(beaconSrc, /^export function createHandler\(/m);
   assert.match(beaconSrc, /^export default createHandler\(\);/m);
-  assert.doesNotMatch(beaconSrc, /^export const config\b/m, 'no export const config: a schedule would take its routes away');
+  assert.ok(!('schedule' in beacon.config), 'a schedule would take its address away');
   assert.doesNotMatch(beaconSrc, /^export (const|function|async function) handler\b/m, 'no named handler export');
   assert.equal(typeof beacon.default, 'function');
   for (const name of ['createHandler', 'checkNote', 'noteHash', 'rowsOf', 'prune', 'keptFrom', 'stateOfZip3', 'newSummary', 'newFacts', 'addRow', 'mergeSummary', 'finalizeRead', 'numbers']) {
@@ -144,7 +196,6 @@ test('beacon.mjs exports: createHandler, a default handler, prune and the pure f
   for (const name of ['NOTES', 'VALUES', 'NIGHT_IDS', 'CHAIN_IDS', 'DIET_IDS', 'PLAN_IDS', 'OFFERS', 'KINDS', 'MARKS', 'BUILDS', 'HOWS', 'FIFTY_STATES', 'SUMMARY_VERSION']) {
     assert.ok(name in beacon, `export ${name}`);
   }
-  assert.ok(!('config' in beacon), 'no config export');
   assert.ok(!('handler' in beacon), 'no handler export');
 });
 
@@ -250,6 +301,19 @@ test('beacon-prune.mjs: prune() from beacon.mjs on Netlify\'s daily schedule', (
   assert.deepEqual(beaconPrune.config, { schedule: '@daily' });
 });
 
+test('event-prune.mjs: on Netlify\'s daily schedule, inside the 30 seconds it gives; it logs its report, and what failed by day or name', () => {
+  const src = readFileSync(join(ROOT, 'netlify', 'functions', 'event-prune.mjs'), 'utf8');
+  assert.match(src, /^export default async function run\(\) \{$/m);
+  assert.match(src, /^export const config = \{ schedule: '@daily' \};$/m);
+  assert.deepEqual(eventPrune.config, { schedule: '@daily' });
+  assert.ok(Number(/^const BUDGET_MS = (\d+) \* 1000;$/m.exec(src)[1]) <= 25);
+  assert.deepEqual([...src.matchAll(/(?:logger|console)\.(?:log|error)\((.*)\);/g)].map((m) => m[1]), [
+    '`event-prune: ${JSON.stringify(await cleanUp())}`',
+    "'event-prune failed', what, err", // a day, or a word
+    "'event-prune failed', day, err"
+  ]);
+});
+
 test('beacon-delete.mjs: a default handler with no schedule and no path of its own; it reads no request header, nothing of Netlify\'s context, and logs counts only', () => {
   const src = readFileSync(join(ROOT, 'netlify', 'functions', 'beacon-delete.mjs'), 'utf8');
   assert.equal(typeof beaconDelete.default, 'function');
@@ -261,6 +325,9 @@ test('beacon-delete.mjs: a default handler with no schedule and no path of its o
   // every line it can write, literally
   assert.deepEqual([...src.matchAll(/logger\.(?:log|error)\((.*)\);/g)].map((m) => m[1]), [
     "'beacon-delete: failed'",
+    // an App ID's, then a visitor's (SITE-22 §2)
+    '`beacon-delete: find ${JSON.stringify({ failed: work.failed, done: false })}`',
+    '`beacon-delete: ${JSON.stringify({ ...work.gone, failed: work.failed, done })}`',
     '`beacon-delete: find ${JSON.stringify({ failed: work.failed, done: false })}`',
     '`beacon-delete: ${JSON.stringify({ ...work.gone, failed: work.failed, done })}`'
   ]);

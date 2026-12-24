@@ -157,6 +157,62 @@ test.describe('a computer at 1440x900', () => {
   });
 });
 
+test('only the seconds the page is on the screen count (SITE-22 §5): not a tab in the background, nor a phone that is locked', async ({ page, harness }) => {
+  const { blobs } = harness;
+  const seconds = () => rowsOf(blobs, { event: 'leave' }).map((r) => r.seconds);
+  await page.clock.install({ time: new Date('2026-10-25T10:00:00.000Z') });
+  await page.clock.pauseAt(new Date('2026-10-25T10:00:01.000Z'));
+  await page.goto(TAGGED_QS);
+  await waitForRows(blobs, { event: 'pageview' });
+  await page.clock.runFor(12000);
+  await hide(page);
+  await waitForRows(blobs, { event: 'leave' });
+  await page.clock.runFor(3600 * 1000);
+  await show(page);
+  await page.clock.runFor(5000);
+  await hide(page);
+  await waitForRows(blobs, { event: 'leave' }, { count: 2 });
+  await page.clock.runFor(60000);
+  await show(page);
+  await hide(page);
+  await waitForRows(blobs, { event: 'leave' }, { count: 3 });
+  expect(seconds().sort((a, b) => a - b), '12 seconds, an hour away, 5 more, a minute away').toEqual([12, 17, 17]);
+  expect((await harness.admin()).total.sources.tiktok.leave).toEqual({ n: 1, avg_seconds: 17 });
+});
+
+test('the phone’s own clock put forward or back while the page is looked at changes no seconds', async ({ page, harness }) => {
+  const { blobs } = harness;
+  await page.clock.install({ time: new Date('2026-10-25T10:00:00.000Z') });
+  await page.clock.pauseAt(new Date('2026-10-25T10:00:01.000Z'));
+  await page.goto(TAGGED_QS);
+  await waitForRows(blobs, { event: 'pageview' });
+  await page.clock.runFor(10000);
+  await page.clock.setSystemTime(new Date('2026-10-26T10:00:00.000Z'));
+  await page.clock.runFor(10000);
+  await page.clock.setSystemTime(new Date('2026-10-25T09:00:00.000Z'));
+  await hide(page);
+  const [leave] = await waitForRows(blobs, { event: 'leave' });
+  expect(leave.seconds).toBe(20);
+});
+
+test('a page opened behind another tab counts from when it is first looked at, and not at all when it never is', async ({ page, harness }) => {
+  const { blobs } = harness;
+  await page.clock.install({ time: new Date('2026-10-25T10:00:00.000Z') });
+  await page.clock.pauseAt(new Date('2026-10-25T10:00:01.000Z'));
+  await page.addInitScript(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); });
+  await page.goto(TAGGED_QS);
+  await waitForRows(blobs, { event: 'pageview' });
+  await page.clock.runFor(300000);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })));
+  await show(page);
+  await page.clock.runFor(8000);
+  await hide(page);
+  const leaves = await waitForRows(blobs, { event: 'leave' });
+  await page.waitForTimeout(300);
+  expect(rowsOf(blobs, { event: 'leave' }).length, 'no row for the time nobody looked').toBe(1);
+  expect(leaves[0].seconds).toBe(8);
+});
+
 test('hidden, visible, hidden: one leave per visitor in the summary with the larger seconds', async ({ page, harness }) => {
   const { blobs } = harness;
   await page.goto(TAGGED_QS);
