@@ -151,6 +151,9 @@
 
   /* ---------- transport ---------- */
 
+  /* ms by a clock that only goes forward, whatever becomes of the phone's own */
+  function now() { return win.performance && win.performance.now ? win.performance.now() : Date.now(); }
+
   function payload(event, extra) {
     var row = { event: event, ts: new Date().toISOString() };
     for (var k in base) if (Object.prototype.hasOwnProperty.call(base, k)) row[k] = base[k];
@@ -248,11 +251,11 @@
   var shown = 0;     // ms, of the stretches that are over
   var since = null;  // when this stretch began; null while the page is out of sight
   function look() {
-    if (since === null && doc.visibilityState !== 'hidden') since = Date.now();
+    if (since === null && doc.visibilityState !== 'hidden') since = now();
   }
   function leave() {
     if (since === null) return;
-    shown += Math.max(0, Date.now() - since);
+    shown += now() - since;
     since = null;
     beacon('leave', { seconds: Math.round(shown / 1000) });
   }
@@ -463,7 +466,7 @@
   var emailInput = doc.getElementById('email');
   var sendButton = emailForm.querySelector('button[type="submit"]');
   var doneEmails = doc.querySelectorAll('.done-email');
-  var notSent = doc.getElementById('not-sent');
+  var notSent = doc.getElementById('not-sent') || doc.createElement('p'); // a page loaded just before SITE-22 went live has no line
   var ANSWER_MS = 10000;   // how long an address waits for the server's yes
   var waiting = null;   // the press of Send that has no answer yet
   var lastFocus = null;
@@ -472,6 +475,7 @@
   var closeTimer = 0;
   var SETTLE_MS = 500;   // presses inside the sheet are dropped this long after it opens (see below)
   var openedAt = 0;
+  var sentAt = 0;   // when Send was last pressed on an address that goes (see below)
   var settleTimer = 0;
 
   /* The sheet holds only Android's email step (SITE-16): the plan step closed with the reservations. The done
@@ -592,7 +596,12 @@
   sheetRoot.addEventListener('click', function (ev) {
     var t = ev.target;
     while (t && t !== sheetRoot) {
-      if (t.hasAttribute && t.hasAttribute('data-close')) { ev.preventDefault(); closeSheet(); return; }
+      if (t.hasAttribute && t.hasAttribute('data-close')) {
+        ev.preventDefault();
+        // Send closes the phone's keyboard and the sheet drops, so the second half of a double tap on Send lands beside it
+        if (t.tagName === 'BUTTON' || now() - sentAt >= SETTLE_MS) closeSheet();
+        return;
+      }
       t = t.parentNode;
     }
   });
@@ -634,24 +643,31 @@
   emailForm.addEventListener('submit', function (ev) {
     ev.preventDefault();
     if (waiting) return;
+    notSent.hidden = true;
     var v = (emailInput.value || '').trim();
     if (!validEmail(v)) { shake(); return; }
     emailInput.removeAttribute('aria-invalid');
-    notSent.hidden = true;
-    try { emailInput.blur(); } catch (e) {}
+    sentAt = now();
+    // The phone's keyboard closes. The focus stays in the sheet, a computer's on Send, so that Enter sends again after a no.
+    try {
+      emailInput.blur();
+      if (!panel.contains(doc.activeElement)) (wide && wide.matches ? sendButton : panel).focus({ preventScroll: true });
+    } catch (e) {}
     sendAddress(v);
   });
 
   /* The address, and the truth about it (SITE-22 §1): the done line shows only after the server's yes, its 204. Any
      other answer, or no yes within ANSWER_MS, leaves the address in the field with the line under it that it
      didn't send; an address the server turns away shakes the field, as one the page turns away does. A
-     connection that drops is tried again inside that time, as every row is (post). A yes that comes later still
-     counts while that address is in the field. */
+     connection that drops is tried again inside that time, as every row is (post), and with the sheet closed so
+     is any other no. A yes that comes later still counts while that address is in the field. */
   function sendAddress(v) {
     var press = waiting = {};
+    var over = false;   // no more tries
     var body = payload('email', { email: v, plan: 'android' });
     var tries = 0;
     function no(show) {
+      over = true;
       if (waiting !== press) return;
       waiting = null;
       setEmailState('ready');
@@ -663,8 +679,8 @@
       ask(body, function (status, text) {
         if (status === 204) { if (sheetOpen && (emailInput.value || '').trim() === v) sent(v); }
         else if (status === 400 && text.indexOf('"bad email"') !== -1) no(shake);
-        else if (status !== 0 || tries === 3) didNotSend();
-        else setTimeout(function () { if (waiting === press) go(); }, 600 * tries);
+        else if (tries === 3 || (status !== 0 && waiting === press)) didNotSend();
+        else setTimeout(function () { if (!over) go(); }, 600 * tries);
       });
     }
     setEmailState('waiting');

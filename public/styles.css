@@ -395,7 +395,14 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
 .btn:active { filter: brightness(0.94); }
 
 .btn[disabled],
-.btn[aria-disabled="true"],
+.btn[aria-disabled="true"] {
+  background: var(--ink-10);
+  color: var(--ink-48);
+  cursor: default;
+  filter: none;
+}
+
+/* Apart, since a browser without :has() drops the whole rule it's in */
 .field:has(input:placeholder-shown) ~ .btn {
   background: var(--ink-10);
   color: var(--ink-48);

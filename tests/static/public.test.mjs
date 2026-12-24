@@ -879,6 +879,13 @@ function splitTop(value) {
   return parts;
 }
 
+// A browser without :has() (an Android phone's from before 2022) drops the whole rule it stands in, whatever else is in its list.
+test('styles.css: Send\'s look while it waits, and when it\'s done, has a rule without :has()', () => {
+  const [, list, look] = /([^{}]*\.btn\[aria-disabled="true"\][^{}]*)\{([^}]*)\}/.exec(css.replace(/\/\*[\s\S]*?\*\//g, ''));
+  assert.deepEqual(list.split(',').map((s) => s.trim()), ['.btn[disabled]', '.btn[aria-disabled="true"]']);
+  assert.match(look, /background: var\(--ink-10\);\s*color: var\(--ink-48\);/);
+});
+
 test('styles.css and app.js: only transform and opacity move (SITE-04 §6.3, DESIGN.md §6)', () => {
   const cssNoComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const MOVES = new Set(['opacity', 'transform']);

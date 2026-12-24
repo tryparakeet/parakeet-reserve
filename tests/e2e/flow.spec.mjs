@@ -180,6 +180,21 @@ test('only the seconds the page is on the screen count (SITE-22 §5): not a tab 
   expect((await harness.admin()).total.sources.tiktok.leave).toEqual({ n: 1, avg_seconds: 17 });
 });
 
+test('the phone’s own clock put forward or back while the page is looked at changes no seconds', async ({ page, harness }) => {
+  const { blobs } = harness;
+  await page.clock.install({ time: new Date('2026-10-25T10:00:00.000Z') });
+  await page.clock.pauseAt(new Date('2026-10-25T10:00:01.000Z'));
+  await page.goto(TAGGED_QS);
+  await waitForRows(blobs, { event: 'pageview' });
+  await page.clock.runFor(10000);
+  await page.clock.setSystemTime(new Date('2026-10-26T10:00:00.000Z'));
+  await page.clock.runFor(10000);
+  await page.clock.setSystemTime(new Date('2026-10-25T09:00:00.000Z'));
+  await hide(page);
+  const [leave] = await waitForRows(blobs, { event: 'leave' });
+  expect(leave.seconds).toBe(20);
+});
+
 test('a page opened behind another tab counts from when it is first looked at, and not at all when it never is', async ({ page, harness }) => {
   const { blobs } = harness;
   await page.clock.install({ time: new Date('2026-10-25T10:00:00.000Z') });
