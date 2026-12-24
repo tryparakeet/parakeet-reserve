@@ -211,6 +211,7 @@ test('beacon.mjs: the notes and props are exactly BEACON.md §3\'s, with its val
   assert.deepEqual([...beacon.KINDS], ['first', 'this', 'next', 'rebuild']);
   assert.deepEqual([...beacon.MARKS], ['up', 'down', 'none']);
   assert.deepEqual([...beacon.BUILDS], ['release', 'dev']);
+  assert.deepEqual([...beacon.PHONES], ['iphone', 'android']); // the batch's phone (SITE-20 §2)
   assert.deepEqual([...beacon.HOWS], ['tick', 'tap']);
   assert.deepEqual([...beacon.WHERES], ['source', 'web']); // see_dish's where (parakeet-app's src/state/beaconNotes.ts)
   assert.deepEqual([...beacon.SHARED], ['list', 'recipe']); // shared's what (SITE-20 §1)

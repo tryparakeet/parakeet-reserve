@@ -547,3 +547,32 @@ test('a release note and the same one from a dev build on that phone are two not
   await sendAt(t, '2026-12-23T10:00:00.000Z', ID, [tick]);
   assert.deepEqual((await find(deleter(t), ID)).words[1], 'This App ID has 2 notes, on Dec 23, 2026.');
 });
+
+test('an App ID counted on both kinds of phone, with shares: after Delete it is in neither phone\'s numbers, and the other installs\' stay', async () => {
+  const shared = (what, done) => ['shared', { what, done }];
+  // the id says no phone, then iphone, then android; one other install on each phone
+  const made = async (the) => {
+    const t = createBeaconTest({ env: { LAUNCH_AT } });
+    for (const [day, phone] of [['2026-12-20', undefined], ['2026-12-21', 'iphone'], ['2026-12-22', 'android'], ['2026-12-23', 'android']]) {
+      if (the) await sendAt(t, `${day}T10:00:00.000Z`, ID, [open1, week('aldi', 60), shared('list', phone === 'android' ? null : true)], { phone });
+      if (the) await sendAt(t, `${day}T10:30:00.000Z`, ID, [tick], { phone, build: 'dev' });
+      await sendAt(t, `${day}T11:00:00.000Z`, OTHERS[0], [open1, shared('recipe', true)], { phone: 'iphone' });
+      await sendAt(t, `${day}T12:00:00.000Z`, OTHERS[1], [open1, shared('recipe', null)], { phone: 'android' });
+    }
+    t.clock.set(NOW);
+    return t;
+  };
+  const t = await made(true);
+  const before = await readJson(t.handler);
+  assert.deepEqual([before.launch.installs, before.android.launch.installs], [1, 2], 'its latest note is an Android phone\'s');
+  assert.equal(before.android.launch.shares.list.times, 4);
+  const d = deleter(t);
+  assert.equal((await find(d, ID)).words[1], 'This App ID has 16 notes, from Dec 20 to Dec 23, 2026.');
+  assert.deepEqual((await erase(d, ID)).words, [DELETED('16 notes')]);
+  assert.deepEqual(held(t.blobs), []);
+  const after = await readJson(t.handler);
+  assert.deepEqual([after.launch.installs, after.android.launch.installs, after.dev.installs], [1, 1, 0]);
+  assert.deepEqual([after.launch.shares.list.times, after.android.launch.shares.list.times], [0, 0]);
+  assert.deepEqual(after, await readJson((await made(false)).handler), 'the whole read is the one of a store it was never in');
+  onlyCounts(d);
+});

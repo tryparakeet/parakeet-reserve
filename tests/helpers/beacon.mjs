@@ -19,8 +19,9 @@ export function note(name, props, at) {
   return { name, at, props };
 }
 
-export function batch(install, events, { build = 'release', version = '1.0.0' } = {}) {
-  return { install, build, version, events };
+// A batch as the app sends it; without a `phone` it is one from before SITE-20, an iPhone's.
+export function batch(install, events, { build = 'release', version = '1.0.0', phone } = {}) {
+  return { install, build, version, ...(phone === undefined ? {} : { phone }), events };
 }
 
 // A handler wired to a memory store, an env with both keys, a frozen clock and a logger that keeps its lines.
@@ -66,12 +67,13 @@ export function noteRows(blobs) {
   return blobs.rows('app-events').flatMap(rowsOf);
 }
 
-// Stores notes the way they were stored before SITE-18: each a blob of its own, key day/hour/<ms>-<16 hex>-<name>.
+// Stores notes the way they were stored before SITE-18: each a blob of its own, key day/hour/<ms>-<16 hex>-<name>, with
+// no phone.
 let storedOld = 0;
 export async function storeOld(blobs, value) {
   const store = blobs.getStore({ name: 'app-events' });
   const received = value.received;
-  for (const row of rowsOf(value)) {
+  for (const { phone, ...row } of rowsOf(value)) {
     const hex = (storedOld++).toString(16).padStart(16, '0');
     await store.setJSON(`${received.slice(0, 10)}/${received.slice(11, 13)}/${Date.parse(received)}-${hex}-${row.name}`, row);
   }

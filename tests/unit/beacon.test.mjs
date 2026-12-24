@@ -12,8 +12,8 @@ import { DAY, HOUR } from '../helpers/http.mjs';
 
 const I = installId('receiver');
 const AT = '2026-10-25T11:59:00.000Z'; // a minute before T0, when the batches arrive
-const ROW_KEYS = ['at', 'build', 'install', 'name', 'props', 'received', 'version'];
-const BATCH_KEYS = ['build', 'install', 'notes', 'received', 'version'];
+const ROW_KEYS = ['at', 'build', 'install', 'name', 'phone', 'props', 'received', 'version'];
+const BATCH_KEYS = ['build', 'install', 'notes', 'phone', 'received', 'version'];
 
 // What the counter keeps of a note (SITE-18 §4.2): 16 hex of the SHA-256 of the build, its name, at and props.
 const hashOf = (n) => createHash('sha256').update(JSON.stringify(['release', n.name, n.at, n.props])).digest('hex').slice(0, 16);
@@ -68,7 +68,7 @@ test('the test set covers every note of BEACON.md §3', () => {
   assert.deepEqual(Object.keys(GOOD).sort(), Object.keys(NOTES).sort());
 });
 
-test('a good batch: 204, no body, no-store; one value for the batch, with the install, build, version, the time it arrived and each note\'s name, at and props', async () => {
+test('a good batch: 204, no body, no-store; one value for the batch, with the install, build, version, phone, the time it arrived and each note\'s name, at and props', async () => {
   const events = Object.entries(GOOD).map(([name, props]) => note(name, props, AT));
   const t = createBeaconTest();
   const res = await send(t.handler, batch(I, events, { version: '1.2.0' }));
@@ -84,6 +84,7 @@ test('a good batch: 204, no body, no-store; one value for the batch, with the in
     assert.equal(row.install, I);
     assert.equal(row.build, 'release');
     assert.equal(row.version, '1.2.0');
+    assert.equal(row.phone, 'iphone', 'a batch that names no phone is an iPhone\'s');
     assert.equal(row.at, AT);
     assert.equal(row.received, T0);
     assert.deepEqual(row.props, GOOD[row.name], `${row.name} keeps its props as sent`);
@@ -162,6 +163,35 @@ test('400 for an install that is not a lowercase UUID, a build that is not relea
   await turnedAway(null, 400, 'bad json', { raw: '[]' });
   await turnedAway(null, 400, 'bad json', { raw: 'null' });
   await turnedAway(null, 400, 'bad json', { raw: '' });
+});
+
+test('phone: iphone, android, or none, which is an iPhone; any other value is a 400 and nothing is stored', async () => {
+  const events = [note('open', { first: true }, AT), note('shared', { what: 'list', done: null }, AT)];
+  for (const [phone, kept] of [[undefined, 'iphone'], ['iphone', 'iphone'], ['android', 'android']]) {
+    for (const build of ['release', 'dev']) {
+      const t = await stored(batch(I, events, { phone, build }));
+      assert.equal(t.blobs.rows('app-events')[0].phone, kept);
+      assert.deepEqual(t.rows.map((r) => [r.phone, r.build, r.name]), [[kept, build, 'open'], [kept, build, 'shared']]);
+    }
+  }
+  for (const phone of ['', 'iPhone', 'Android', 'ipad', 'ios', ' android', null, 0, true, {}, ['android']]) {
+    await turnedAway(batch(I, events, { phone }), 400, 'bad phone');
+    await turnedAway(batch(I, events, { phone, build: 'dev' }), 400, 'bad phone');
+  }
+});
+
+test('a copy is known by the same rules on either phone, and when only the phone is new: the app updated between the two sends', async () => {
+  const events = [note('open', { first: true }, AT), note('shared', { what: 'recipe', done: true }, AT)];
+  for (const phones of [['android', 'android'], ['iphone', 'iphone'], [undefined, 'iphone']]) {
+    const t = createBeaconTest();
+    for (const phone of phones) await sendOk(t.handler, batch(I, events, { phone }));
+    assert.equal(noteRows(t.blobs).length, 2, phones.join(' then '));
+    assert.deepEqual(t.blobs.dump('app-caps'), { [`2026-10-25/${I}`]: { n: 2, last: events.map(hashOf) } }, 'the counter is the one main kept');
+    // two days on no counter is looked at, so it is stored again, as today
+    t.clock.set('2026-10-27T12:00:00.000Z');
+    await sendOk(t.handler, batch(I, events, { phone: phones[1] }));
+    assert.equal(noteRows(t.blobs).length, 4);
+  }
 });
 
 test('a dev batch is stored as dev; an empty batch is read and stores nothing; a version that is not one is kept empty', async () => {

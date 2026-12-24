@@ -105,13 +105,14 @@ test('the empty read, as Umyt sees it after the merge: every number zero, nothin
   assert.equal(res.headers.get('cache-control'), 'no-store');
   assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow');
   const out = await res.json();
-  assert.deepEqual(Object.keys(out), ['version', 'generated', 'launch_at', 'partial', 'pending', 'launch', 'before_launch', 'dev']);
+  assert.deepEqual(Object.keys(out), ['version', 'generated', 'launch_at', 'partial', 'pending', 'launch', 'before_launch', 'android', 'dev']);
   assert.equal(out.version, SUMMARY_VERSION);
   assert.equal(out.launch_at, null);
   assert.equal(out.partial, false);
   assert.deepEqual(out.pending, []);
   assert.deepEqual(out.launch, EMPTY_GROUP);
   assert.deepEqual(out.before_launch, EMPTY_GROUP);
+  assert.deepEqual(out.android, { launch: EMPTY_GROUP, before_launch: EMPTY_GROUP });
   assert.deepEqual(out.dev, { rows: 0, installs: 0, by_name: {} });
   const set = createBeaconTest({ env: { LAUNCH_AT } });
   assert.equal((await readJson(set.handler)).launch_at, '2026-11-02T06:00:00.000Z');
@@ -841,4 +842,94 @@ test('shares merge in any order, through a kept summary too, and the same rows t
   assert.deepEqual(read(mergeSummary(sum(rows.slice(0, 1)), sum(rows.slice(1)))), expected);
   assert.deepEqual(read(mergeSummary(sum(rows.slice(1)), sum(rows.slice(0, 1)))), expected);
   assert.deepEqual(read(mergeSummary(sum(rows), sum([...rows].reverse()))), expected);
+});
+
+// SITE-20 §2: which kind of phone.
+test('the scripted launch from Android phones: the same numbers under android, and nothing in launch or before_launch', async () => {
+  for (const [LAUNCH, group] of [[LAUNCH_AT, 'launch'], ['', 'before_launch']]) {
+    for (const scenario of [launchScenario, leftoversScenario, notListedScenario]) {
+      const iphone = createBeaconTest({ env: { LAUNCH_AT: LAUNCH } });
+      await scenario(iphone);
+      // the same batches, each sent as an Android phone's
+      const android = createBeaconTest({ env: { LAUNCH_AT: LAUNCH } });
+      const { handler } = android;
+      await scenario({ ...android, handler: async (req, context) => handler(new Request(req, { method: 'POST', body: JSON.stringify({ ...await req.json(), phone: 'android' }) }), context) });
+      const i = await readJson(iphone.handler);
+      const a = await readJson(handler);
+      assert.ok(i[group].installs > 0);
+      assert.equal(JSON.stringify(a.android), JSON.stringify({ launch: i.launch, before_launch: i.before_launch }), `${scenario.name}, every key and its order`);
+      assert.deepEqual([a.launch, a.before_launch], [EMPTY_GROUP, EMPTY_GROUP]);
+      assert.deepEqual(i.android, { launch: EMPTY_GROUP, before_launch: EMPTY_GROUP });
+      assert.deepEqual(a.dev, i.dev, 'dev rows are only counted, whatever the phone');
+    }
+  }
+});
+
+test('iPhones and Android phones side by side: each install in its own phone\'s numbers alone, and iPhone\'s are what they are without the Android ones', async () => {
+  const made = async (withAndroid) => {
+    const t = createBeaconTest({ env: { LAUNCH_AT } });
+    if (withAndroid) {
+      await sendAt(t, '2026-10-30T10:00:00.000Z', installId('android-tester'), [openFirst, setup()], { phone: 'android' });
+      await sendAt(t, '2026-11-03T10:00:00.000Z', installId('android-A'), [openFirst, setup({ chain: 'aldi' }), week('2026-11-03', 'first', 41, { chain: 'aldi' }), shared('list', null)], { phone: 'android', version: '1.2.0' });
+      await sendAt(t, '2026-11-03T10:10:00.000Z', installId('android-dev'), [openFirst], { phone: 'android', build: 'dev' });
+    }
+    await sendAt(t, '2026-10-30T10:20:00.000Z', installId('iphone-tester'), [openFirst]); // no phone, as today
+    await sendAt(t, '2026-11-03T10:20:00.000Z', installId('iphone-A'), [openFirst, setup(), week('2026-11-03', 'first', 58), shared('list', true)], { phone: 'iphone' });
+    t.clock.set(NOW);
+    return readJson(t.handler);
+  };
+  const alone = await made(false);
+  const both = await made(true);
+  assert.deepEqual([both.launch, both.before_launch], [alone.launch, alone.before_launch]);
+  assert.equal(both.launch.installs, 1);
+  assert.equal(both.android.launch.installs, 1);
+  assert.equal(both.android.before_launch.installs, 1, 'LAUNCH_AT parts Android phones too');
+  assert.deepEqual(both.android.launch.goals.installs_by_chain, byChain({ aldi: 1 }));
+  assert.deepEqual(both.android.launch.installs_by_version, { '1.2.0': 1 });
+  assert.deepEqual(both.android.launch.shares, { list: { times: 1, done: 0, unknown: 1, installs: 1 }, recipe: NO_SHARES });
+  assert.deepEqual(both.dev, { rows: 1, installs: 1, by_name: { open: 1 } });
+});
+
+test('one hour with rows stored on their own, a batch from before SITE-20 and new ones: every one with no phone is an iPhone\'s', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  const received = '2026-11-05T15:05:00.000Z';
+  const notes = [note('open', { first: true }, '2026-11-05T15:00:00.000Z'), note('list_tick', { week: '2026-11-02' }, '2026-11-05T15:01:00.000Z')];
+  await storeOld(t.blobs, { install: installId('row'), build: 'release', version: '1.0.1', received, notes });
+  await t.blobs.getStore({ name: 'app-events' }).setJSON(`2026-11-05/15/${Date.parse(received)}-00000000000000ab-batch`, { install: installId('old-batch'), build: 'release', version: '1.1.1', received, notes });
+  for (const phone of [undefined, 'iphone', 'android']) await sendAt(t, '2026-11-05T15:10:00.000Z', installId(`new-${phone}`), [openFirst, ['list_tick', { week: '2026-11-02' }]], { phone });
+  const values = t.blobs.rows('app-events');
+  assert.deepEqual(values.map((v) => v.phone || 'none').sort(), ['android', 'iphone', 'iphone', 'none', 'none', 'none'], 'the two rows and the old batch hold none');
+  assert.deepEqual([...new Set(Object.keys(t.blobs.dump('app-events')).map((k) => k.slice(0, 13)))], ['2026-11-05/15']);
+  for (const now of ['2026-11-05T15:30:00.000Z', NOW, NOW]) { // the hour open, then closed, then from its kept summary
+    t.clock.set(now);
+    const out = await readJson(t.handler);
+    assert.deepEqual([out.launch.installs, out.launch.rows, out.android.launch.installs, out.android.launch.rows], [4, 8, 1, 2], now);
+  }
+});
+
+test('an install\'s phone is its latest note\'s: it is counted whole there, whatever order the days are summed in, and in no other', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  // an Android tester whose first build didn't say its phone, then one that does
+  const I = installId('found-out');
+  await sendAt(t, '2026-11-03T15:00:00.000Z', I, [openFirst, week('2026-11-03', 'first', 50)]);
+  t.clock.set(NOW);
+  const first = await readJson(t.handler);
+  assert.deepEqual([first.launch.installs, first.android.launch.installs], [1, 0]);
+  await sendAt(t, '2026-11-20T13:00:00.000Z', I, [['list_opened', { week: '2026-11-03' }]], { phone: 'android' });
+  // and an older note that arrives late, from the first build
+  t.clock.set('2026-11-20T14:00:00.000Z');
+  await sendOk(t.handler, batch(I, [note('list_tick', { week: '2026-11-03' }, '2026-11-04T10:00:00.000Z')]));
+  const second = await readJson(t.handler);
+  assert.deepEqual([second.launch, second.before_launch], [EMPTY_GROUP, EMPTY_GROUP]);
+  assert.equal(second.android.launch.installs, 1);
+  assert.equal(second.android.launch.rows, 4, 'its notes from before too');
+  const rows = noteRows(t.blobs);
+  const sum = (list) => { const s = newSummary(); for (const r of list) addRow(s, r); return JSON.parse(JSON.stringify(s)); };
+  const read = (s) => finalizeRead(s, { launchAt: Date.parse(LAUNCH_AT), now: Date.parse(NOW) });
+  const whole = read(sum(rows));
+  assert.equal(whole.android.launch.installs, 1);
+  for (let n = 1; n < rows.length; n++) {
+    assert.deepEqual(read(mergeSummary(sum(rows.slice(0, n)), sum(rows.slice(n)))), whole);
+    assert.deepEqual(read(mergeSummary(sum(rows.slice(n)), sum(rows.slice(0, n)))), whole);
+  }
 });

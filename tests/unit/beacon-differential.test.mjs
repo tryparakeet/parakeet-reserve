@@ -106,6 +106,11 @@ function withoutNewParts(out) {
     assert.deepEqual(group.shares, { list: NO_SHARES, recipe: NO_SHARES });
     delete group.shares;
   }
+  // no batch here is an Android phone's, so its two groups are the read of no installs at all
+  const none = live.numbers([], Date.parse(NOW));
+  assert.deepEqual(rest.android, { launch: none, before_launch: none });
+  assert.deepEqual([none.installs, none.rows], [0, 0]);
+  delete rest.android;
   return { version: before.SUMMARY_VERSION, ...rest };
 }
 
