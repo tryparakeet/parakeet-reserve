@@ -33,6 +33,9 @@ const EMPTY_LEFTOVERS = {
 // What people don't see (SITE-09 §2): each screen's picks, and the stores' by state.
 const EMPTY_NOT_LISTED = { store: { picks: {}, by_state: {} }, skip: { picks: {} }, appliance: { picks: {} } };
 
+// The shares (SITE-20 §1): share sheets closed, a list's and a recipe's apart.
+const NO_SHARES = { times: 0, done: 0, unknown: 0, installs: 0 };
+
 const EMPTY_GROUP = {
   installs: 0,
   rows: 0,
@@ -53,7 +56,8 @@ const EMPTY_GROUP = {
     dinners: {}
   },
   leftovers: EMPTY_LEFTOVERS,
-  not_listed: EMPTY_NOT_LISTED
+  not_listed: EMPTY_NOT_LISTED,
+  shares: { list: NO_SHARES, recipe: NO_SHARES }
 };
 
 // One batch whose notes all carry `iso` as their at, arriving 5 minutes later.
@@ -523,7 +527,7 @@ test('the leftovers are in before_launch while LAUNCH_AT is empty, as testers co
 });
 
 test('a kept version-1 summary holds no leftovers facts, so its day is summed again from its rows', async () => {
-  assert.equal(SUMMARY_VERSION, 3);
+  assert.equal(SUMMARY_VERSION, 4);
   const t = createBeaconTest({ env: { LAUNCH_AT } });
   await leftoversScenario(t);
   const first = await readJson(t.handler);
@@ -548,7 +552,7 @@ test('a kept version-1 summary holds no leftovers facts, so its day is summed ag
   assert.ok(t.blobs.log.some((l) => l.store === 'app-events' && l.op === 'get'), 'the rows are read again');
   assert.deepEqual({ ...again, generated: null }, { ...first, generated: null });
   assert.deepEqual(again.launch.leftovers, SCENARIO_LEFTOVERS);
-  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 3, 'kept again as version 3');
+  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 4, 'kept again as version 4');
 });
 
 test('leftovers facts merge in any order, and the same rows twice change nothing', () => {
@@ -623,7 +627,7 @@ test('what people don\'t see: installs per pick on each screen, each install onc
 });
 
 test('a kept summary from before not_listed holds none of its facts, and reads as none', () => {
-  assert.equal(SUMMARY_VERSION, 3);
+  assert.equal(SUMMARY_VERSION, 4);
   const I = installId('before-not-listed');
   const s = newSummary('2026-11-03', '15');
   addRow(s, { install: I, build: 'release', version: '1.0.0', name: 'open', at: '2026-11-03T15:00:00.000Z', props: { first: true }, received: '2026-11-03T15:05:00.000Z' });
@@ -769,7 +773,7 @@ test('the summaries version 2 kept are summed again from their rows, so the new 
   }
   assert.deepEqual(await said(t), first);
   assert.equal(first.launch.goals.paywall.free_week_started, 1);
-  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 3);
+  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 4);
 });
 
 test('the first read after the deploy, with 6,200 rows stored the old way: it may run out of time, and the next one finishes', async () => {
@@ -796,4 +800,45 @@ test('the first read after the deploy, with 6,200 rows stored the old way: it ma
   assert.equal(two.partial, false);
   assert.deepEqual(two.pending, []);
   assert.equal(two.launch.by_name.list_tick, 6200);
+});
+
+// SITE-20 §1: what was shared.
+const shared = (what, done) => ['shared', { what, done }];
+
+test('shares: a list\'s and a recipe\'s apart: sheets closed, sent, can\'t tell, and the installs with one that wasn\'t closed without; a copy counts once', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  const P = installId('shares-P'), Q = installId('shares-Q'), R = installId('shares-R'), D = installId('shares-dev');
+  await sendAt(t, '2026-11-03T15:00:00.000Z', P, [openFirst, shared('list', true), shared('recipe', false)]);
+  await sendAt(t, '2026-11-04T15:00:00.000Z', P, [shared('list', true)]);
+  await sendAt(t, '2026-11-05T15:00:00.000Z', P, [shared('list', false)]);
+  // the same batch days later, past the counters, so it is stored again
+  t.clock.set('2026-11-09T09:00:00.000Z');
+  await sendOk(t.handler, batch(P, [note(...shared('list', true), '2026-11-04T15:00:00.000Z')]));
+  await sendAt(t, '2026-11-03T16:00:00.000Z', Q, [openFirst, shared('list', null), shared('recipe', null)]);
+  await sendAt(t, '2026-11-03T17:00:00.000Z', R, [openFirst, shared('list', false)]); // closed without: no install
+  await sendAt(t, '2026-11-03T18:00:00.000Z', D, [shared('list', true)], { build: 'dev' });
+  t.clock.set(NOW);
+  const out = await readJson(t.handler);
+  assert.deepEqual(out.launch.shares, {
+    list: { times: 5, done: 2, unknown: 1, installs: 2 }, // P 3, Q 1, R 1
+    recipe: { times: 2, done: 0, unknown: 1, installs: 1 } // P closed it; Q's phone can't tell
+  });
+  assert.equal(out.launch.by_name.shared, 8, 'rows by name count the copy too');
+  assert.deepEqual(out.before_launch, EMPTY_GROUP);
+  assert.deepEqual(out.dev, { rows: 1, installs: 1, by_name: { shared: 1 } }, 'a dev share is only counted');
+});
+
+test('shares merge in any order, through a kept summary too, and the same rows twice change nothing', () => {
+  const row = (what, done, at) => ({ install: installId('shares-merge'), build: 'release', version: '1.0.0', name: 'shared', at, props: { what, done }, received: at });
+  const rows = [
+    row('list', true, '2026-11-03T10:00:00.000Z'), row('list', null, '2026-11-03T10:01:00.000Z'),
+    row('recipe', false, '2026-11-04T10:00:00.000Z'), row('recipe', true, '2026-11-04T10:00:00.000Z') // the same instant, two answers
+  ];
+  const sum = (list) => { const s = newSummary(); for (const r of list) addRow(s, r); return JSON.parse(JSON.stringify(s)); };
+  const read = (s) => finalizeRead(s, { launchAt: null, now: Date.parse(NOW) }).before_launch.shares;
+  const expected = { list: { times: 2, done: 1, unknown: 1, installs: 1 }, recipe: { times: 2, done: 1, unknown: 0, installs: 1 } };
+  assert.deepEqual(read(sum(rows)), expected);
+  assert.deepEqual(read(mergeSummary(sum(rows.slice(0, 1)), sum(rows.slice(1)))), expected);
+  assert.deepEqual(read(mergeSummary(sum(rows.slice(1)), sum(rows.slice(0, 1)))), expected);
+  assert.deepEqual(read(mergeSummary(sum(rows), sum([...rows].reverse()))), expected);
 });

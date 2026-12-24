@@ -43,7 +43,8 @@ const GOOD = {
   subscribed: { plan: 'monthly' },
   restored: { found: false },
   notifications: { allowed: true },
-  not_listed: { screen: 'store', pick: 'ralphs', zip3: '900' }
+  not_listed: { screen: 'store', pick: 'ralphs', zip3: '900' },
+  shared: { what: 'list', done: true }
 };
 
 async function stored(body, opts) {
@@ -369,6 +370,37 @@ test('not_listed is kept with a pick its screen takes, and a zip3 on a store not
     const res = await send(t2.handler, batch(I, [n, ...good]));
     assert.equal(res.status, 204, `${reason}: the batch is never turned away`);
     assert.deepEqual(noteRows(t2.blobs).map((r) => r.name).sort(), good.map((g) => g.name).sort(), `${reason}: the rest kept`);
+    assert.deepEqual(t2.logs, [['log', `beacon: kept ${good.length} of ${good.length + 1} (release); dropped ${JSON.stringify({ [reason]: 1 })}`]], JSON.stringify(n));
+  }
+});
+
+test('shared is kept with a list or a recipe and a done of true, false or null; a missing, an extra or a wrong prop is dropped, and the same batch\'s other notes are kept', async () => {
+  // SITE-20 §1: the app writes it once a share sheet closes; done is null when the phone can't tell
+  const S = (props) => note('shared', props, AT);
+  const kept = ['list', 'recipe'].flatMap((what) => [true, false, null].map((done) => S({ what, done })));
+  const good = [...kept, note('open', { first: true }, AT)];
+  const t = createBeaconTest();
+  await sendOk(t.handler, batch(I, good));
+  assert.deepEqual(noteRows(t.blobs).map((r) => ({ name: r.name, at: r.at, props: r.props })), good, 'each kept with its props as sent');
+  assert.deepEqual(t.logs, [], 'nothing dropped');
+
+  const bad = [
+    ['missing:shared:what', S({ done: true })],
+    ['missing:shared:done', S({ what: 'list' })], // never read as null: the app says when it can't tell
+    ['missing:shared:what', S({})],
+    ['value:shared:what', S({ what: 'week', done: true })],
+    ['value:shared:what', S({ what: 'List', done: true })],
+    ['value:shared:what', S({ what: null, done: true })],
+    ['value:shared:done', S({ what: 'list', done: 'true' })],
+    ['value:shared:done', S({ what: 'recipe', done: 1 })],
+    ['prop:shared:to', S({ what: 'list', done: true, to: 'someone@example.com' })], // never who it went to
+    ['prop:shared:text', S({ what: 'list', done: true, text: 'milk, eggs' })], // never the text
+    ['prop:shared:dinner', S({ what: 'recipe', done: true, dinner: 'bean_chili' })]
+  ];
+  for (const [reason, n] of bad) {
+    const t2 = createBeaconTest();
+    await sendOk(t2.handler, batch(I, [n, ...good]));
+    assert.deepEqual(noteRows(t2.blobs).map((r) => ({ name: r.name, at: r.at, props: r.props })), good, `${reason}: the rest kept`);
     assert.deepEqual(t2.logs, [['log', `beacon: kept ${good.length} of ${good.length + 1} (release); dropped ${JSON.stringify({ [reason]: 1 })}`]], JSON.stringify(n));
   }
 });

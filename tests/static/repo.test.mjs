@@ -161,7 +161,7 @@ test('beacon.mjs: SITE-01\'s limits, the 2 years of BEACON.md §6, and the three
 });
 
 // parakeet-app's docs/BEACON.md §3 as of Nov 29 (16573a5; the leftovers notes of ENGINE-15, SITE-05), with see_dish
-// (SITE-08) and not_listed (Dec 11, SITE-09): each note and its props. A change to the contract comes there first, with Umyt's yes, then here.
+// (SITE-08), not_listed (Dec 11, SITE-09) and shared (SITE-20 §1): each note and its props. A change to the contract comes there first, with Umyt's yes, then here.
 const BEACON_MD_3 = {
   open: ['first'],
   onboarding_page: ['page'],
@@ -186,7 +186,8 @@ const BEACON_MD_3 = {
   subscribed: ['plan'],
   restored: ['found'],
   notifications: ['allowed'],
-  not_listed: ['screen', 'pick', 'zip3']
+  not_listed: ['screen', 'pick', 'zip3'],
+  shared: ['what', 'done']
 };
 
 // parakeet-app's docs/UI-58-DONT-SEE-YOURS.md, "The store list" (Dec 11): the 101 ids, by its five groups.
@@ -212,6 +213,7 @@ test('beacon.mjs: the notes and props are exactly BEACON.md §3\'s, with its val
   assert.deepEqual([...beacon.BUILDS], ['release', 'dev']);
   assert.deepEqual([...beacon.HOWS], ['tick', 'tap']);
   assert.deepEqual([...beacon.WHERES], ['source', 'web']); // see_dish's where (parakeet-app's src/state/beaconNotes.ts)
+  assert.deepEqual([...beacon.SHARED], ['list', 'recipe']); // shared's what (SITE-20 §1)
   // not_listed's lists (BEACON.md §3, Dec 11): its screens, the appliances, and the 101 ids of parakeet-app's
   // docs/UI-58-DONT-SEE-YOURS.md, "The store list", none of them one of the twelve
   assert.deepEqual([...beacon.LIST_SCREENS], ['store', 'skip', 'appliance']);
@@ -269,4 +271,12 @@ test('the differential baseline is present and frozen', () => {
   assert.match(base, /do not edit/i);
   assert.match(base, /6251e27/);
   assert.doesNotMatch(base, /^import\s/m, 'the baseline imports nothing');
+});
+
+test('the receiver before SITE-20 is present and frozen, and nothing live uses it', () => {
+  const base = readFileSync(join(ROOT, 'tests', 'previous', 'beacon-v3.mjs'), 'utf8');
+  assert.match(base, /^\/\/ .*before SITE-20 \(parakeet-reserve main 94f3391, summary version 3\)/);
+  assert.match(base, /do not edit/i);
+  assert.match(base, /^export const SUMMARY_VERSION = 3;$/m);
+  for (const f of walk(join(ROOT, 'netlify'))) assert.ok(!readFileSync(f, 'utf8').includes('previous/'), rel(f));
 });

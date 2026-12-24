@@ -24,8 +24,8 @@ export function batch(install, events, { build = 'release', version = '1.0.0' } 
 }
 
 // A handler wired to a memory store, an env with both keys, a frozen clock and a logger that keeps its lines.
-// `env` adds to or replaces the keys (an undefined value removes one).
-export function createBeaconTest({ t0 = T0, env = {}, blobs = createMemoryBlobs() } = {}) {
+// `env` adds to or replaces the keys (an undefined value removes one); `create` is another receiver's createHandler.
+export function createBeaconTest({ t0 = T0, env = {}, blobs = createMemoryBlobs(), create = createHandler } = {}) {
   const c = clock(t0);
   const logs = [];
   const logger = {
@@ -34,7 +34,7 @@ export function createBeaconTest({ t0 = T0, env = {}, blobs = createMemoryBlobs(
   };
   const fullEnv = { BEACON_KEY, ADMIN_KEY, ...env };
   for (const k of Object.keys(fullEnv)) if (fullEnv[k] === undefined) delete fullEnv[k];
-  const handler = createHandler({ getStore: blobs.getStore, env: fullEnv, now: c.now, logger });
+  const handler = create({ getStore: blobs.getStore, env: fullEnv, now: c.now, logger });
   return { handler, blobs, clock: c, logs, env: fullEnv };
 }
 

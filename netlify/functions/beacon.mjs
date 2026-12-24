@@ -1,7 +1,8 @@
 // The funnel beacon's receiver and its read: one function, two routes (via netlify.toml rewrites). The contract is
 // parakeet-app's docs/BEACON.md; the briefs are its docs/SITE-01-BEACON.md and, for the leftovers notes and their
 // read, docs/SITE-05-LEFTOVERS-NOTES.md; for not_listed and its read, docs/SITE-09-THE-RECEIVER-TAKES-NOT-LISTED.md; for one write a batch, the copies
-// left at the door and the read by day, offer and version, docs/SITE-18-A-NAME-THE-APP-ID-AND-A-CLEARER-COUNT.md.
+// left at the door and the read by day, offer and version, docs/SITE-18-A-NAME-THE-APP-ID-AND-A-CLEARER-COUNT.md; for
+// shared and its read, docs/SITE-20-SHARES-ANDROID-PHONES-AND-LIDL.md.
 //   POST /beacon                  the app's notes. The x-beacon-key header must be BEACON_KEY (401); a batch over 64 KB
 //                                 or 200 notes, an install that isn't a lowercase UUID or a build that isn't release or
 //                                 dev is turned away (400). Each note is checked against BEACON.md §3: a note with an
@@ -61,8 +62,8 @@ export const CAP_KEEP_DAYS = 2; // the daily counters: today and yesterday, whic
 // Version of the hour and day summaries: every change to what a summary keeps bumps it, and the summaries kept are
 // summed again from the rows. 2: the leftovers facts (SITE-05); a version-1 summary holds none, so its days are summed
 // again from their rows, which are kept 2 years. 3: each offer's earliest trial_started and the latest version
-// (SITE-18 §5), summed again the same way.
-export const SUMMARY_VERSION = 3;
+// (SITE-18 §5), summed again the same way. 4: the shares (SITE-20), summed again the same way.
+export const SUMMARY_VERSION = 4;
 
 const HOUR_GRACE_MS = 2 * MINUTE;
 export const READ_CONCURRENCY = 32;
@@ -91,6 +92,8 @@ export const WHERES = Object.freeze(['source', 'web']);
 // What people don't see on a list (not_listed, BEACON.md §3, Dec 11; SITE-09): the screen its "Don't see yours?" list
 // is on, as parakeet-app's src/state/beaconNotes.ts gives them (UI-58 §3).
 export const LIST_SCREENS = Object.freeze(['store', 'skip', 'appliance']);
+// What was shared (shared's what, SITE-20 §1): a grocery list, or a recipe.
+export const SHARED = Object.freeze(['list', 'recipe']);
 // A store's pick: the 101 ids of UI-58's store list (parakeet-app's docs/UI-58-DONT-SEE-YOURS.md, "The store list"; in
 // the app, the store list UI-58 §1 puts in src/state or src/data), or other. The ids never change once shipped.
 export const WANTED_STORES = Object.freeze([
@@ -143,7 +146,8 @@ export const NOTES = deepFreeze({
   subscribed: { plan: 'plan' },
   restored: { found: 'bool' },
   notifications: { allowed: 'bool' },
-  not_listed: { screen: 'list_screen', pick: 'id', zip3: 'zip3?' }
+  not_listed: { screen: 'list_screen', pick: 'id', zip3: 'zip3?' },
+  shared: { what: 'shared', done: 'done' }
 });
 
 // A recipe or ingredient id (recipes.json, ingredients.json): lowercase letters, digits, _ and -, not starting with _.
@@ -184,7 +188,9 @@ export const VALUES = Object.freeze({
   left: wholeFrom(0, 999), // how many items What's left shows
   days: wholeFrom(0, 366), // a leftovers note's whole days, either way: a frozen part keeps for months
   where: oneOf(WHERES), // see_dish's where (src/state/beaconNotes.ts, its WHERES)
-  list_screen: oneOf(LIST_SCREENS) // not_listed's screen
+  list_screen: oneOf(LIST_SCREENS), // not_listed's screen
+  shared: oneOf(SHARED), // shared's what
+  done: (v) => v === null || typeof v === 'boolean' // shared's: sent, saved or copied; null when the phone can't tell
 });
 
 // The notes whose props are checked together, once each prop is good on its own: a reason the note is dropped, as
@@ -523,6 +529,7 @@ export function newFacts() {
     grocery: {}, // "at week" -> how: each grocery_day, once
     grocery_days: {}, // week -> [at, day], its last grocery_day
     not_listed: {}, // "screen pick" -> [at, zip3 or null], its last not_listed
+    shares: {}, // "at what done" -> [what, done]: each shared, once
     version: null // ["at received", version], the latest note's: of two at the same time, the one that arrived later
   };
 }
@@ -613,6 +620,9 @@ function addFact(f, row) {
         f.not_listed[k] = later(own(f.not_listed, k), [at, typeof p.zip3 === 'string' ? p.zip3 : null]);
       }
       break;
+    case 'shared':
+      if (SHARED.includes(p.what) && VALUES.done(p.done)) f.shares[`${at} ${p.what} ${p.done}`] = [p.what, p.done];
+      break;
     case 'paywall_seen':
       f.paywall = earliest(f.paywall, at);
       break;
@@ -640,7 +650,7 @@ function mergeFacts(a, b) {
   for (const map of ['pages', 'trials']) for (const [k, at] of Object.entries(b[map] || {})) a[map][k] = earliest(own(a[map], k), at);
   for (const [week, w] of Object.entries(b.weeks || {})) a.weeks[week] = mergeWeek(own(a.weeks, week), w);
   for (const map of ['cooked', 'thumbs', 'hides', 'grocery_days', 'not_listed']) for (const [k, x] of Object.entries(b[map] || {})) a[map][k] = later(own(a[map], k), x);
-  for (const map of ['prices', 'swaps', 'lists', 'ticks', 'kitchen', 'expired', 'grocery']) for (const [k, x] of Object.entries(b[map] || {})) a[map][k] = x;
+  for (const map of ['prices', 'swaps', 'lists', 'ticks', 'kitchen', 'expired', 'grocery', 'shares']) for (const [k, x] of Object.entries(b[map] || {})) a[map][k] = x;
   for (const [k, x] of Object.entries(b.gone || {})) a.gone[k] = sooner(own(a.gone, k), x);
   return a;
 }
@@ -712,6 +722,7 @@ export function numbers(installs, nowMs) {
   const groceryDays = Array.from({ length: GROCERY_LAST - GROCERY_FIRST + 1 }, (_, i) => ({ day: GROCERY_FIRST + i, weeks: 0 }));
   const notListed = Object.fromEntries(LIST_SCREENS.map((screen) => [screen, {}]));
   const storesByState = {};
+  const shares = Object.fromEntries(SHARED.map((what) => [what, { times: 0, done: 0, unknown: 0, installs: 0 }]));
 
   for (const f of installs) {
     for (const [name, n] of Object.entries(f.by_name)) { count(byName, name, n); rows += n; }
@@ -741,6 +752,7 @@ export function numbers(installs, nowMs) {
     if (f.subscribed) paywall.subscribed += 1;
     addLeftovers(f, { ticked, kitchen, items, goneWithinADayByItem, expiredByItem, grocery, groceryDays });
     addNotListed(f, notListed, storesByState);
+    addShares(f, shares);
     count(byVersion, (f.version && f.version[1]) || 'unknown');
 
     const open = Date.parse(f.first_open || f.first);
@@ -826,8 +838,23 @@ export function numbers(installs, nowMs) {
       },
       skip: { picks: byCount(notListed.skip) },
       appliance: { picks: byCount(notListed.appliance) }
-    }
+    },
+    shares
   };
+}
+
+// The shares, as SITE-20 §1 reads them, a list's and a recipe's apart: times, the share sheets closed; done, those the
+// phone says were sent, saved or copied; unknown, those it can't tell; installs, those with at least one that wasn't
+// closed without.
+function addShares(f, shares) {
+  const shared = new Set();
+  for (const [what, done] of Object.values(f.shares || {})) {
+    shares[what].times += 1;
+    if (done === true) shares[what].done += 1;
+    if (done === null) shares[what].unknown += 1;
+    if (done !== false) shared.add(what);
+  }
+  for (const what of shared) shares[what].installs += 1;
 }
 
 // BEACON.md §5's "What people don't see (Dec 11)", as SITE-09 §2 reads it: each install once per screen and pick,
