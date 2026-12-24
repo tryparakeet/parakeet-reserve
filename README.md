@@ -59,7 +59,7 @@ https://tryparakeet.netlify.app/admin?key=KEY&table=emails&format=csv           
 https://tryparakeet.netlify.app/admin?key=KEY&table=raw&day=2026-10-25&format=csv   every row of one UTC day
 ```
 
-`day=`, `from=`, `to=` limit the days reported (UTC); the read uses none of them. Check `partial: false` and `pending: []` first; if not, read again a minute later.
+`day=`, `from=`, `to=` limit the days reported (UTC); the read uses none of them. Check `partial: false` and `pending: []` first; if not, read again a minute later. A read answers after about 8 seconds at most, whatever there is to sum, and keeps what it summed, so the next one goes on from there: after 50,000 visitors in two days that nobody has looked at yet, about six reads until it's whole.
 
 On launch day (parakeet-app's `docs/SITE-16-THE-LAUNCH-DAY-SITE.md`) an iPhone and a computer get Apple's "Download on the App Store" badge in Reserve's place, and the computer's header says "Get it for iPhone"; both open the App Store page and send a tap with button `app_store`, which the summary (version 10) counts as `app_store_taps` (visitors), `app_store_rate` (over uniques, as `reserve_rate` is) and `tap_events_app_store` (rows), with the same columns in the summary CSV. Reservations are closed, so the page sends no more `reserve`, plan or `seen` rows; their columns stay for the days before launch.
 

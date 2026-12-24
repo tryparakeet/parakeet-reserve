@@ -720,7 +720,7 @@ export function resolveVisitors(original, prestart) {
 }
 
 function homeCreative(bucket, vid) {
-  for (const ck of Object.keys(bucket.content || {}).sort()) if (bucket.content[ck].pv.includes(vid)) return ck;
+  for (const ck of Object.keys(bucket.content || {}).sort()) if (setOf(bucket.content[ck].pv).has(vid)) return ck;
   return 'c:none';
 }
 
@@ -914,7 +914,20 @@ function byDay(a, b) {
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
-function pushUnique(arr, v) { if (v && !arr.includes(v)) arr.push(v); }
+// A visitor list's Set, kept beside it, so a look for one visitor takes the same time in a list of 50,000 (SITE-22 §4). It
+// is made again when the list was changed elsewhere.
+const SETS = new WeakMap();
+function setOf(list) {
+  let set = SETS.get(list);
+  if (!set || set.size !== list.length) SETS.set(list, set = new Set(list));
+  return set;
+}
+
+function pushUnique(list, v) {
+  if (!v || setOf(list).has(v)) return;
+  SETS.get(list).add(v);
+  list.push(v);
+}
 
 function pick(row, columns) {
   const o = {};
