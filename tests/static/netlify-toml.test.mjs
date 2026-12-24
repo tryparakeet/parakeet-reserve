@@ -1,5 +1,5 @@
-// netlify.toml, by regex over the file: the publish and functions dirs, Node 22, esbuild, the five forced
-// function rewrites (the beacon's /beacon, /admin/app/delete and /admin/app before Gate 0's /api/* and /admin), /privacy, /terms and
+// netlify.toml, by regex over the file: the publish and functions dirs, Node 22, esbuild, the one forced
+// function rewrite (/admin/app/delete; the other functions have their addresses in their own files), /privacy, /terms and
 // /support, the /go rule exactly, a CSP whose every directive is 'self' or 'none' with connect-src 'self', a
 // Referrer-Policy that is not no-referrer, nosniff, DENY and HSTS.
 
@@ -43,27 +43,11 @@ test('build: publish public, functions netlify/functions, Node 22, esbuild, devD
   assert.match(toml, /^\s*NPM_FLAGS\s*=\s*"--omit=dev"\s*$/m);
 });
 
-test('the five function rewrites are forced and come first: the beacon\'s three and Gate 0\'s two', () => {
-  assert.deepEqual(redirects.slice(0, 5).map((r) => [r.from, r.to, r.status, r.force]), [
-    ['/beacon', '/.netlify/functions/beacon', '200', 'true'],
-    ['/api/*', '/.netlify/functions/event', '200', 'true'],
-    ['/admin/app/delete', '/.netlify/functions/beacon-delete', '200', 'true'],
-    ['/admin/app', '/.netlify/functions/beacon', '200', 'true'],
-    ['/admin', '/.netlify/functions/event', '200', 'true']
-  ]);
-  assert.equal(redirects.filter((r) => r.to === '/.netlify/functions/event').length, 2, 'event.mjs keeps its two');
-  assert.equal(redirects.filter((r) => r.to === '/.netlify/functions/beacon').length, 2, 'beacon.mjs has two');
-  assert.equal(redirects.filter((r) => /functions\//.test(r.to || '') && !/\/(event|beacon|beacon-delete)$/.test(r.to)).length, 0, 'no other function, and beacon-prune and event-prune have no route');
-});
-
-test('the beacon\'s two rewrites and their order: /beacon before /api/*, /admin/app before /admin (SITE-01 §1–§2)', () => {
-  const at = (from) => redirects.findIndex((r) => r.from === from);
-  assert.ok(at('/beacon') !== -1 && at('/beacon') < at('/api/*'), '/beacon comes before /api/*');
-  assert.ok(at('/admin/app') !== -1 && at('/admin/app') < at('/admin'), '/admin/app comes before /admin');
-  // and literally, as four lines each
-  assert.match(toml, /\[\[redirects\]\]\s*\n\s*from = "\/beacon"\s*\n\s*to = "\/\.netlify\/functions\/beacon"\s*\n\s*status = 200\s*\n\s*force = true\s*\n/);
-  assert.match(toml, /\[\[redirects\]\]\s*\n\s*from = "\/admin\/app"\s*\n\s*to = "\/\.netlify\/functions\/beacon"\s*\n\s*status = 200\s*\n\s*force = true\s*\n/);
-  assert.doesNotMatch(toml, /schedule/, 'the schedules live in beacon-prune.mjs and event-prune.mjs, not here');
+test('one function rewrite, forced and first: the delete page\'s; the other functions\' addresses, limits and schedules are in their own files (SITE-22 §7)', () => {
+  assert.deepEqual(redirects.filter((r) => /functions/.test(r.to)), [{ from: '/admin/app/delete', to: '/.netlify/functions/beacon-delete', status: '200', force: 'true' }]);
+  assert.equal(redirects[0].from, '/admin/app/delete');
+  for (const from of ['/beacon', '/api/*', '/api/event', '/admin', '/admin/app']) assert.ok(!redirects.some((r) => r.from === from), `no rule for ${from}: it would stand before the function's own address`);
+  assert.doesNotMatch(toml, /schedule|rate_limit/);
 });
 
 test('/privacy, /terms and /support rewrite to the html files with status 200', () => {
@@ -89,7 +73,7 @@ test('the /go rule exactly: 302, forced, to the typed tags', () => {
   });
   // and literally, as four lines in this order
   assert.match(toml, /\[\[redirects\]\]\s*\n\s*from = "\/go"\s*\n\s*to = "\/\?utm_source=typed&utm_medium=organic&utm_campaign=gate0&utm_content=endcard"\s*\n\s*status = 302\s*\n\s*force = true\s*(\n|$)/);
-  assert.ok(redirects.indexOf(go[0]) > 1, 'after the function rules');
+  assert.ok(redirects.indexOf(go[0]) > 0, 'after the function rule');
 });
 
 test('the CSP on /*: every directive is self or none, connect-src is self, nothing third-party', () => {

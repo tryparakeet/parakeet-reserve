@@ -9,33 +9,10 @@
 [functions]
   node_bundler = "esbuild"
 
-[[redirects]]
-  from = "/beacon"
-  to = "/.netlify/functions/beacon"
-  status = 200
-  force = true
-
-[[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/event"
-  status = 200
-  force = true
-
+# /beacon, /api/event, /admin and /admin/app aren't here: each is in its function's own file, as its config's path.
 [[redirects]]
   from = "/admin/app/delete"
   to = "/.netlify/functions/beacon-delete"
-  status = 200
-  force = true
-
-[[redirects]]
-  from = "/admin/app"
-  to = "/.netlify/functions/beacon"
-  status = 200
-  force = true
-
-[[redirects]]
-  from = "/admin"
-  to = "/.netlify/functions/event"
   status = 200
   force = true
 

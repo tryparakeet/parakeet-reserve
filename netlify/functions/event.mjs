@@ -1,4 +1,5 @@
-// One function, two routes (via netlify.toml rewrites):
+// The website's counter, in two functions: this file answers /api/event (its config, below), and event-admin.mjs is the
+// same handler at /admin.
 //   POST /api/event            stores one raw row per event in Netlify Blobs (store "events", key day/hour/id-event)
 //   GET  /admin?key=ADMIN_KEY  counts per day: uniques (by vid) per utm_source and blended, App Store taps, reserve taps, plan taps
 //                              (plan_rate = plan taps / uniques is the measured number), the Android button's taps
@@ -300,6 +301,14 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
 }
 
 export default createHandler();
+
+// Netlify reads this from the source when it builds, so it's plain values. A function with a `path` has no other address:
+// /.netlify/functions/event is gone, and with it the way around the limit, 120 requests a minute from one address (SITE-22
+// §7). The Free plan takes two limits, this and beacon.mjs's, so each is on a function with one path.
+export const config = {
+  path: '/api/event',
+  rateLimit: { windowLimit: 120, windowSize: 60, aggregateBy: ['ip', 'domain'] }
+};
 
 /* ---------------- the stores, as /admin and the clean-up (event-prune.mjs) read them ---------------- */
 

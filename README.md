@@ -11,14 +11,16 @@ The instrument (the function, the client script, the sheet mechanics, the visito
 ## Layout
 
 ```
-netlify/functions/event.mjs         Gate 0's function: POST /api/event, GET /admin
-netlify/functions/beacon.mjs        the app's beacon: POST /beacon, GET /admin/app (SITE-01; see "The app's beacon" below)
+netlify/functions/event.mjs         the website's counter, Gate 0's function: POST /api/event
+netlify/functions/event-admin.mjs   the same handler at its second address: GET /admin (SITE-22)
+netlify/functions/beacon.mjs        the app's beacon: POST /beacon (SITE-01; see "The app's beacon" below)
+netlify/functions/beacon-admin.mjs  the same handler at its second address: GET /admin/app (SITE-22)
 netlify/functions/beacon-delete.mjs the page that deletes one person's counts, by App ID, email address or visitor's id: GET and POST /admin/app/delete (SITE-19, SITE-22)
 netlify/functions/beacon-prune.mjs  deletes the beacon's rows and summaries once 2 years old, daily (scheduled, no route)
 netlify/functions/event-prune.mjs   saves each day's totals and deletes the website's visits once 90 days old, daily (scheduled, no route; SITE-22)
 netlify/functions/zip3-states.json  the ZIP3-to-state table the beacon's read uses, from USPS's prefix ranges
 public/                             index.html, styles.css, app.js, privacy.html, terms.html, support.html, robots.txt, icons, media/
-netlify.toml                        rewrites (/beacon, /admin/app → beacon; /admin/app/delete → beacon-delete; /api/*, /admin → event; /go → 302; /privacy, /terms, /support), headers (CSP)
+netlify.toml                        rewrites (/admin/app/delete → beacon-delete; /go → 302; /privacy, /terms, /support), headers (CSP); the other functions' addresses are in their own files
 scripts/                            serve.mjs (local harness), make-site-images.sh, make-placeholder-media.sh, make-test-clip.sh, make-icons.mjs
 tests/unit                          the functions and their summaries (node --test, no browser)
 tests/static                        netlify.toml, public/, repo checks (node --test)
@@ -45,6 +47,12 @@ The e2e needs a Playwright Chromium matching 1.56.1 at `PLAYWRIGHT_BROWSERS_PATH
 Netlify site `tryparakeet` → `https://tryparakeet.netlify.app`, production branch `main`. `netlify.toml` sets `publish = "public"`, the functions dir, esbuild, Node 22 and `NPM_FLAGS = "--omit=dev"` (Playwright is never installed on Netlify). If the site name is taken, pick another and change `SITE_ORIGINS` in `netlify/functions/event.mjs` (one line); branch and deploy-preview URLs are allowed through `URL` / `DEPLOY_PRIME_URL` / `DEPLOY_URL`.
 
 The site's address is https://tryparakeet.app, its custom domain (SITE-14), and `public/sitemap.xml` lists its four pages: `/`, `/privacy`, `/terms` and `/support`.
+
+### The two limits
+
+`/beacon` and `/api/event` take 120 requests a minute from one address (SITE-22 §7). Past that Netlify answers 429 ("too many") itself, and nothing reaches the function or the stores. The app keeps its notes at that answer and sends them at a later chance (`tests/unit/too-many.test.mjs`), the Android form says it didn't send, and a visit's row is lost. It can take 10 seconds to begin.
+
+A limit is in its function's file, in `config`, beside the function's address, and a function with an address there has no `/.netlify/functions/<name>`, so there's no way around it. The Free plan takes two limits, so each is on a function with one address, and `/admin` and `/admin/app` are functions of their own without one. Netlify checks the limits at the end of a deploy, and a limit it can't take doesn't stop the deploy: after a change there, look for both in the deploy's log. An older deploy keeps the code it was made with, so a preview from before SITE-22 has no limit at its own address and writes to the same stores: keep previews private (Project configuration → General → Visitor access → Project visibility).
 
 ### ADMIN_KEY
 
@@ -119,6 +127,8 @@ Netlify builds the function on Node 22 (`NODE_VERSION = "22"` in `netlify.toml`)
 - The visitor's user agent is stored on the pageview cut to 400 characters (`UA_MAX` in `event.mjs`, `ua.slice(0, 400)` in `app.js`; the two must agree), and the bot rule is applied to the stored string at read. The cap is set so the real in-app strings stay whole (TikTok iOS about 280 characters, TikTok Android about 360, with `BytedanceWebview` near the end) and Google's documented Googlebot-smartphone string (200 characters, `Googlebot` at position 153) is caught; the e2e case `exclusions.spec › user agent: googlebot` and the unit cases in `flags.test.mjs` guard it.
 - The TikTok in-app regex (`BytedanceWebview|musical_ly|TikTok`) has not run on real traffic; the raw `ua` column is the check. A wrong `inapp` never moves `plan_rate`.
 - `total` resolves visitors across every day read (bot > smoke > prestart > gate > no_utm); `days[]` resolves within each UTC day, so a device whose smoke visit was on an earlier day appears under that day's `sources.tiktok` while `total` keeps it in `excluded.smoke`. The read and every own-device check use `total`. It knows only the days that still have rows (90 of them): a device whose smoke visit, or whose visit before the start, was longer ago counts like anyone else's when it comes back, in `days[]` too.
+- A row the page sends again, because no answer came to the first, is stored twice, so the raw tallies (`pageviews`, `tap_events_…`, `email_events_…` and the video's) count it twice. People are counted once, and that's what to go by.
+- A day in `/admin` is a UTC day: it starts at 6 pm in Dallas (7 pm in summer).
 - `leave.avg_seconds` is how long the page was on the screen. It's right from December 28, 2026 on, so read it with `from=2026-12-28`: until SITE-22 went live, a few days before, the time a tab sat in the background or a phone was locked counted too.
 - `/admin` shows every day since the first, about 1.5 KB for each source and each link of a day, and Netlify sends at most 6 MB in one answer: with 15 links a day that's about 160 days, and from then on it needs `from=`.
 - A press inside the sheet during its first 500 ms is dropped and sends no row, and it leaves the focus in the field: the sheet slides in under the spot where "Android" was pressed, so the second half of a double tap would otherwise press into the email step. `tests/e2e/flow.spec.mjs` asserts the drop; in-sheet clicks in the e2e await `sheetSettled()`.

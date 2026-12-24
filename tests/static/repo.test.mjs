@@ -92,10 +92,9 @@ test('event.mjs: the exact allowlists and version', () => {
   }
 });
 
-test('event.mjs exports: createHandler, a default handler, the pure functions; never config or handler', () => {
+test('event.mjs exports: createHandler, a default handler, the pure functions; never handler', () => {
   assert.match(eventSrc, /^export function createHandler\(/m);
   assert.match(eventSrc, /^export default createHandler\(\);/m);
-  assert.doesNotMatch(eventSrc, /^export const config\b/m, 'no export const config');
   assert.doesNotMatch(eventSrc, /^export (const|function|async function) handler\b/m, 'no named handler export');
   assert.doesNotMatch(eventSrc, /^export \{[^}]*\bhandler\b/m, 'no named handler export');
   assert.equal(typeof mod.default, 'function');
@@ -106,7 +105,6 @@ test('event.mjs exports: createHandler, a default handler, the pure functions; n
   for (const name of ['EVENTS', 'BUTTONS', 'PLANS', 'VID_SETS', 'GATE_START', 'SUMMARY_VERSION', 'BOT_UA', 'APP_LABEL_UA', 'RAW_COLUMNS', 'EMAIL_COLUMNS', 'SUMMARY_COLUMNS']) {
     assert.ok(name in mod, `export ${name}`);
   }
-  assert.ok(!('config' in mod), 'no config export');
   assert.ok(!('handler' in mod), 'no handler export');
 });
 
@@ -127,17 +125,55 @@ test('.gitignore keeps node_modules, test output and env files out', () => {
   for (const entry of ['node_modules/', '.netlify/', 'test-results/', 'playwright-report/', '.env']) assert.ok(lines.includes(entry), `.gitignore has ${entry}`);
 });
 
-test('netlify/functions holds the five functions and the ZIP3 table, nothing else Netlify would deploy as one', () => {
-  assert.deepEqual(readdirSync(join(ROOT, 'netlify', 'functions')).sort(), ['beacon-delete.mjs', 'beacon-prune.mjs', 'beacon.mjs', 'event-prune.mjs', 'event.mjs', 'zip3-states.json']);
+test('netlify/functions holds the seven functions and the ZIP3 table, nothing else Netlify would deploy as one', () => {
+  assert.deepEqual(readdirSync(join(ROOT, 'netlify', 'functions')).sort(), ['beacon-admin.mjs', 'beacon-delete.mjs', 'beacon-prune.mjs', 'beacon.mjs', 'event-admin.mjs', 'event-prune.mjs', 'event.mjs', 'zip3-states.json']);
+});
+
+// Netlify reads each function's config from its source when it builds. A function with a `path` answers there and nowhere
+// else, and the Free plan takes two limits, so each is on a function with one path (SITE-22 §7).
+test('the functions\' addresses and schedules, and the two limits: 120 requests a minute from one address on /api/event and on /beacon', async () => {
+  const limit = { windowLimit: 120, windowSize: 60, aggregateBy: ['ip', 'domain'] };
+  const want = {
+    'beacon-admin.mjs': { path: '/admin/app' },
+    'beacon-delete.mjs': undefined,
+    'beacon-prune.mjs': { schedule: '@daily' },
+    'beacon.mjs': { path: '/beacon', rateLimit: limit },
+    'event-admin.mjs': { path: '/admin' },
+    'event-prune.mjs': { schedule: '@daily' },
+    'event.mjs': { path: '/api/event', rateLimit: limit }
+  };
+  for (const [file, config] of Object.entries(want)) {
+    const src = readFileSync(join(ROOT, 'netlify', 'functions', file), 'utf8');
+    assert.deepEqual((await import(`../../netlify/functions/${file}`)).config, config, file);
+    const written = /^export const config = (\{[\s\S]*?\});$/m.exec(src);
+    if (config) assert.deepEqual(new Function(`'use strict'; return ${written[1]}`)(), config, `${file}: plain values, nothing Netlify would have to run`);
+    else assert.equal(written, null);
+  }
+  assert.ok(appSrc.includes("'/api/event'"), 'the page sends to event.mjs\'s address');
+});
+
+test('event-admin.mjs and beacon-admin.mjs are the same handlers at the reads\' addresses, and take nothing in', async () => {
+  for (const [file, from, path, body] of [
+    ['event-admin.mjs', './event.mjs', '/admin', { event: 'pageview', vid: 'a'.repeat(24) }],
+    ['beacon-admin.mjs', './beacon.mjs', '/admin/app', { install: '11111111-2222-4333-8444-555555555555', build: 'release', version: '1.1.1', events: [] }]
+  ]) {
+    const src = readFileSync(join(ROOT, 'netlify', 'functions', file), 'utf8');
+    assert.ok(src.includes(`import { createHandler } from '${from}';\n\nexport default createHandler();\n`), file);
+    const { default: handler } = await import(`../../netlify/functions/${file}`);
+    for (const method of ['POST', 'PUT', 'DELETE']) {
+      const res = await handler(new Request(`https://tryparakeet.app${path}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+      assert.equal(res.status, 405, `${method} ${path}`);
+    }
+  }
 });
 
 const beaconSrc = readFileSync(join(ROOT, 'netlify', 'functions', 'beacon.mjs'), 'utf8');
 const pruneSrc = readFileSync(join(ROOT, 'netlify', 'functions', 'beacon-prune.mjs'), 'utf8');
 
-test('beacon.mjs exports: createHandler, a default handler, prune and the pure functions; never config or handler', () => {
+test('beacon.mjs exports: createHandler, a default handler, prune and the pure functions; never a schedule or handler', () => {
   assert.match(beaconSrc, /^export function createHandler\(/m);
   assert.match(beaconSrc, /^export default createHandler\(\);/m);
-  assert.doesNotMatch(beaconSrc, /^export const config\b/m, 'no export const config: a schedule would take its routes away');
+  assert.ok(!('schedule' in beacon.config), 'a schedule would take its address away');
   assert.doesNotMatch(beaconSrc, /^export (const|function|async function) handler\b/m, 'no named handler export');
   assert.equal(typeof beacon.default, 'function');
   for (const name of ['createHandler', 'checkNote', 'noteHash', 'rowsOf', 'prune', 'keptFrom', 'stateOfZip3', 'newSummary', 'newFacts', 'addRow', 'mergeSummary', 'finalizeRead', 'numbers']) {
@@ -146,7 +182,6 @@ test('beacon.mjs exports: createHandler, a default handler, prune and the pure f
   for (const name of ['NOTES', 'VALUES', 'NIGHT_IDS', 'CHAIN_IDS', 'DIET_IDS', 'PLAN_IDS', 'OFFERS', 'KINDS', 'MARKS', 'BUILDS', 'HOWS', 'FIFTY_STATES', 'SUMMARY_VERSION']) {
     assert.ok(name in beacon, `export ${name}`);
   }
-  assert.ok(!('config' in beacon), 'no config export');
   assert.ok(!('handler' in beacon), 'no handler export');
 });
 
