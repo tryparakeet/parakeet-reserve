@@ -242,18 +242,25 @@
   } catch (e) { evidence = {}; }
   send('pageview', evidence);
 
-  /* hero B has no clip: no video row and no video state on the leave beacon */
-  var t0 = Date.now();
-  var left = false;
-  function leave() {
-    if (left) return;
-    left = true;
-    beacon('leave', { seconds: Math.max(0, Math.round((Date.now() - t0) / 1000)) });
+  /* The seconds the page is on the screen (SITE-22 §5): each time it goes out of sight, all of them so far are sent. A tab
+     in the background or a locked phone adds none, and a page nobody looked at sends none.
+     Hero B has no clip: no video row and no video state on the leave beacon. */
+  var shown = 0;     // ms, of the stretches that are over
+  var since = null;  // when this stretch began; null while the page is out of sight
+  function look() {
+    if (since === null && doc.visibilityState !== 'hidden') since = Date.now();
   }
+  function leave() {
+    if (since === null) return;
+    shown += Math.max(0, Date.now() - since);
+    since = null;
+    beacon('leave', { seconds: Math.round(shown / 1000) });
+  }
+  look();
   win.addEventListener('pagehide', leave);
-  win.addEventListener('pageshow', function () { left = false; });
+  win.addEventListener('pageshow', look);
   doc.addEventListener('visibilitychange', function () {
-    if (doc.visibilityState === 'hidden') leave(); else left = false;
+    if (doc.visibilityState === 'hidden') leave(); else look();
   });
 
   /* The seen event watched the yearly plan's price in the sheet's plan step, which closed on launch day
