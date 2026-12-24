@@ -44,6 +44,7 @@ async function summary(t) {
   return res.json();
 }
 const list = async (t) => (await (await adminGet(t.handler, { table: 'emails' })).json()).emails.map((e) => e.email);
+const UNTIED = 'An address they left more than 90 days ago isn’t tied to their id any more: delete that one by the address.';
 const rowsOf = (t, ...who) => t.blobs.rows('events').filter((r) => who.includes(r.vid));
 const everything = (t) => JSON.stringify(['events', 'summaries', ADDRESSES_STORE].map((s) => t.blobs.dump(s)));
 const holds = (t, ...what) => what.filter((w) => everything(t).toLowerCase().includes(w));
@@ -89,19 +90,20 @@ test('by a visitor\'s id: their rows, the address they left, and whoever else le
   ]);
   assert.match(page.html, /<h2>Visitor’s id<\/h2>/);
   page = await press(d, page);
-  assert.deepEqual(page.words, ['Deleted: 1 address and 10 rows. If they open the website again, it counts them from then on.']);
+  assert.deepEqual(page.words, ['Deleted: 1 address and 10 rows. If they open the website again, it counts them from then on.', UNTIED]);
   assert.deepEqual(holds(t, 'ana@example.com', addressKey('ana@example.com'), ANA, ANA2), []);
   assert.deepEqual(await list(t), ['bea@example.com']);
 
   page = await find(d, CY);
   assert.deepEqual(page.words, [CY, 'This visitor has 4 rows, from Dec 28 to Dec 29, 2026.', 'Delete them? This can’t be undone.']);
   page = await press(d, page);
-  assert.deepEqual(page.words, ['Deleted: 4 rows. If they open the website again, it counts them from then on.']);
+  assert.deepEqual(page.words, ['Deleted: 4 rows. If they open the website again, it counts them from then on.', UNTIED]);
   assert.deepEqual(holds(t, CY), []);
-  assert.deepEqual((await find(d, CY)).words, ['Nothing is kept for this visitor’s id.']);
+  assert.deepEqual((await find(d, CY)).words, ['Nothing is kept for this visitor’s id.', UNTIED]);
+  assert.deepEqual((await erase(d, CY)).words, ['Nothing is kept for this visitor’s id.', UNTIED]);
   assert.equal((await summary(t)).total.blended.uniques, 1, 'BEA');
   // and one that was never here
-  assert.deepEqual((await find(d, vid('nobody'))).words, ['Nothing is kept for this visitor’s id.']);
+  assert.deepEqual((await find(d, vid('nobody'))).words, ['Nothing is kept for this visitor’s id.', UNTIED]);
   assert.deepEqual((await erase(d, 'nobody@example.com')).words, ['Nothing is kept for this address.']);
 });
 
@@ -189,7 +191,7 @@ test('a Delete cut short at any call is finished by the next press', async () =>
         page = await find(d, id);
         if (page.button === 'Delete') page = await press(d, page);
       }
-      assert.match(page.words.at(-1), /^(Deleted|Nothing is kept)/, `call ${n}: ${page.words}`);
+      assert.match(page.words[0], /^(Deleted|Nothing is kept)/, `call ${n}: ${page.words}`);
       assert.deepEqual(holds(t, 'ana@example.com', addressKey('ana@example.com'), ANA, ANA2), [], `call ${n}`);
       await summary(t);
       assert.equal(everything(t).length, everything(whole).length, `call ${n}: the others' data`);
@@ -265,6 +267,18 @@ test('a read running behind the Delete puts a summary back: it is found and dele
   };
   assert.match((await erase(deleter(bare), CY)).words[0], /^Deleted: 4 rows\./);
   assert.deepEqual([written, holds(bare, CY)], [true, []]);
+});
+
+test('an address the clean-up copies from its old row behind the Delete goes too', async () => {
+  const t = await people();
+  t.blobs.stores.delete(ADDRESSES_STORE);
+  let done = false;
+  t.blobs.breaks = (c) => {
+    if (!done && c.store === 'events' && c.op === 'delete') { done = true; t.blobs.getStore({ name: ADDRESSES_STORE }).setJSON(addressKey('ana@example.com'), { email: 'ana@example.com', day: '2026-12-28', utm_source: 'tiktok' }); }
+    return false;
+  };
+  assert.match((await erase(deleter(t), ANA)).words[0], /^Deleted: 1 address and 10 rows\./);
+  assert.deepEqual([done, holds(t, 'ana@example.com', addressKey('ana@example.com'), ANA, ANA2)], [true, []]);
 });
 
 test('what arrives between two presses goes too: a row in the hour that is open, and another visitor who left the address', async () => {

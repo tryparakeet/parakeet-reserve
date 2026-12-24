@@ -126,7 +126,7 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
       if (work.failed) logger.log(`beacon-delete: find ${JSON.stringify({ failed: work.failed, done: false })}`);
       return again(id, 'Find', work);
     }
-    if (left.nothing && !work.seen.size) return findForm(id) + line(nothing(id));
+    if (left.nothing && !work.seen.size) return findForm(id) + line(nothing(id)) + (VID_RE.test(id) ? line(UNTIED) : '');
     // their rows are gone and a summary still holds them: a Delete that was cut short, or a read behind it
     if (!work.seen.size && !left.listed) return again(id, 'Delete', start());
     const byId = VID_RE.test(id);
@@ -147,8 +147,8 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     const gone = [];
     if (work.addresses.size) gone.push(VID_RE.test(id) ? count(work.addresses.size, 'address') : 'the address');
     if (work.seen.size) gone.push(count(work.seen.size, 'row'));
-    if (!gone.length) return findForm(id) + line(nothing(id));
-    return line(`Deleted: ${gone.join(' and ')}. If they open the website again, it counts them from then on.`);
+    if (!gone.length) return findForm(id) + line(nothing(id)) + (VID_RE.test(id) ? line(UNTIED) : '');
+    return line(`Deleted: ${gone.join(' and ')}. If they open the website again, it counts them from then on.`) + (VID_RE.test(id) ? line(UNTIED) : '');
   }
 
   // Deletes what one look finds; true when there was nothing to find.
@@ -211,7 +211,9 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
       const row = await store('events').get(key, { type: 'json' });
       if (row && row.event === 'email') mail.push([key, row]);
     })) return null;
-    const emails = new Set(VID_RE.test(id) ? mail.filter(([, row]) => row.vid === id).map(([, row]) => row.email.toLowerCase()) : [id]);
+    // with those of this press's looks before: the clean-up may have put one back on the list since
+    const emails = work.emails;
+    for (const email of VID_RE.test(id) ? mail.filter(([, row]) => row.vid === id).map(([, row]) => row.email.toLowerCase()) : [id]) emails.add(email);
     const ties = new Map(mail.filter(([, row]) => emails.has(row.email.toLowerCase())));
     const known = work.vids.size;
     if (VID_RE.test(id)) work.vids.add(id);
@@ -273,6 +275,7 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
       vids: new Set(vids), // a visitor's: the ids found for the address so far
       upto: new Map(upto), // and the last key gone through in each closed hour, or WHOLE
       addresses: new Set(addresses), // and the addresses found on the list, by a piece of their hash
+      emails: new Set(), // the addresses this press looks for, never in the form
       gone: { rows: 0, summaries: 0, counters: 0, addresses: 0 },
       failed: 0,
       cut: false // out of time, or a store call failed: this press ends here
@@ -475,6 +478,9 @@ function count(n, one) { return `${n.toLocaleString('en-US')} ${one}${n === 1 ? 
 function notes(n) { return count(n, 'note'); }
 
 function nothing(id) { return `Nothing is kept for this ${VID_RE.test(id) ? 'visitor’s id' : 'address'}.`; }
+
+// The row that ties an address to its visitor goes with its day (event-prune.mjs), and the address stays on the list.
+const UNTIED = 'An address they left more than 90 days ago isn’t tied to their id any more: delete that one by the address.';
 
 // Who the rows are of: an address's visitors, or the visitor and whoever left the same address.
 function whose(byId, visitors) {

@@ -99,7 +99,11 @@ test('an email address, then a visitor\'s id (SITE-22 §2): the same Find, then 
   await expect(page.locator('p')).toHaveText([bea, 'This visitor has 3 rows, on Dec 23, 2026.', 'The address they left for Android goes too.', 'Delete them? This can’t be undone.']);
   await fits();
   await page.getByRole('button', { name: 'Delete' }).click();
-  await expect(page.locator('p')).toHaveText(['Deleted: 1 address and 3 rows. If they open the website again, it counts them from then on.']);
+  await expect(page.locator('p')).toHaveText([
+    'Deleted: 1 address and 3 rows. If they open the website again, it counts them from then on.',
+    'An address they left more than 90 days ago isn’t tied to their id any more: delete that one by the address.'
+  ]);
+  await fits();
   expect(await list()).toEqual([]);
   expect(harness.blobs.rows('events')).toEqual([]);
 
