@@ -10,6 +10,8 @@
 // "android-emails" (SITE-22 §2), one entry an address, and the email table is read from there; until an old row
 // goes, it also shows an address that is only in the rows. Deleting someone on request is
 // beacon-delete.mjs's page: the address, their rows, and their id in the summaries.
+// Rows and summaries go once they are 90 days old (SITE-22 §3): event-prune.mjs saves each day's totals in
+// "day-totals" before, and /admin shows the day from them.
 // Rows with utm_campaign=smoke, rows without utm_source and visitors with a gate pageview received before
 // GATE_START are stored but kept out of the gate counts.
 //
@@ -40,7 +42,7 @@ const DEVICES = new Set(['ios', 'android', 'other']);
 const INAPPS = new Set(['tiktok', 'instagram', 'facebook', 'none']);
 const VIDEO_STATES = new Set(['playing', 'blocked']);
 export const VID_RE = /^[a-z0-9]{24}$/;
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_BODY = 8192;
 // The pageview's user agent is stored whole up to this length (app.js slices to the same number): the real
 // in-app strings run to about 280 (TikTok iOS) and 360 (TikTok Android) characters with BytedanceWebview
@@ -48,6 +50,7 @@ const MAX_BODY = 8192;
 // a shorter cap would defeat the bot rule and the raw-ua check.
 const UA_MAX = 400;
 const COOKIE_MAX_AGE = 90 * 24 * 60 * 60;
+const KEEP_DAYS = 90; // the rows and the summaries, as the privacy page says (event-prune.mjs)
 // Version of the per-hour summary cache: every change to what a summary counts bumps it. 9 (SITE-17): an
 // iPhone's and a computer's Android taps and addresses now arrive and are counted with an Android phone's;
 // the counting itself never looked at the device and is unchanged, so 9 only rebuilds every cached hour once.
@@ -61,9 +64,13 @@ export const BOT_UA = /facebookexternalhit|Facebot|meta-external|Bytespider|TikT
 export const APP_LABEL_UA = /^Instagram \d/;
 // The addresses left for Android, one entry an address, under its hash: { email, day, utm_source }.
 export const ADDRESSES_STORE = 'android-emails';
+// What the daily clean-up keeps (event-prune.mjs): each day's totals, under the day, and the report of its last run.
+export const TOTALS_STORE = 'day-totals';
+export const REPORT_KEY = 'clean-up';
 const HOUR_GRACE_MS = 2 * 60 * 1000;
 const READ_CONCURRENCY = 32; // rows of one hour
-const HOUR_CONCURRENCY = 4;
+export const HOUR_CONCURRENCY = 4;
+const HOUR_STEP = 1000; // rows of an hour summed between two looks at the time
 export const READS_AT_ONCE = READ_CONCURRENCY * HOUR_CONCURRENCY; // of what isn't an hour's rows: summaries, addresses
 const ADMIN_BUDGET_MS = 8000;
 const SITE_ORIGINS = ['https://tryparakeet.netlify.app'];
@@ -76,6 +83,8 @@ export const VID_SETS = ['pv', 'tap', 'reserve', 'play', 'plan_yearly', 'plan_mo
 export const COUNTERS = ['n_pv', 'n_tap', 'n_tap_reserve', 'n_tap_play', 'n_tap_plan_yearly', 'n_tap_plan_monthly', 'n_tap_android', 'n_tap_app_store', 'n_email', 'n_email_android', 'n_video_playing', 'n_video_blocked'];
 
 export function createHandler({ getStore = blobStore, env = process.env, now = Date.now } = {}) {
+  const { store, daysWithRows, keptHours, sumHours, emailRows, readRows, savedTotals } = createReads({ getStore, now });
+
   async function handler(req) {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '');
@@ -160,7 +169,7 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     const day = received.slice(0, 10);
     const hour = received.slice(11, 13);
     const key = `${day}/${hour}/${at.getTime()}-${randomBytes(4).toString('hex')}-${name}`;
-    const saving = [getStore({ name: 'events', consistency: 'strong' }).setJSON(key, row)];
+    const saving = [store('events').setJSON(key, row)];
     // The page says "We'll email …" on this answer (SITE-22 §1), so an address left for Android is in its own store
     // before it goes, and a write that fails is a 500.
     if (row.plan === 'android') saving.push(keepAddress(getStore, { email: row.email, day, utm_source: row.utm_source }));
@@ -200,51 +209,38 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     const to = only || dayParam(url.searchParams.get('to'));
     const deadline = now() + ADMIN_BUDGET_MS;
 
-    const events = getStore({ name: 'events', consistency: 'strong' });
-    const summaries = getStore({ name: 'summaries', consistency: 'strong' });
-
-    const allDays = (await listDirs(events, '')).filter((d) => DAY_RE.test(d)).sort();
     const within = (d) => (!from || d >= from) && (!to || d <= to);
-    const days = allDays.filter(within);
 
     if (table === 'raw') {
       if (!only) return json({ error: 'table=raw needs day=YYYY-MM-DD' }, 400);
-      const keys = await listKeys(events, `${only}/`);
-      const read = await readRows(events, keys, deadline);
+      const read = await readRows(store('events'), await listKeys(store('events'), `${only}/`), deadline);
       read.rows.sort(byReceived);
       const partial = read.failed > 0 || read.skipped > 0;
       if (format === 'csv') return csv(read.rows, RAW_COLUMNS, `parakeet-raw-${only}.csv`, partial);
       return json({ day: only, partial, failed: read.failed, skipped: read.skipped, rows: read.rows }, 200, noStore());
     }
 
-    const { hours, kept } = await keptHours(events, summaries, allDays, deadline);
+    const rowDays = await daysWithRows();
+    const { hours, kept } = await keptHours(rowDays, deadline);
     if (table === 'emails') {
-      const { list, partial } = await emailTable(events, hours, kept, within, deadline);
+      const { list, partial } = await emailTable(hours, kept, within, deadline);
       if (format === 'csv') return csv(list, EMAIL_COLUMNS, 'parakeet-emails.csv', partial);
       return json({ generated: new Date(now()).toISOString(), partial, emails: list }, 200, noStore());
     }
 
+    // A day over 90 days old is gone, or on its way (event-prune.mjs): its saved totals are all there is of it.
+    const saved = await savedTotals();
+    const keptDays = rowDays.filter((day) => !saved.days.get(day)?.state);
+    const days = [...new Set([...rowDays, ...saved.days.keys()])].filter(within).sort();
     // Pre-start visitors are excluded for good, so their ids come from every hour before GATE_START, including the hours
     // of days outside the requested range.
-    const pending = [];
-    const read = hours.filter((at) => within(at.slice(0, 10)) || hourStart(at) < GATE_START);
-    const [emails, sums] = await Promise.all([
-      emailTable(events, hours, kept, within, deadline),
-      mapLimit(read, HOUR_CONCURRENCY, async (at) => {
-        if (kept.has(at)) return kept.get(at);
-        if (now() > deadline) { pending.push(at); return null; }
-        try {
-          return await sumHour(events, summaries, at);
-        } catch (err) {
-          console.error('hour failed', at, err);
-          return { ...newSummary(...at.split('/')), failed: 1 };
-        }
-      })
-    ]);
-    const perDay = new Map(days.map((day) => [day, newSummary(day, '')]));
+    const read = hours.filter((at) => keptDays.includes(at.slice(0, 10)) && (within(at.slice(0, 10)) || hourStart(at) < GATE_START));
+    const [emails, { sums, pending }] = await Promise.all([emailTable(hours, kept, within, deadline), sumHours(read, kept, deadline)]);
+    const perDay = new Map(keptDays.filter(within).map((day) => [day, newSummary(day, '')]));
     const prestart = new Set();
-    let failed = 0;
-    for (const s of sums) {
+    let failed = saved.unread.length;
+    for (const at of read) {
+      const s = sums.get(at);
       if (!s) continue;
       failed += s.failed || 0;
       for (const v of s.pre) prestart.add(v);
@@ -262,8 +258,13 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
       to: days[days.length - 1] || null,
       partial,
       pending,
-      days: [...perDay.values()].map((d) => finalizeDay(d, prestart)),
-      total: finalizeDay(total, prestart),
+      clean_up: cleanUpReport(saved, keptDays),
+      // a day that is over is shown from its saved totals, and any other from its rows
+      days: days.map((day) => {
+        const totals = saved.days.get(day);
+        return totals && (isCurrent(totals) || !perDay.has(day)) ? pick(totals, DAY_FIELDS) : finalizeDay(perDay.get(day), prestart);
+      }),
+      total: { day: 'all', from: [...perDay.keys()][0] || null, ...pick(finalizeDay(total, prestart), DAY_FIELDS.slice(1)) },
       emails: emails.list
     };
 
@@ -271,38 +272,14 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     return json(out, 200, noStore());
   }
 
-  // The hours of these days that have rows ("2026-10-24/06"), and the summaries kept of the closed ones, read together: an
-  // hour whose summary is missing, from other code or out of time isn't in `kept`.
-  async function keptHours(events, summaries, days, deadline) {
-    const hours = (await mapLimit(days, READS_AT_ONCE, async (day) => (await listDirs(events, `${day}/`)).map((hour) => `${day}/${hour}`))).flat().sort();
-    const kept = new Map();
-    await mapLimit(hours, READS_AT_ONCE, async (at) => {
-      if (!hourClosed(at, now()) || now() > deadline) return;
-      const s = await summaries.get(at, { type: 'json' }).catch(() => null);
-      if (isCurrent(s)) kept.set(at, s);
-    });
-    return { hours, kept };
-  }
-
-  // An hour summed from its rows, and kept once it is closed.
-  async function sumHour(events, summaries, at) {
-    const closed = hourClosed(at, now());
-    const read = await readRows(events, await listKeys(events, `${at}/`), Infinity);
-    const s = newSummary(...at.split('/'));
-    for (const row of read.rows) addRow(s, row);
-    s.failed = read.failed;
-    if (closed && read.failed === 0) await summaries.setJSON(at, s).catch(() => {});
-    return s;
-  }
-
   // The email table: every address left for Android once, with the day it first came and that visit's utm_source, from
   // its own store and from the rows; and the reservations from before launch, which are only in the rows. An address in
   // both is there as the clean-up will leave it (keepAddress), so the table is the same before and after a row goes.
-  async function emailTable(events, hours, kept, within, deadline) {
-    const addresses = getStore({ name: ADDRESSES_STORE, consistency: 'strong' });
+  async function emailTable(hours, kept, within, deadline) {
+    const addresses = store(ADDRESSES_STORE);
     const [entries, sent] = await Promise.all([
       listKeys(addresses, '').then((keys) => readRows(addresses, keys, deadline, READS_AT_ONCE)),
-      emailRows(events, hours.filter((at) => !kept.has(at) || hasEmail(kept.get(at))), deadline)
+      emailRows(hours.filter((at) => !kept.has(at) || hasEmail(kept.get(at))), deadline)
     ]);
     const android = new Map(entries.rows.map((e) => [e.email.toLowerCase(), e]));
     const list = [];
@@ -319,8 +296,79 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     };
   }
 
+  return handler;
+}
+
+export default createHandler();
+
+/* ---------------- the stores, as /admin and the clean-up (event-prune.mjs) read them ---------------- */
+
+export function createReads({ getStore, now, logger = console }) {
+  const store = (name) => getStore({ name, consistency: 'strong' });
+  return { store, daysWithRows, keptHours, sumHours, emailRows, readRows, savedTotals };
+
+  async function daysWithRows() { return (await listDirs(store('events'), '')).filter((d) => DAY_RE.test(d)).sort(); }
+
+  // The hours of these days that have rows ("2026-10-24/06"), and the summaries kept of the closed ones, read together: an
+  // hour whose summary is missing, from other code or out of time isn't in `kept`.
+  async function keptHours(days, deadline) {
+    const hours = (await mapLimit(days, READS_AT_ONCE, async (day) => (await listDirs(store('events'), `${day}/`)).map((hour) => `${day}/${hour}`))).flat().sort();
+    const kept = new Map();
+    await mapLimit(hours, READS_AT_ONCE, async (at) => {
+      if (!hourClosed(at, now()) || now() > deadline) return;
+      const s = await store('summaries').get(at, { type: 'json' }).catch(() => null);
+      if (isCurrent(s)) kept.set(at, s);
+    });
+    return { hours, kept };
+  }
+
+  // These hours' summaries: the kept ones, and the rest summed now, a few at a time; `pending` are the hours there was no
+  // time for.
+  async function sumHours(hours, kept, deadline) {
+    const sums = new Map();
+    const pending = [];
+    await mapLimit(hours, HOUR_CONCURRENCY, async (at) => {
+      let s = kept.get(at) || null;
+      if (!s && now() <= deadline) {
+        try {
+          s = await sumHour(at, deadline);
+        } catch (err) {
+          logger.error('hour failed', at, err);
+          s = { ...newSummary(...at.split('/')), failed: 1 };
+        }
+      }
+      if (s) sums.set(at, s);
+      else pending.push(at);
+    });
+    return { sums, pending: pending.sort() };
+  }
+
+  // An hour summed from its rows, and kept once it is closed. An hour too big for the time left is kept as far as it got,
+  // with a version nothing takes for whole, and the next read goes on from there; it is null until it is whole.
+  async function sumHour(at, deadline) {
+    const [events, summaries] = [store('events'), store('summaries')];
+    const closed = hourClosed(at, now());
+    const keep = (s) => (closed && !s.failed ? summaries.setJSON(at, s).catch(() => {}) : null);
+    const had = closed ? await summaries.get(at, { type: 'json' }).catch(() => null) : null;
+    const begun = had && had.v === 0 && had.of === SUMMARY_VERSION && had.gs === GATE_START;
+    const { of, upto = '', ...s } = begun ? { ...had, v: SUMMARY_VERSION } : newSummary(...at.split('/'));
+    const keys = (await listKeys(events, `${at}/`)).filter((key) => key > upto).sort();
+    for (let i = 0; i < keys.length; i += HOUR_STEP) {
+      const read = await readRows(events, keys.slice(i, i + HOUR_STEP), deadline);
+      if (read.skipped) {
+        if (i) await keep({ ...s, v: 0, of: SUMMARY_VERSION, upto: keys[i - 1] });
+        return null;
+      }
+      for (const row of read.rows) addRow(s, row);
+      s.failed += read.failed;
+    }
+    await keep(s);
+    return s;
+  }
+
   // The email rows of these hours, oldest first; an hour there was no time to list is counted as skipped.
-  async function emailRows(events, hours, deadline) {
+  async function emailRows(hours, deadline) {
+    const events = store('events');
     let skipped = 0;
     const keys = (await mapLimit(hours, READS_AT_ONCE, async (at) => {
       if (now() > deadline) { skipped += 1; return []; }
@@ -342,7 +390,7 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
           return;
         } catch (err) {
           if (attempt === 0) continue;
-          console.error('read failed', key.includes('/') ? key : 'an address', err); // never an address's hash
+          logger.error('read failed', key.includes('/') ? key : 'an address', err); // never an address's hash
           out.failed += 1;
         }
       }
@@ -350,10 +398,24 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     return out;
   }
 
-  return handler;
+  // What the clean-up keeps: the days' totals, by day, and the report of its last run; `unread` are the keys that failed.
+  async function savedTotals() {
+    const days = new Map();
+    const unread = [];
+    let report = null;
+    await mapLimit(await listKeys(store(TOTALS_STORE), ''), READS_AT_ONCE, async (key) => {
+      try {
+        const value = await store(TOTALS_STORE).get(key, { type: 'json' });
+        if (key === REPORT_KEY) report = value;
+        else if (value && DAY_RE.test(key)) days.set(key, value);
+      } catch (err) {
+        logger.error('read failed', `${TOTALS_STORE} ${key}`, err);
+        unread.push(key);
+      }
+    });
+    return { days, report, unread };
+  }
 }
-
-export default createHandler();
 
 export function flagOf(row) {
   if (row.utm_campaign.toLowerCase() === 'smoke') return 'smoke';
@@ -368,10 +430,13 @@ export function keyEvent(key) {
 
 /* ---------------- summaries ---------------- */
 
-function hourStart(at) { return Date.parse(`${at.replace('/', 'T')}:00:00Z`); }
+export function hourStart(at) { return Date.parse(`${at.replace('/', 'T')}:00:00Z`); }
 
 // An hour ("2026-10-24/06") is closed a little after it ends: a request that started inside it may still be writing.
 export function hourClosed(at, nowMs) { return nowMs > hourStart(at) + 3600 * 1000 + HOUR_GRACE_MS; }
+
+// The first day kept at a given time: the UTC date 90 days before. All of every earlier day is more than 90 days old.
+export function visitsKeptFrom(nowMs) { return new Date(nowMs - KEEP_DAYS * 24 * 3600 * 1000).toISOString().slice(0, 10); }
 
 // A kept summary counts as this code counts; a new GATE_START rebuilds them all too.
 export function isCurrent(s) { return Boolean(s) && s.v === SUMMARY_VERSION && s.gs === GATE_START; }
@@ -509,6 +574,24 @@ export function mergeSummary(target, s) {
     if (!target.buckets[key]) target.buckets[key] = newBucket();
     mergeBucket(target.buckets[key], s.buckets[key]);
   }
+}
+
+// The same summary with no address and no id in its names. A link's utm tags can say anything, so a source or a creative
+// with an @ in it, or in the shape of a visitor's id or an App ID, is counted under "other": what is made from this stays.
+export function plainNames(s) {
+  const plain = (name) => (/@/.test(name) || VID_RE.test(name) || /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(name) ? 'other' : name);
+  const out = { ...s, buckets: Object.create(null) };
+  for (const key of Object.keys(s.buckets)) {
+    const [flag, source] = splitBucketKey(key);
+    const b = { ...s.buckets[key], content: Object.create(null) };
+    for (const [ck, counts] of Object.entries(s.buckets[key].content)) {
+      const name = `c:${plain(ck.slice(2))}`;
+      mergeCounts(b.content[name] || (b.content[name] = newCounts()), counts);
+    }
+    const name = `${flag}|${encodeSafe(plain(source))}`;
+    mergeBucket(out.buckets[name] || (out.buckets[name] = newBucket()), b);
+  }
+  return out;
 }
 
 // The read contract. Per-visitor numbers come from the vid lists, per-row numbers from the counters.
@@ -670,6 +753,9 @@ function moveVids(from, to, vids, pick) {
   }
 }
 
+// What a day has in /admin, and in its saved totals.
+const DAY_FIELDS = ['day', 'rows', 'sources', 'blended', 'excluded'];
+
 export function finalizeDay(s, prestart) {
   const sources = Object.create(null);
   const blended = newBucket();
@@ -694,6 +780,22 @@ export function finalizeDay(s, prestart) {
     sources,
     blended: finalizeBucket(blended),
     excluded: { smoke: finalizeBucket(smoke), no_utm: finalizeBucket(noUtm), bot: finalizeBucket(bot), prestart: finalizeBucket(pre) }
+  };
+}
+
+// What the clean-up did, for /admin: its last run and how many rows it deleted, the first day that still has its rows, and
+// the days and rows gone in all. `days_waiting` are the days it couldn't save or delete yet; they keep their rows.
+function cleanUpReport({ days, report }, keptDays) {
+  const gone = [...days.values()].filter((totals) => totals.state === 'gone');
+  return {
+    last_run: report ? report.last_run : null,
+    last_run_finished: report ? report.finished : null,
+    last_run_rows_deleted: report ? report.rows_deleted : null,
+    first_day_kept: keptDays[0] || null,
+    days_deleted: gone.length,
+    rows_deleted: gone.reduce((n, totals) => n + totals.rows, 0),
+    days_saved: days.size,
+    days_waiting: report ? report.days_waiting : []
   };
 }
 
@@ -722,7 +824,11 @@ export function summaryRows(out) {
     ios: f.device.ios, android: f.device.android, other: f.device.other,
     inapp_tiktok: f.inapp.tiktok, inapp_instagram: f.inapp.instagram, inapp_facebook: f.inapp.facebook, inapp_none: f.inapp.none
   });
-  for (const d of [...out.days, out.total]) {
+  // Once a day's rows are gone, the all-days rows say from which day they count, since a person can't be told apart across
+  // days any more; there are none when the rows of every day asked for are gone.
+  const { from, ...total } = out.total;
+  if (from && from !== out.from) total.day = `all from ${from}`;
+  for (const d of from || !out.days.length ? [...out.days, total] : out.days) {
     for (const source of Object.keys(d.sources)) {
       flat(d.day, 'gate', source, '', d.sources[source]);
       for (const c of Object.keys(d.sources[source].content)) flat(d.day, 'gate', source, c, d.sources[source].content[c]);
@@ -761,18 +867,18 @@ function cell(value) {
 
 /* ---------------- helpers ---------------- */
 
-async function listDirs(store, prefix) {
+export async function listDirs(store, prefix) {
   const res = await store.list({ prefix, directories: true });
   return (res.directories || []).map((d) => d.slice(prefix.length).replace(/\/$/, '')).filter(Boolean);
 }
 
-async function listKeys(store, prefix) {
+export async function listKeys(store, prefix) {
   const res = await store.list({ prefix });
   return (res.blobs || []).map((b) => b.key);
 }
 
 // Runs fn over items, at most `limit` at a time; the first error is thrown, once the calls under way are done.
-async function mapLimit(items, limit, fn) {
+export async function mapLimit(items, limit, fn) {
   const out = new Array(items.length);
   const errors = [];
   let next = 0;

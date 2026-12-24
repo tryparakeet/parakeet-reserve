@@ -53,7 +53,7 @@ test('the five function rewrites are forced and come first: the beacon\'s three 
   ]);
   assert.equal(redirects.filter((r) => r.to === '/.netlify/functions/event').length, 2, 'event.mjs keeps its two');
   assert.equal(redirects.filter((r) => r.to === '/.netlify/functions/beacon').length, 2, 'beacon.mjs has two');
-  assert.equal(redirects.filter((r) => /functions\//.test(r.to || '') && !/\/(event|beacon|beacon-delete)$/.test(r.to)).length, 0, 'no other function, and beacon-prune has no route');
+  assert.equal(redirects.filter((r) => /functions\//.test(r.to || '') && !/\/(event|beacon|beacon-delete)$/.test(r.to)).length, 0, 'no other function, and beacon-prune and event-prune have no route');
 });
 
 test('the beacon\'s two rewrites and their order: /beacon before /api/*, /admin/app before /admin (SITE-01 §1–§2)', () => {
@@ -63,7 +63,7 @@ test('the beacon\'s two rewrites and their order: /beacon before /api/*, /admin/
   // and literally, as four lines each
   assert.match(toml, /\[\[redirects\]\]\s*\n\s*from = "\/beacon"\s*\n\s*to = "\/\.netlify\/functions\/beacon"\s*\n\s*status = 200\s*\n\s*force = true\s*\n/);
   assert.match(toml, /\[\[redirects\]\]\s*\n\s*from = "\/admin\/app"\s*\n\s*to = "\/\.netlify\/functions\/beacon"\s*\n\s*status = 200\s*\n\s*force = true\s*\n/);
-  assert.doesNotMatch(toml, /schedule/, 'the schedule lives in beacon-prune.mjs, not here');
+  assert.doesNotMatch(toml, /schedule/, 'the schedules live in beacon-prune.mjs and event-prune.mjs, not here');
 });
 
 test('/privacy, /terms and /support rewrite to the html files with status 200', () => {

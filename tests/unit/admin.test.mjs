@@ -120,9 +120,14 @@ test('the empty summary is exactly this JSON', async () => {
     to: null,
     partial: false,
     pending: [],
+    clean_up: {
+      last_run: null, last_run_finished: null, last_run_rows_deleted: null, first_day_kept: null,
+      days_deleted: 0, rows_deleted: 0, days_saved: 0, days_waiting: []
+    },
     days: [],
     total: {
       day: 'all',
+      from: null,
       rows: 0,
       sources: {},
       blended: ZERO_BUCKET,

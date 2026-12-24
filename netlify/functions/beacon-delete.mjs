@@ -22,7 +22,8 @@
 // visitors who left it, and a visitor's id to the addresses they left and to whoever else left one of those: one address
 // is one person. The summaries that hold them go first, then their rows, then the address, and last the email rows that
 // tie the two together, so a Delete that was cut short finds the rest by what was typed. An address one of them left
-// besides those stays on the list. It looks again until a look finds nothing.
+// besides those stays on the list. A day that loses a row loses its saved totals first ("day-totals", which hold no id),
+// so /admin and the clean-up count it again. It looks again until a look finds nothing.
 //
 // Find and Delete each stop at their budget, or at a store call that fails, and say "Not finished yet". What they did so
 // far goes back in the page's form (progress), and the next press goes on from there.
@@ -36,7 +37,8 @@ import {
   createSums, rowsOf, noteHash, dayInDallas, own, listDirs, listKeys, mapLimit, safeEqual, noStore, json
 } from './beacon.mjs';
 import {
-  ADDRESSES_STORE, VID_RE, READS_AT_ONCE, addressKey, hasEmail, hasVisitor, hourClosed, isCurrent, keepAddress, keyEvent, looksLikeEmail
+  ADDRESSES_STORE, TOTALS_STORE, VID_RE, READS_AT_ONCE,
+  addressKey, hasEmail, hasVisitor, hourClosed, isCurrent, keepAddress, keyEvent, looksLikeEmail, visitsKeptFrom
 } from './event.mjs';
 
 export const DELETE_BUDGET_MS = 8000; // the read's
@@ -155,11 +157,21 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     if (!left) return false;
     const before = work.gone.rows;
     const remove = (keys, name, what) => many(keys, work, async (key) => { await store(name).delete(key); work.gone[what] += 1; });
+    const uncounted = new Set();
+    const uncount = async (key) => {
+      // The day's saved totals go, to be counted again without the visitor; not those of a day the clean-up may be
+      // deleting (event-prune.mjs), which are all that stays of it.
+      const day = key.slice(0, 10);
+      if (!uncounted.has(day) && day >= visitsKeptFrom(now() + 60 * 1000)) await store(TOTALS_STORE).delete(day);
+      uncounted.add(day);
+    };
+    for (const key of [...left.sums, ...left.ties.keys()]) if (!await many([key], work, uncount)) return false;
     if (!await remove(left.sums, 'summaries', 'summaries')) return false;
     if (!await goThrough(left.hours, work, async (key, row) => {
       if (left.ties.has(key)) return;
       // an address besides those looked for: it stays on the list, and this row may be the only one to know it
       if (row.event === 'email' && row.plan === 'android') await keepAddress(getStore, { email: row.email, day: row.received.slice(0, 10), utm_source: row.utm_source });
+      await uncount(key); // the row's hour may have had no summary to say so
       await store('events').delete(key);
       work.gone.rows += 1;
     })) return false;

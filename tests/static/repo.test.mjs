@@ -1,7 +1,8 @@
 // The repo as a whole: package.json (one dependency, one pinned devDependency, the scripts), the identity
 // scrub over everything that ships, event.mjs's constants and exports, the cookie name agreeing across the
 // function, the client and the privacy page, .gitignore; the functions folder; beacon.mjs's exports, limits and
-// allowlist against parakeet-app's docs/BEACON.md §3, and the request headers it may read; beacon-prune.mjs's schedule.
+// allowlist against parakeet-app's docs/BEACON.md §3, and the request headers it may read; the schedules of
+// beacon-prune.mjs and event-prune.mjs.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,6 +13,7 @@ import * as mod from '../../netlify/functions/event.mjs';
 import * as beacon from '../../netlify/functions/beacon.mjs';
 import * as beaconDelete from '../../netlify/functions/beacon-delete.mjs';
 import * as beaconPrune from '../../netlify/functions/beacon-prune.mjs';
+import * as eventPrune from '../../netlify/functions/event-prune.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const rel = (f) => relative(ROOT, f);
@@ -125,8 +127,8 @@ test('.gitignore keeps node_modules, test output and env files out', () => {
   for (const entry of ['node_modules/', '.netlify/', 'test-results/', 'playwright-report/', '.env']) assert.ok(lines.includes(entry), `.gitignore has ${entry}`);
 });
 
-test('netlify/functions holds the four functions and the ZIP3 table, nothing else Netlify would deploy as one', () => {
-  assert.deepEqual(readdirSync(join(ROOT, 'netlify', 'functions')).sort(), ['beacon-delete.mjs', 'beacon-prune.mjs', 'beacon.mjs', 'event.mjs', 'zip3-states.json']);
+test('netlify/functions holds the five functions and the ZIP3 table, nothing else Netlify would deploy as one', () => {
+  assert.deepEqual(readdirSync(join(ROOT, 'netlify', 'functions')).sort(), ['beacon-delete.mjs', 'beacon-prune.mjs', 'beacon.mjs', 'event-prune.mjs', 'event.mjs', 'zip3-states.json']);
 });
 
 const beaconSrc = readFileSync(join(ROOT, 'netlify', 'functions', 'beacon.mjs'), 'utf8');
@@ -248,6 +250,19 @@ test('beacon-prune.mjs: prune() from beacon.mjs on Netlify\'s daily schedule', (
   assert.match(pruneSrc, /^export default async function run\(\) \{$/m);
   assert.match(pruneSrc, /^export const config = \{ schedule: '@daily' \};$/m);
   assert.deepEqual(beaconPrune.config, { schedule: '@daily' });
+});
+
+test('event-prune.mjs: on Netlify\'s daily schedule, inside the 30 seconds it gives; it logs its report, and what failed by day or name', () => {
+  const src = readFileSync(join(ROOT, 'netlify', 'functions', 'event-prune.mjs'), 'utf8');
+  assert.match(src, /^export default async function run\(\) \{$/m);
+  assert.match(src, /^export const config = \{ schedule: '@daily' \};$/m);
+  assert.deepEqual(eventPrune.config, { schedule: '@daily' });
+  assert.ok(Number(/^const BUDGET_MS = (\d+) \* 1000;$/m.exec(src)[1]) <= 25);
+  assert.deepEqual([...src.matchAll(/(?:logger|console)\.(?:log|error)\((.*)\);/g)].map((m) => m[1]), [
+    '`event-prune: ${JSON.stringify(await cleanUp())}`',
+    "'event-prune failed', what, err", // a day, or a word
+    "'event-prune failed', day, err"
+  ]);
 });
 
 test('beacon-delete.mjs: a default handler with no schedule and no path of its own; it reads no request header, nothing of Netlify\'s context, and logs counts only', () => {
