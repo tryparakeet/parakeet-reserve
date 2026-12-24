@@ -249,8 +249,11 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
       for (const v of s.pre) prestart.add(v);
       mergeSummary(perDay.get(s.day) || newSummary(s.day, ''), s);
     }
+    // All days: from the first after the last that went, as an older one may be waiting (event-prune.mjs)
+    const went = days.filter((day) => saved.days.get(day)?.state).pop() || '';
+    const counted = [...perDay.keys()].filter((day) => day > went);
     const total = newSummary('', '');
-    for (const d of perDay.values()) mergeSummary(total, d);
+    for (const day of counted) mergeSummary(total, perDay.get(day));
     const partial = pending.length > 0 || failed > 0 || emails.partial;
 
     const out = {
@@ -267,7 +270,7 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
         const totals = saved.days.get(day);
         return totals && (isCurrent(totals) || !perDay.has(day)) ? pick(totals, DAY_FIELDS) : finalizeDay(perDay.get(day), prestart);
       }),
-      total: { day: 'all', from: [...perDay.keys()][0] || null, ...pick(finalizeDay(total, prestart), DAY_FIELDS.slice(1)) },
+      total: { day: 'all', from: counted[0] || null, ...pick(finalizeDay(total, prestart), DAY_FIELDS.slice(1)) },
       emails: emails.list
     };
 
@@ -400,9 +403,10 @@ export function createReads({ getStore, now, logger = console }) {
           if (row && typeof row === 'object') out.rows.push(row);
           return;
         } catch (err) {
-          if (attempt === 0) continue;
+          if (attempt === 0 && now() <= deadline) continue;
           logger.error('read failed', key.includes('/') ? key : 'an address', err); // never an address's hash
           out.failed += 1;
+          return;
         }
       }
     });

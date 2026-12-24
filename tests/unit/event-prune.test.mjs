@@ -284,6 +284,8 @@ test('a day whose totals can\'t be saved keeps its rows, however often it is tri
       assert.equal(read.clean_up.last_run_finished, false);
       assert.deepEqual(read.clean_up.days_waiting, [dayOf(2)]);
       assert.equal(read.days[0].rows, rows.length, '/admin counts it from its rows');
+      const since = blobs.rows('events').filter((row) => !row.received.startsWith(dayOf(2)));
+      assert.deepEqual([read.total.from, read.total.rows], [since[0].received.slice(0, 10), since.length], 'and not in the all-days total: later days have gone');
     }
   }
   blobs.breaks = null;
@@ -298,6 +300,41 @@ test('a day whose totals can\'t be saved keeps its rows, however often it is tri
   const lost = (opts) => { const s = deaf.getStore(opts); return opts.name !== TOTALS_STORE ? s : { ...s, async setJSON() {} }; };
   assert.deepEqual((await cleanUp({ getStore: lost, now: () => night(N), logger: quiet })).days_waiting, [dayOf(2), dayOf(3), dayOf(92)]);
   assert.deepEqual(deaf.dump('events'), before);
+});
+
+test('one row that never answers, read or deleted, costs its own day the night, and no other day', async () => {
+  // the library tries a call that fails for 25 seconds, so to a run of 30 it is one that never answers
+  const never = (blobs, op, key) => (options) => {
+    const s = blobs.getStore(options);
+    return { ...s, [op]: (k, ...more) => (k === key ? new Promise(() => {}) : s[op](k, ...more)) };
+  };
+  const night94 = (blobs, op, key) => cleanUp({ getStore: never(blobs, op, key), now: () => night(N), callMs: 20, logger: quiet });
+
+  const unread = await dueNight();
+  for (const i of [90, 91]) await unread.getStore({ name: TOTALS_STORE }).delete(dayOf(i));
+  unread.stores.get('summaries').clear();
+  let out = await night94(unread, 'get', keysOf(unread, 'events').find((key) => key.startsWith(dayOf(90))));
+  assert.deepEqual([out.finished, out.days_waiting], [false, [dayOf(90)]]);
+  assert.deepEqual(keysOf(unread, TOTALS_STORE), [...[2, 3, 4, 5, 91, 92].map(dayOf), REPORT_KEY], 'the days after it are saved');
+  assert.equal(keysOf(unread, 'events')[0].slice(0, 10), dayOf(4), 'and the days that were due have gone');
+
+  const undeleted = await dueNight();
+  const [first] = keysOf(undeleted, 'events');
+  out = await night94(undeleted, 'delete', first);
+  assert.deepEqual([out.finished, out.days_waiting], [false, [dayOf(2)]]);
+  assert.deepEqual(keysOf(undeleted, 'events').filter((key) => key < dayOf(4)), [first], 'every other row of the two days went');
+  assert.ok(undeleted.dump(TOTALS_STORE)[dayOf(92)], 'and yesterday is saved');
+  assert.equal((await runAt(undeleted, night(N, HOUR))).finished, true);
+});
+
+test('a run that was stopped says so, and not that it deleted nothing and nothing waits', async () => {
+  const blobs = await dueNight();
+  let deleted = 0;
+  blobs.breaks = (c) => { deleted += c.op === 'delete'; return deleted > 3; };
+  await assert.rejects(runAt(blobs, night(N)));
+  blobs.breaks = null;
+  const { clean_up: said } = await admin(blobs, night(N, MINUTE));
+  assert.deepEqual([said.last_run, said.last_run_finished, said.last_run_rows_deleted, said.days_waiting], [new Date(night(N)).toISOString(), false, null, null]);
 });
 
 test('a day with an email row that can\'t be read isn\'t saved: its address may be nowhere else', async () => {
@@ -486,6 +523,16 @@ test('a run ends inside its 30 seconds, even when each call takes one and a half
   assert.ok(runs > 1, `${runs} runs`);
   for (const i of [N + 1, N + 2]) await runAt(blobs, night(i));
   assert.deepEqual(ran(blobs), ran(whole));
+});
+
+test('a read that fails when its time is over isn\'t tried again; before, once', async () => {
+  for (const [ms, tries] of [[5500, 1], [100, 2]]) {
+    let time = 0;
+    let calls = 0;
+    const store = { async get() { calls += 1; time += ms; throw new Error('no answer'); } };
+    const { readRows } = mod.createReads({ getStore: () => store, now: () => time, logger: quiet });
+    assert.deepEqual([await readRows(store, ['2026-12-01/10/1-aaaaaaaa-tap'], 5000), calls], [{ rows: [], failed: 1, skipped: 0 }, tries]);
+  }
 });
 
 test('an hour with more rows than one read has time for is summed in steps, by /admin and the clean-up alike, and comes out as one sum would', async () => {

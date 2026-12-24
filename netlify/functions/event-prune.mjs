@@ -26,6 +26,7 @@ import {
 const BUDGET_MS = 22 * 1000;
 const RUN_MS = 40 * 1000; // no run lasts longer
 const MOST_DAYS = 3; // one is due a night; the others are for nights that were missed
+const CALL_MS = 5500; // no call but a list, which has many pages, is waited for longer: the library tries one that fails 5 times more, 5 seconds apart
 
 export default async function run() {
   console.log(`event-prune: ${JSON.stringify(await cleanUp())}`);
@@ -33,7 +34,12 @@ export default async function run() {
 
 export const config = { schedule: '@daily' };
 
-export async function cleanUp({ getStore = blobStore, now = Date.now, budgetMs = BUDGET_MS, logger = console } = {}) {
+export async function cleanUp({ getStore: from = blobStore, now = Date.now, budgetMs = BUDGET_MS, callMs = CALL_MS, logger = console } = {}) {
+  const getStore = (options) => {
+    const store = from(options);
+    const soon = (op) => (...args) => inTime(store[op](...args), callMs);
+    return { get: soon('get'), setJSON: soon('setJSON'), delete: soon('delete'), list: (...args) => store.list(...args) };
+  };
   const started = now();
   const deadline = started + budgetMs;
   const late = () => now() > deadline;
@@ -42,7 +48,7 @@ export async function cleanUp({ getStore = blobStore, now = Date.now, budgetMs =
   const saved = await savedTotals();
   if (saved.report && !saved.report.finished && started - Date.parse(saved.report.last_run) < RUN_MS) return saved.report; // another run is at it
   const report = { last_run: new Date(started).toISOString(), finished: false, rows_deleted: 0, days_waiting: [] };
-  await totals.setJSON(REPORT_KEY, report);
+  await totals.setJSON(REPORT_KEY, { ...report, rows_deleted: null, days_waiting: null }); // not known until it ends
 
   const state = (day) => saved.days.get(day)?.state; // "going" or "gone"; none before
   const going = [...saved.days.keys()].filter((day) => state(day) === 'going');
@@ -170,4 +176,12 @@ export async function cleanUp({ getStore = blobStore, now = Date.now, budgetMs =
     if (!isDeepStrictEqual(await totals.get(day, { type: 'json' }), JSON.parse(JSON.stringify(value)))) throw new Error('the totals read back otherwise');
     saved.days.set(day, value);
   }
+}
+
+// A call's answer, or an error when it takes longer than this: one row that fails every time costs its day a night, and
+// no other day.
+function inTime(call, ms) {
+  let timer;
+  const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error(`no answer in ${ms} ms`)), ms); });
+  return Promise.race([call, late]).finally(() => clearTimeout(timer));
 }
