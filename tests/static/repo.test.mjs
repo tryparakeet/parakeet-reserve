@@ -167,6 +167,20 @@ test('event-admin.mjs and beacon-admin.mjs are the same handlers at the reads\' 
   }
 });
 
+// Netlify's own local server finds a function by its address in capitals too, and nothing says that its limit does.
+test('an address in capitals or with a %-code is none of ours: 404, whatever is sent there', async () => {
+  for (const file of ['event.mjs', 'event-admin.mjs', 'beacon.mjs', 'beacon-admin.mjs']) {
+    const { default: handler, config } = await import(`../../netlify/functions/${file}`);
+    for (const path of [config.path.toUpperCase(), `${config.path.toUpperCase()}/`, config.path.replace('/a', '/A'), config.path.replace(/.$/, (c) => `%${c.charCodeAt(0).toString(16)}`)]) {
+      if (path === config.path) continue;
+      for (const method of ['POST', 'GET']) {
+        const res = await handler(new Request(`https://tryparakeet.app${path}`, { method, body: method === 'POST' ? '{}' : undefined }));
+        assert.equal(res.status, 404, `${method} ${path}`);
+      }
+    }
+  }
+});
+
 const beaconSrc = readFileSync(join(ROOT, 'netlify', 'functions', 'beacon.mjs'), 'utf8');
 const pruneSrc = readFileSync(join(ROOT, 'netlify', 'functions', 'beacon-prune.mjs'), 'utf8');
 

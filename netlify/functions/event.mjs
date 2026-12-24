@@ -89,6 +89,8 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
   async function handler(req) {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '');
+    // Netlify takes an address in capitals for the function's too, and its limit may not: none of ours has any.
+    if (/[A-Z%]/.test(path)) return json({ error: 'not found' }, 404);
     const isAdmin = req.method === 'GET' || path.endsWith('/admin');
     try {
       if (isAdmin) return await admin(req, url);
