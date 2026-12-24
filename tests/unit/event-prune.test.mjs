@@ -571,6 +571,8 @@ test('the same two nights through @netlify/blobs itself, against its own local s
   const blobs = await dueNight();
   const directory = mkdtempSync(join(tmpdir(), 'parakeet-blobs-'));
   const server = new BlobsServer({ directory, port: 0, token: 'local' });
+  // an hour's visitors are listed in the order their rows were read, and the server's answers come in any order
+  const sorted = (data) => JSON.parse(JSON.stringify(data), (_, value) => (Array.isArray(value) ? value.sort() : value));
   try {
     const url = `http://localhost:${(await server.start()).port}`;
     const getStore = (options) => libraryStore({ ...options, siteID: 'local', token: 'local', edgeURL: url, uncachedEdgeURL: url });
@@ -579,7 +581,7 @@ test('the same two nights through @netlify/blobs itself, against its own local s
     for (const [name] of blobs.stores) {
       const there = getStore({ name });
       const left = await Promise.all((await there.list()).blobs.map(async ({ key }) => [key, await there.get(key, { type: 'json' })]));
-      assert.deepEqual(Object.fromEntries(left.sort(([a], [b]) => (a < b ? -1 : 1))), blobs.dump(name), name);
+      assert.deepEqual(sorted(Object.fromEntries(left)), sorted(blobs.dump(name)), name);
     }
   } finally {
     await server.stop();
