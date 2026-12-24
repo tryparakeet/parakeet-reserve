@@ -12,8 +12,8 @@ import { DAY, HOUR } from '../helpers/http.mjs';
 
 const I = installId('receiver');
 const AT = '2026-10-25T11:59:00.000Z'; // a minute before T0, when the batches arrive
-const ROW_KEYS = ['at', 'build', 'install', 'name', 'props', 'received', 'version'];
-const BATCH_KEYS = ['build', 'install', 'notes', 'received', 'version'];
+const ROW_KEYS = ['at', 'build', 'install', 'name', 'phone', 'props', 'received', 'version'];
+const BATCH_KEYS = ['build', 'install', 'notes', 'phone', 'received', 'version'];
 
 // What the counter keeps of a note (SITE-18 §4.2): 16 hex of the SHA-256 of the build, its name, at and props.
 const hashOf = (n) => createHash('sha256').update(JSON.stringify(['release', n.name, n.at, n.props])).digest('hex').slice(0, 16);
@@ -43,7 +43,8 @@ const GOOD = {
   subscribed: { plan: 'monthly' },
   restored: { found: false },
   notifications: { allowed: true },
-  not_listed: { screen: 'store', pick: 'ralphs', zip3: '900' }
+  not_listed: { screen: 'store', pick: 'ralphs', zip3: '900' },
+  shared: { what: 'list', done: true }
 };
 
 async function stored(body, opts) {
@@ -67,7 +68,7 @@ test('the test set covers every note of BEACON.md §3', () => {
   assert.deepEqual(Object.keys(GOOD).sort(), Object.keys(NOTES).sort());
 });
 
-test('a good batch: 204, no body, no-store; one value for the batch, with the install, build, version, the time it arrived and each note\'s name, at and props', async () => {
+test('a good batch: 204, no body, no-store; one value for the batch, with the install, build, version, phone, the time it arrived and each note\'s name, at and props', async () => {
   const events = Object.entries(GOOD).map(([name, props]) => note(name, props, AT));
   const t = createBeaconTest();
   const res = await send(t.handler, batch(I, events, { version: '1.2.0' }));
@@ -83,6 +84,7 @@ test('a good batch: 204, no body, no-store; one value for the batch, with the in
     assert.equal(row.install, I);
     assert.equal(row.build, 'release');
     assert.equal(row.version, '1.2.0');
+    assert.equal(row.phone, 'iphone', 'a batch that names no phone is an iPhone\'s');
     assert.equal(row.at, AT);
     assert.equal(row.received, T0);
     assert.deepEqual(row.props, GOOD[row.name], `${row.name} keeps its props as sent`);
@@ -161,6 +163,35 @@ test('400 for an install that is not a lowercase UUID, a build that is not relea
   await turnedAway(null, 400, 'bad json', { raw: '[]' });
   await turnedAway(null, 400, 'bad json', { raw: 'null' });
   await turnedAway(null, 400, 'bad json', { raw: '' });
+});
+
+test('phone: iphone, android, or none, which is an iPhone; any other value is a 400 and nothing is stored', async () => {
+  const events = [note('open', { first: true }, AT), note('shared', { what: 'list', done: null }, AT)];
+  for (const [phone, kept] of [[undefined, 'iphone'], ['iphone', 'iphone'], ['android', 'android']]) {
+    for (const build of ['release', 'dev']) {
+      const t = await stored(batch(I, events, { phone, build }));
+      assert.equal(t.blobs.rows('app-events')[0].phone, kept);
+      assert.deepEqual(t.rows.map((r) => [r.phone, r.build, r.name]), [[kept, build, 'open'], [kept, build, 'shared']]);
+    }
+  }
+  for (const phone of ['', 'iPhone', 'Android', 'ipad', 'ios', ' android', null, 0, true, {}, ['android']]) {
+    await turnedAway(batch(I, events, { phone }), 400, 'bad phone');
+    await turnedAway(batch(I, events, { phone, build: 'dev' }), 400, 'bad phone');
+  }
+});
+
+test('a copy is known by the same rules on either phone, and when only the phone is new: the app updated between the two sends', async () => {
+  const events = [note('open', { first: true }, AT), note('shared', { what: 'recipe', done: true }, AT)];
+  for (const phones of [['android', 'android'], ['iphone', 'iphone'], [undefined, 'iphone']]) {
+    const t = createBeaconTest();
+    for (const phone of phones) await sendOk(t.handler, batch(I, events, { phone }));
+    assert.equal(noteRows(t.blobs).length, 2, phones.join(' then '));
+    assert.deepEqual(t.blobs.dump('app-caps'), { [`2026-10-25/${I}`]: { n: 2, last: events.map(hashOf) } }, 'the counter is the one main kept');
+    // two days on no counter is looked at, so it is stored again, as today
+    t.clock.set('2026-10-27T12:00:00.000Z');
+    await sendOk(t.handler, batch(I, events, { phone: phones[1] }));
+    assert.equal(noteRows(t.blobs).length, 4);
+  }
 });
 
 test('a dev batch is stored as dev; an empty batch is read and stores nothing; a version that is not one is kept empty', async () => {
@@ -337,6 +368,7 @@ test('not_listed is kept with a pick its screen takes, and a zip3 on a store not
   const NL = (props) => note('not_listed', props, AT);
   const kept = [
     NL({ screen: 'store', pick: 'ralphs', zip3: '900' }), // a store pick with a zip3
+    NL({ screen: 'store', pick: 'lidl', zip3: '221' }), // Lidl, one of our chains now, from the apps already out (SITE-20 §3)
     NL({ screen: 'store', pick: 'costco', zip3: null }), // a store pick with a null zip3
     NL({ screen: 'store', pick: 'other', zip3: '752' }), // other on each screen
     NL({ screen: 'skip', pick: 'other' }),
@@ -354,7 +386,7 @@ test('not_listed is kept with a pick its screen takes, and a zip3 on a store not
   const bad = [
     ['value:not_listed:screen', NL({ screen: 'diet', pick: 'other' })], // an unknown screen
     ['value:not_listed:pick', NL({ screen: 'appliance', pick: 'ralphs' })], // a store id on appliance
-    ['value:not_listed:pick', NL({ screen: 'store', pick: 'aldi', zip3: '752' })], // not a store of the list: one of our twelve
+    ['value:not_listed:pick', NL({ screen: 'store', pick: 'aldi', zip3: '752' })], // not a store of the list: one of our chains
     ['value:not_listed:pick', NL({ screen: 'store', pick: 'trader_joes_2', zip3: '752' })], // an unknown store id
     ['value:not_listed:pick', NL({ screen: 'appliance', pick: 'air_fryer' })], // an appliance not on the list
     ['prop:not_listed:zip3', NL({ screen: 'skip', pick: 'cilantro', zip3: '752' })], // a zip3 on a skip note
@@ -373,10 +405,42 @@ test('not_listed is kept with a pick its screen takes, and a zip3 on a store not
   }
 });
 
-test('a note at each of the eight new chains is kept, in all three notes that carry a chain; a chain not among the twelve is still dropped', async () => {
-  // the eight the app adds to its four (parakeet-app's ENGINE-14 §1; SITE-02), Albertsons in Publix's place (SITE-07)
-  const added = ['heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'albertsons'];
-  // not among the twelve: Safeway, Costco (left out, parakeet-app's docs/PRICES.md), two near misses of the ids, and
+test('shared is kept with a list or a recipe and a done of true, false or null; a missing, an extra or a wrong prop is dropped, and the same batch\'s other notes are kept', async () => {
+  // SITE-20 §1: the app writes it once a share sheet closes; done is null when the phone can't tell
+  const S = (props) => note('shared', props, AT);
+  const kept = ['list', 'recipe'].flatMap((what) => [true, false, null].map((done) => S({ what, done })));
+  const good = [...kept, note('open', { first: true }, AT)];
+  const t = createBeaconTest();
+  await sendOk(t.handler, batch(I, good));
+  assert.deepEqual(noteRows(t.blobs).map((r) => ({ name: r.name, at: r.at, props: r.props })), good, 'each kept with its props as sent');
+  assert.deepEqual(t.logs, [], 'nothing dropped');
+
+  const bad = [
+    ['missing:shared:what', S({ done: true })],
+    ['missing:shared:done', S({ what: 'list' })], // never read as null: the app says when it can't tell
+    ['missing:shared:what', S({})],
+    ['value:shared:what', S({ what: 'week', done: true })],
+    ['value:shared:what', S({ what: 'List', done: true })],
+    ['value:shared:what', S({ what: null, done: true })],
+    ['value:shared:done', S({ what: 'list', done: 'true' })],
+    ['value:shared:done', S({ what: 'recipe', done: 1 })],
+    ['prop:shared:to', S({ what: 'list', done: true, to: 'someone@example.com' })], // never who it went to
+    ['prop:shared:text', S({ what: 'list', done: true, text: 'milk, eggs' })], // never the text
+    ['prop:shared:dinner', S({ what: 'recipe', done: true, dinner: 'bean_chili' })]
+  ];
+  for (const [reason, n] of bad) {
+    const t2 = createBeaconTest();
+    await sendOk(t2.handler, batch(I, [n, ...good]));
+    assert.deepEqual(noteRows(t2.blobs).map((r) => ({ name: r.name, at: r.at, props: r.props })), good, `${reason}: the rest kept`);
+    assert.deepEqual(t2.logs, [['log', `beacon: kept ${good.length} of ${good.length + 1} (release); dropped ${JSON.stringify({ [reason]: 1 })}`]], JSON.stringify(n));
+  }
+});
+
+test('a note at each of the eight new chains and at Lidl is kept, in all three notes that carry a chain; a chain that isn\'t ours is still dropped', async () => {
+  // the eight the app adds to its four (parakeet-app's ENGINE-14 §1; SITE-02), Albertsons in Publix's place (SITE-07);
+  // and Lidl (SITE-20 §3)
+  const added = ['heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'albertsons', 'lidl'];
+  // not ours: Safeway, Costco (left out, parakeet-app's docs/PRICES.md), two near misses of the ids, and
   // Publix, which Albertsons replaced (SITE-07)
   const others = ['safeway', 'costco', 'HEB', 'whole_foods', 'publix'];
   const withChain = (chain) => [
@@ -391,7 +455,7 @@ test('a note at each of the eight new chains is kept, in all three notes that ca
   for (const name of ['onboarding_done', 'week_built', 'price_typed']) {
     assert.deepEqual(rows.filter((r) => r.name === name).map((r) => r.props.chain).sort(), [...added].sort(), name);
   }
-  assert.deepEqual(t.logs, [['log', 'beacon: kept 24 of 39 (release); dropped {"value:onboarding_done:chain":5,"value:price_typed:chain":5,"value:week_built:chain":5}']]);
+  assert.deepEqual(t.logs, [['log', 'beacon: kept 27 of 42 (release); dropped {"value:onboarding_done:chain":5,"value:price_typed:chain":5,"value:week_built:chain":5}']]);
 });
 
 test('open may leave first out; budget and zip3 may be null; nothing else is optional', async () => {

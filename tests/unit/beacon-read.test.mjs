@@ -11,9 +11,9 @@ import { MINUTE, HOUR, DAY } from '../helpers/http.mjs';
 const LAUNCH_AT = '2026-11-02T00:00:00-06:00'; // Mon Nov 2, 06:00 UTC
 const NOW = '2026-11-20T12:30:00.000Z';
 
-// The app's twelve chains, in its order (parakeet-app's ENGINE-14 §1; SITE-02), Albertsons in Publix's place (SITE-07):
-// installs_by_chain names each, 0 until an install has it. byChain() gives the twelve with the counts given.
-const CHAINS = ['walmart', 'kroger', 'target', 'aldi', 'heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'albertsons'];
+// The app's twelve chains, in its order (parakeet-app's ENGINE-14 §1; SITE-02), Albertsons in Publix's place (SITE-07), and
+// Lidl last (SITE-20 §3): installs_by_chain names each, 0 until an install has it. byChain() gives them all with the counts given.
+const CHAINS = ['walmart', 'kroger', 'target', 'aldi', 'heb', 'sprouts', 'wholefoods', 'traderjoes', 'meijer', 'wegmans', 'hyvee', 'albertsons', 'lidl'];
 const byChain = (counts = {}) => ({ ...Object.fromEntries(CHAINS.map((c) => [c, 0])), ...counts });
 
 // The leftovers' read (SITE-05 §2): days_from_first_day holds the 21 days from -14 to 6, each 0 until a week's last
@@ -32,6 +32,9 @@ const EMPTY_LEFTOVERS = {
 
 // What people don't see (SITE-09 §2): each screen's picks, and the stores' by state.
 const EMPTY_NOT_LISTED = { store: { picks: {}, by_state: {} }, skip: { picks: {} }, appliance: { picks: {} } };
+
+// The shares (SITE-20 §1): share sheets closed, a list's and a recipe's apart.
+const NO_SHARES = { times: 0, done: 0, unknown: 0, installs: 0 };
 
 const EMPTY_GROUP = {
   installs: 0,
@@ -53,7 +56,8 @@ const EMPTY_GROUP = {
     dinners: {}
   },
   leftovers: EMPTY_LEFTOVERS,
-  not_listed: EMPTY_NOT_LISTED
+  not_listed: EMPTY_NOT_LISTED,
+  shares: { list: NO_SHARES, recipe: NO_SHARES }
 };
 
 // One batch whose notes all carry `iso` as their at, arriving 5 minutes later.
@@ -101,13 +105,14 @@ test('the empty read, as Umyt sees it after the merge: every number zero, nothin
   assert.equal(res.headers.get('cache-control'), 'no-store');
   assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow');
   const out = await res.json();
-  assert.deepEqual(Object.keys(out), ['version', 'generated', 'launch_at', 'partial', 'pending', 'launch', 'before_launch', 'dev']);
+  assert.deepEqual(Object.keys(out), ['version', 'generated', 'launch_at', 'partial', 'pending', 'launch', 'before_launch', 'android', 'dev']);
   assert.equal(out.version, SUMMARY_VERSION);
   assert.equal(out.launch_at, null);
   assert.equal(out.partial, false);
   assert.deepEqual(out.pending, []);
   assert.deepEqual(out.launch, EMPTY_GROUP);
   assert.deepEqual(out.before_launch, EMPTY_GROUP);
+  assert.deepEqual(out.android, { launch: EMPTY_GROUP, before_launch: EMPTY_GROUP });
   assert.deepEqual(out.dev, { rows: 0, installs: 0, by_name: {} });
   const set = createBeaconTest({ env: { LAUNCH_AT } });
   assert.equal((await readJson(set.handler)).launch_at, '2026-11-02T06:00:00.000Z');
@@ -257,7 +262,7 @@ test('every number of BEACON.md §5 on the scripted launch', async () => {
   assert.equal(g.rows, Object.values(g.by_name).reduce((a, b) => a + b, 0));
 });
 
-test('installs by chain names the twelve in the app\'s order, each 0 until an install has it; an install at a new chain counts under it', async () => {
+test('installs by chain names the twelve in the app\'s order and Lidl last, each 0 until an install has it; an install at a new chain counts under it', async () => {
   const t = createBeaconTest({ env: { LAUNCH_AT } });
   const H = installId('at-heb'), J = installId('walmart-then-trader-joes');
   await sendAt(t, '2026-11-03T15:00:00.000Z', H, [openFirst, setup({ chain: 'heb' })]);
@@ -523,7 +528,7 @@ test('the leftovers are in before_launch while LAUNCH_AT is empty, as testers co
 });
 
 test('a kept version-1 summary holds no leftovers facts, so its day is summed again from its rows', async () => {
-  assert.equal(SUMMARY_VERSION, 3);
+  assert.equal(SUMMARY_VERSION, 4);
   const t = createBeaconTest({ env: { LAUNCH_AT } });
   await leftoversScenario(t);
   const first = await readJson(t.handler);
@@ -548,7 +553,7 @@ test('a kept version-1 summary holds no leftovers facts, so its day is summed ag
   assert.ok(t.blobs.log.some((l) => l.store === 'app-events' && l.op === 'get'), 'the rows are read again');
   assert.deepEqual({ ...again, generated: null }, { ...first, generated: null });
   assert.deepEqual(again.launch.leftovers, SCENARIO_LEFTOVERS);
-  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 3, 'kept again as version 3');
+  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 4, 'kept again as version 4');
 });
 
 test('leftovers facts merge in any order, and the same rows twice change nothing', () => {
@@ -623,7 +628,7 @@ test('what people don\'t see: installs per pick on each screen, each install onc
 });
 
 test('a kept summary from before not_listed holds none of its facts, and reads as none', () => {
-  assert.equal(SUMMARY_VERSION, 3);
+  assert.equal(SUMMARY_VERSION, 4);
   const I = installId('before-not-listed');
   const s = newSummary('2026-11-03', '15');
   addRow(s, { install: I, build: 'release', version: '1.0.0', name: 'open', at: '2026-11-03T15:00:00.000Z', props: { first: true }, received: '2026-11-03T15:05:00.000Z' });
@@ -769,7 +774,7 @@ test('the summaries version 2 kept are summed again from their rows, so the new 
   }
   assert.deepEqual(await said(t), first);
   assert.equal(first.launch.goals.paywall.free_week_started, 1);
-  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 3);
+  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 4);
 });
 
 test('the first read after the deploy, with 6,200 rows stored the old way: it may run out of time, and the next one finishes', async () => {
@@ -796,4 +801,153 @@ test('the first read after the deploy, with 6,200 rows stored the old way: it ma
   assert.equal(two.partial, false);
   assert.deepEqual(two.pending, []);
   assert.equal(two.launch.by_name.list_tick, 6200);
+});
+
+// SITE-20 §1: what was shared.
+const shared = (what, done) => ['shared', { what, done }];
+
+test('shares: a list\'s and a recipe\'s apart: sheets closed, sent, can\'t tell, and the installs with one that wasn\'t closed without; a copy counts once', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  const P = installId('shares-P'), Q = installId('shares-Q'), R = installId('shares-R'), D = installId('shares-dev');
+  await sendAt(t, '2026-11-03T15:00:00.000Z', P, [openFirst, shared('list', true), shared('recipe', false)]);
+  await sendAt(t, '2026-11-04T15:00:00.000Z', P, [shared('list', true)]);
+  await sendAt(t, '2026-11-05T15:00:00.000Z', P, [shared('list', false)]);
+  // the same batch days later, past the counters, so it is stored again
+  t.clock.set('2026-11-09T09:00:00.000Z');
+  await sendOk(t.handler, batch(P, [note(...shared('list', true), '2026-11-04T15:00:00.000Z')]));
+  await sendAt(t, '2026-11-03T16:00:00.000Z', Q, [openFirst, shared('list', null), shared('recipe', null)]);
+  await sendAt(t, '2026-11-03T17:00:00.000Z', R, [openFirst, shared('list', false)]); // closed without: no install
+  await sendAt(t, '2026-11-03T18:00:00.000Z', D, [shared('list', true)], { build: 'dev' });
+  t.clock.set(NOW);
+  const out = await readJson(t.handler);
+  assert.deepEqual(out.launch.shares, {
+    list: { times: 5, done: 2, unknown: 1, installs: 2 }, // P 3, Q 1, R 1
+    recipe: { times: 2, done: 0, unknown: 1, installs: 1 } // P closed it; Q's phone can't tell
+  });
+  assert.equal(out.launch.by_name.shared, 8, 'rows by name count the copy too');
+  assert.deepEqual(out.before_launch, EMPTY_GROUP);
+  assert.deepEqual(out.dev, { rows: 1, installs: 1, by_name: { shared: 1 } }, 'a dev share is only counted');
+});
+
+test('shares merge in any order, through a kept summary too, and the same rows twice change nothing', () => {
+  const row = (what, done, at) => ({ install: installId('shares-merge'), build: 'release', version: '1.0.0', name: 'shared', at, props: { what, done }, received: at });
+  const rows = [
+    row('list', true, '2026-11-03T10:00:00.000Z'), row('list', null, '2026-11-03T10:01:00.000Z'),
+    row('recipe', false, '2026-11-04T10:00:00.000Z'), row('recipe', true, '2026-11-04T10:00:00.000Z') // the same instant, two answers
+  ];
+  const sum = (list) => { const s = newSummary(); for (const r of list) addRow(s, r); return JSON.parse(JSON.stringify(s)); };
+  const read = (s) => finalizeRead(s, { launchAt: null, now: Date.parse(NOW) }).before_launch.shares;
+  const expected = { list: { times: 2, done: 1, unknown: 1, installs: 1 }, recipe: { times: 2, done: 1, unknown: 0, installs: 1 } };
+  assert.deepEqual(read(sum(rows)), expected);
+  assert.deepEqual(read(mergeSummary(sum(rows.slice(0, 1)), sum(rows.slice(1)))), expected);
+  assert.deepEqual(read(mergeSummary(sum(rows.slice(1)), sum(rows.slice(0, 1)))), expected);
+  assert.deepEqual(read(mergeSummary(sum(rows), sum([...rows].reverse()))), expected);
+});
+
+// SITE-20 §2: which kind of phone.
+test('the scripted launch from Android phones: the same numbers under android, and nothing in launch or before_launch', async () => {
+  for (const [LAUNCH, group] of [[LAUNCH_AT, 'launch'], ['', 'before_launch']]) {
+    for (const scenario of [launchScenario, leftoversScenario, notListedScenario]) {
+      const iphone = createBeaconTest({ env: { LAUNCH_AT: LAUNCH } });
+      await scenario(iphone);
+      // the same batches, each sent as an Android phone's
+      const android = createBeaconTest({ env: { LAUNCH_AT: LAUNCH } });
+      const { handler } = android;
+      await scenario({ ...android, handler: async (req, context) => handler(new Request(req, { method: 'POST', body: JSON.stringify({ ...await req.json(), phone: 'android' }) }), context) });
+      const i = await readJson(iphone.handler);
+      const a = await readJson(handler);
+      assert.ok(i[group].installs > 0);
+      assert.equal(JSON.stringify(a.android), JSON.stringify({ launch: i.launch, before_launch: i.before_launch }), `${scenario.name}, every key and its order`);
+      assert.deepEqual([a.launch, a.before_launch], [EMPTY_GROUP, EMPTY_GROUP]);
+      assert.deepEqual(i.android, { launch: EMPTY_GROUP, before_launch: EMPTY_GROUP });
+      assert.deepEqual(a.dev, i.dev, 'dev rows are only counted, whatever the phone');
+    }
+  }
+});
+
+test('iPhones and Android phones side by side: each install in its own phone\'s numbers alone, and iPhone\'s are what they are without the Android ones', async () => {
+  const made = async (withAndroid) => {
+    const t = createBeaconTest({ env: { LAUNCH_AT } });
+    if (withAndroid) {
+      await sendAt(t, '2026-10-30T10:00:00.000Z', installId('android-tester'), [openFirst, setup()], { phone: 'android' });
+      await sendAt(t, '2026-11-03T10:00:00.000Z', installId('android-A'), [openFirst, setup({ chain: 'aldi' }), week('2026-11-03', 'first', 41, { chain: 'aldi' }), shared('list', null)], { phone: 'android', version: '1.2.0' });
+      await sendAt(t, '2026-11-03T10:10:00.000Z', installId('android-dev'), [openFirst], { phone: 'android', build: 'dev' });
+    }
+    await sendAt(t, '2026-10-30T10:20:00.000Z', installId('iphone-tester'), [openFirst]); // no phone, as today
+    await sendAt(t, '2026-11-03T10:20:00.000Z', installId('iphone-A'), [openFirst, setup(), week('2026-11-03', 'first', 58), shared('list', true)], { phone: 'iphone' });
+    t.clock.set(NOW);
+    return readJson(t.handler);
+  };
+  const alone = await made(false);
+  const both = await made(true);
+  assert.deepEqual([both.launch, both.before_launch], [alone.launch, alone.before_launch]);
+  assert.equal(both.launch.installs, 1);
+  assert.equal(both.android.launch.installs, 1);
+  assert.equal(both.android.before_launch.installs, 1, 'LAUNCH_AT parts Android phones too');
+  assert.deepEqual(both.android.launch.goals.installs_by_chain, byChain({ aldi: 1 }));
+  assert.deepEqual(both.android.launch.installs_by_version, { '1.2.0': 1 });
+  assert.deepEqual(both.android.launch.shares, { list: { times: 1, done: 0, unknown: 1, installs: 1 }, recipe: NO_SHARES });
+  assert.deepEqual(both.dev, { rows: 1, installs: 1, by_name: { open: 1 } });
+});
+
+test('one hour with rows stored on their own, a batch from before SITE-20 and new ones: every one with no phone is an iPhone\'s', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  const received = '2026-11-05T15:05:00.000Z';
+  const notes = [note('open', { first: true }, '2026-11-05T15:00:00.000Z'), note('list_tick', { week: '2026-11-02' }, '2026-11-05T15:01:00.000Z')];
+  await storeOld(t.blobs, { install: installId('row'), build: 'release', version: '1.0.1', received, notes });
+  await t.blobs.getStore({ name: 'app-events' }).setJSON(`2026-11-05/15/${Date.parse(received)}-00000000000000ab-batch`, { install: installId('old-batch'), build: 'release', version: '1.1.1', received, notes });
+  for (const phone of [undefined, 'iphone', 'android']) await sendAt(t, '2026-11-05T15:10:00.000Z', installId(`new-${phone}`), [openFirst, ['list_tick', { week: '2026-11-02' }]], { phone });
+  const values = t.blobs.rows('app-events');
+  assert.deepEqual(values.map((v) => v.phone || 'none').sort(), ['android', 'iphone', 'iphone', 'none', 'none', 'none'], 'the two rows and the old batch hold none');
+  assert.deepEqual([...new Set(Object.keys(t.blobs.dump('app-events')).map((k) => k.slice(0, 13)))], ['2026-11-05/15']);
+  for (const now of ['2026-11-05T15:30:00.000Z', NOW, NOW]) { // the hour open, then closed, then from its kept summary
+    t.clock.set(now);
+    const out = await readJson(t.handler);
+    assert.deepEqual([out.launch.installs, out.launch.rows, out.android.launch.installs, out.android.launch.rows], [4, 8, 1, 2], now);
+  }
+});
+
+test('an install\'s phone is its latest note\'s: it is counted whole there, whatever order the days are summed in, and in no other', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  // an Android tester whose first build didn't say its phone, then one that does
+  const I = installId('found-out');
+  await sendAt(t, '2026-11-03T15:00:00.000Z', I, [openFirst, week('2026-11-03', 'first', 50)]);
+  t.clock.set(NOW);
+  const first = await readJson(t.handler);
+  assert.deepEqual([first.launch.installs, first.android.launch.installs], [1, 0]);
+  await sendAt(t, '2026-11-20T13:00:00.000Z', I, [['list_opened', { week: '2026-11-03' }]], { phone: 'android' });
+  // and an older note that arrives late, from the first build
+  t.clock.set('2026-11-20T14:00:00.000Z');
+  await sendOk(t.handler, batch(I, [note('list_tick', { week: '2026-11-03' }, '2026-11-04T10:00:00.000Z')]));
+  const second = await readJson(t.handler);
+  assert.deepEqual([second.launch, second.before_launch], [EMPTY_GROUP, EMPTY_GROUP]);
+  assert.equal(second.android.launch.installs, 1);
+  assert.equal(second.android.launch.rows, 4, 'its notes from before too');
+  const rows = noteRows(t.blobs);
+  const sum = (list) => { const s = newSummary(); for (const r of list) addRow(s, r); return JSON.parse(JSON.stringify(s)); };
+  const read = (s) => finalizeRead(s, { launchAt: Date.parse(LAUNCH_AT), now: Date.parse(NOW) });
+  const whole = read(sum(rows));
+  assert.equal(whole.android.launch.installs, 1);
+  for (let n = 1; n < rows.length; n++) {
+    assert.deepEqual(read(mergeSummary(sum(rows.slice(0, n)), sum(rows.slice(n)))), whole);
+    assert.deepEqual(read(mergeSummary(sum(rows.slice(n)), sum(rows.slice(0, n)))), whole);
+  }
+});
+
+// SITE-20 §3: Lidl, a chain and still a store people say they don't see.
+test('Lidl: installs at it count under it, on either phone; a pick of it in "Don\'t see yours?" still counts there', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  const L = installId('at-lidl'), M = installId('moves-to-lidl'), A = installId('lidl-android'), W = installId('wants-lidl');
+  await sendAt(t, '2026-11-03T15:00:00.000Z', L, [openFirst, setup({ chain: 'lidl' }), week('2026-11-03', 'first', 48.2, { chain: 'lidl' }), ['price_typed', { item: 'rice', chain: 'lidl' }]]);
+  await sendAt(t, '2026-11-03T15:00:00.000Z', M, [openFirst, setup({ chain: 'aldi' })]);
+  await sendAt(t, '2026-11-10T15:00:00.000Z', M, [week('2026-11-09', 'next', 50, { chain: 'lidl' })]);
+  await sendAt(t, '2026-11-03T15:00:00.000Z', A, [openFirst, setup({ chain: 'lidl' })], { phone: 'android' });
+  await sendAt(t, '2026-11-03T15:00:00.000Z', W, [openFirst, setup(), ['not_listed', { screen: 'store', pick: 'lidl', zip3: '221' }]]);
+  t.clock.set(NOW);
+  const out = await readJson(t.handler);
+  assert.deepEqual(out.launch.goals.installs_by_chain, byChain({ walmart: 1, lidl: 2 }));
+  assert.equal(out.launch.social_proof.groceries_planned_dollars, 98.2);
+  assert.equal(out.launch.social_proof.shelf_prices_checked, 1);
+  assert.deepEqual(out.launch.not_listed.store, { picks: { lidl: 1 }, by_state: { VA: { lidl: 1 } } });
+  assert.deepEqual(out.android.launch.goals.installs_by_chain, byChain({ lidl: 1 }));
 });

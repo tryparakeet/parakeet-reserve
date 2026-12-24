@@ -19,13 +19,14 @@ export function note(name, props, at) {
   return { name, at, props };
 }
 
-export function batch(install, events, { build = 'release', version = '1.0.0' } = {}) {
-  return { install, build, version, events };
+// A batch as the app sends it; without a `phone` it is one from before SITE-20, an iPhone's.
+export function batch(install, events, { build = 'release', version = '1.0.0', phone } = {}) {
+  return { install, build, version, ...(phone === undefined ? {} : { phone }), events };
 }
 
 // A handler wired to a memory store, an env with both keys, a frozen clock and a logger that keeps its lines.
-// `env` adds to or replaces the keys (an undefined value removes one).
-export function createBeaconTest({ t0 = T0, env = {}, blobs = createMemoryBlobs() } = {}) {
+// `env` adds to or replaces the keys (an undefined value removes one); `create` is another receiver's createHandler.
+export function createBeaconTest({ t0 = T0, env = {}, blobs = createMemoryBlobs(), create = createHandler } = {}) {
   const c = clock(t0);
   const logs = [];
   const logger = {
@@ -34,7 +35,7 @@ export function createBeaconTest({ t0 = T0, env = {}, blobs = createMemoryBlobs(
   };
   const fullEnv = { BEACON_KEY, ADMIN_KEY, ...env };
   for (const k of Object.keys(fullEnv)) if (fullEnv[k] === undefined) delete fullEnv[k];
-  const handler = createHandler({ getStore: blobs.getStore, env: fullEnv, now: c.now, logger });
+  const handler = create({ getStore: blobs.getStore, env: fullEnv, now: c.now, logger });
   return { handler, blobs, clock: c, logs, env: fullEnv };
 }
 
@@ -66,12 +67,13 @@ export function noteRows(blobs) {
   return blobs.rows('app-events').flatMap(rowsOf);
 }
 
-// Stores notes the way they were stored before SITE-18: each a blob of its own, key day/hour/<ms>-<16 hex>-<name>.
+// Stores notes the way they were stored before SITE-18: each a blob of its own, key day/hour/<ms>-<16 hex>-<name>, with
+// no phone.
 let storedOld = 0;
 export async function storeOld(blobs, value) {
   const store = blobs.getStore({ name: 'app-events' });
   const received = value.received;
-  for (const row of rowsOf(value)) {
+  for (const { phone, ...row } of rowsOf(value)) {
     const hex = (storedOld++).toString(16).padStart(16, '0');
     await store.setJSON(`${received.slice(0, 10)}/${received.slice(11, 13)}/${Date.parse(received)}-${hex}-${row.name}`, row);
   }
