@@ -27,7 +27,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { test, expect, TAGGED_QS, ROOT, frames, bbox, focusLineAt } from './fixtures.mjs';
+import { test, expect, TAGGED_QS, ROOT, frames, bbox, focusLineAt, sideways } from './fixtures.mjs';
 import { REAL_UAS, COMPUTER_UAS } from '../fixtures/user-agents.mjs';
 
 const PHONES = { iPhone: REAL_UAS.safari_ios, Android: REAL_UAS.chrome_android };
@@ -38,31 +38,6 @@ async function load(page) {
   await expect(page.locator('h1')).toHaveText('What’s for dinner this week?');
   await page.evaluate(() => { for (const a of document.getAnimations()) a.finish(); });
   await frames(page);
-}
-
-// Everything that would scroll the page sideways: the page wider than the window, a sideways scroll that
-// moves, and any box crossing the window's sides that nothing around it clips.
-function sideways(page) {
-  return page.evaluate(() => {
-    const de = document.documentElement;
-    const y = window.scrollY;
-    window.scrollTo(80, y);
-    const moved = window.scrollX;
-    window.scrollTo(0, y);
-    const out = [];
-    for (const el of document.querySelectorAll('body *')) {
-      if (!el.getClientRects().length) continue;
-      const r = el.getBoundingClientRect();
-      if (!r.width && !r.height) continue;
-      if (r.left >= -0.5 && r.right <= window.innerWidth + 0.5) continue;
-      let clipped = false;
-      for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
-        if (getComputedStyle(n).overflowX !== 'visible') { clipped = true; break; }
-      }
-      if (!clipped) out.push(`${el.tagName.toLowerCase()}.${el.classList[0] || ''} ${Math.round(r.left)}..${Math.round(r.right)}`);
-    }
-    return { width: de.scrollWidth - de.clientWidth, body: document.body.scrollWidth - de.clientWidth, inner: window.innerWidth - de.clientWidth, moved, out };
-  });
 }
 
 const phoneHeights = (page) => page.evaluate(() => [...document.querySelectorAll('.phone')]
@@ -937,7 +912,7 @@ for (const w of GIANT) {
 /* ---------- the footer's address: a 44 px target clear of the links' targets ---------- */
 
 // The address keeps today's markup; its target is 44 tall by technique (its ::after, from 8 px under its
-// last line up), and never overlaps Privacy's, Terms' or Support's 44 px targets under it, on any page,
+// last line up), and never overlaps the links' 44 px targets under it (SITE-24 added two), on any page,
 // with the address on one line or wrapped onto two (196 wide). The target's box is taken from the
 // address's own lines, so it holds whatever the font; the clearance is about 1 px, so 0.5 px is allowed.
 const FOOT_WINDOWS = [
@@ -952,7 +927,7 @@ for (const w of FOOT_WINDOWS) {
     test.use({ viewport: { width: w.width, height: w.height }, ...w.use });
 
     test('its target is 44 px tall and overlaps none of the links\' targets, on every page', async ({ page }) => {
-      for (const path of ['/', '/privacy', '/terms', '/support']) {
+      for (const path of ['/', '/privacy', '/terms', '/support', '/about', '/weeks', '/weeks/vegan']) {
         await page.goto(path);
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         if (path === '/') await expect(page.locator('.footer')).toHaveClass(/\bin\b/);
@@ -972,7 +947,7 @@ for (const w of FOOT_WINDOWS) {
         });
         expect(got.height, `${path}: the address's target is 44 tall`).toBe('44px');
         expect(got.offset, `${path}: from 8 px under its last line`).toBe('-8px');
-        expect(got.links.map((l) => l.name)).toEqual(['Privacy', 'Terms', 'Support']);
+        expect(got.links.map((l) => l.name)).toEqual(['Privacy', 'Terms', 'Support', 'Free weeks of dinners', 'About']);
         for (const l of got.links) {
           expect(l.height, `${path}: the ${l.name} link's target is 44 tall`).toBeCloseTo(44, 1);
           const across = l.left < got.target.right - 0.5 && l.right > got.target.left + 0.5;

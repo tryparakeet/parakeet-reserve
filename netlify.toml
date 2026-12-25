@@ -22,6 +22,13 @@
   status = 302
   force = true
 
+# What a list or a recipe shared from the app ends with (SITE-24 §6): what it opens can change here, with no new version.
+[[redirects]]
+  from = "/from"
+  to = "/?utm_source=share&utm_medium=app&utm_campaign=sent"
+  status = 302
+  force = true
+
 [[redirects]]
   from = "/privacy"
   to = "/privacy.html"
@@ -35,6 +42,46 @@
 [[redirects]]
   from = "/support"
   to = "/support.html"
+  status = 200
+
+[[redirects]]
+  from = "/about"
+  to = "/about.html"
+  status = 200
+
+[[redirects]]
+  from = "/weeks"
+  to = "/weeks.html"
+  status = 200
+
+[[redirects]]
+  from = "/weeks/seven-dinners"
+  to = "/weeks/seven-dinners.html"
+  status = 200
+
+[[redirects]]
+  from = "/weeks/no-meat"
+  to = "/weeks/no-meat.html"
+  status = 200
+
+[[redirects]]
+  from = "/weeks/vegan"
+  to = "/weeks/vegan.html"
+  status = 200
+
+[[redirects]]
+  from = "/weeks/lent"
+  to = "/weeks/lent.html"
+  status = 200
+
+[[redirects]]
+  from = "/weeks/dinner-tonight"
+  to = "/weeks/dinner-tonight.html"
+  status = 200
+
+[[redirects]]
+  from = "/weeks/potatoes-usa"
+  to = "/weeks/potatoes-usa.html"
   status = 200
 
 [[headers]]

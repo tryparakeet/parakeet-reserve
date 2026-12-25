@@ -1,8 +1,9 @@
-// public/: what ships. No vh units (svh only), no external URL but Support's one link to Apple, nothing
+// public/: what ships. No vh units (svh only), no external URL but the links a visitor follows, nothing
 // inline, no Netlify Forms; the page's ids, every data-tap value of BUTTONS but play, the one script and
 // the one stylesheet, the viewport flags, the pictures, the exact copy; every page's footer; the legal
-// pages' promises; Privacy's part about the app; Support's words; robots.txt; app.js's endpoint, cookie name
-// and transport.
+// pages' promises; Privacy's part about the app; Support's words; About's questions, the brief's fourteen lines
+// and the pages its other facts stand on; robots.txt; app.js's endpoint, cookie name and transport. The free
+// weeks have a file of their own, weeks-pages.test.mjs.
 
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
@@ -11,6 +12,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve, extname, relative } from 'node:path';
 import { BUTTONS } from '../../netlify/functions/event.mjs';
+import { aboutPage } from '../../scripts/about-page.mjs';
+import { piecesOf } from '../../scripts/page-frame.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PUBLIC = join(ROOT, 'public');
@@ -35,6 +38,7 @@ const index = read('index.html');
 const privacy = read('privacy.html');
 const terms = read('terms.html');
 const support = read('support.html');
+const about = read('about.html');
 const css = read('styles.css');
 const app = read('app.js');
 
@@ -58,7 +62,12 @@ const REVENUECAT_LINK = '<a href="https://www.revenuecat.com/dpa">its data proce
 // vocabulary, schema.org, once.
 const OWN_URL = /https:\/\/tryparakeet\.app\/[^"\s<]*/g;
 const OWN_URL_TAGS = /<link rel="canonical" href="https:\/\/tryparakeet\.app\/[^"]*">|<meta property="og:url" content="https:\/\/tryparakeet\.app\/[^"]*">|<meta (?:property="og:image"|name="twitter:image") content="https:\/\/tryparakeet\.app\/media\/share-1200x630\.png">/g;
-const OWN_URL_FILES = ['index.html', 'privacy.html', 'terms.html', 'support.html', 'sitemap.xml', 'robots.txt'].map((n) => join(PUBLIC, n));
+// The free weeks (SITE-24): /weeks and each week under it, with the pages their dinners' names open.
+const DATA = JSON.parse(readFileSync(join(ROOT, 'data', 'weeks.json'), 'utf8'));
+const WEEKS = new Map([['weeks.html', []], ...DATA.pages
+  .map((page) => [join('weeks', `${page.slug}.html`), (page.dinners ?? page.nights).map((dinner) => dinner.url)])]
+  .map(([name, urls]) => [join(PUBLIC, name), urls]));
+const OWN_URL_FILES = [...['index.html', 'privacy.html', 'terms.html', 'support.html', 'about.html', 'sitemap.xml', 'robots.txt'].map((n) => join(PUBLIC, n)), ...WEEKS.keys()];
 const SCHEMA_CONTEXT = '"@context": "https://schema.org"';
 // The App Store page (SITE-16): Apple's badge in the white tile and the bar and the header's "Get it for iPhone"
 // link to it, in the same tab with nothing added, and the search graph names it twice (sameAs, installUrl)
@@ -88,6 +97,10 @@ const SOURCES = [
 // Under the chips (SITE-13 §2): a name on the row is no endorsement, for every group on it.
 const SOURCES_NOTE = '<p class="sources-note">Being listed here doesn’t mean a group endorses, recommends or approves of Parakeet.</p>';
 const sourceLink = ([name, url]) => `<li><a class="chip" href="${url}" target="_blank" rel="noopener">${name.replace(/&/g, '&amp;')}</a></li>`;
+// About's links off the site (SITE-24 §5): the App Store page, by the app's name there and by the store's, and the same
+// twelve groups, a line each.
+const ABOUT_APP_STORE = [`<a ${APP_STORE_HREF}>Parakeet: Budget Meal Planner</a>`, `<a ${APP_STORE_HREF}>App Store</a>`];
+const aboutLink = (source) => sourceLink(source).replace(' class="chip"', '');
 
 // Text as a visitor reads it: tags removed, entities decoded, whitespace collapsed.
 function textOf(html) {
@@ -105,9 +118,10 @@ function count(re, s) {
 }
 
 test('the public dir has the expected text files', () => {
-  for (const name of ['index.html', 'styles.css', 'app.js', 'privacy.html', 'terms.html', 'support.html', 'robots.txt', 'sitemap.xml', 'favicon.svg']) {
+  for (const name of ['index.html', 'styles.css', 'app.js', 'weeks.js', 'privacy.html', 'terms.html', 'support.html', 'about.html', 'robots.txt', 'sitemap.xml', 'favicon.svg']) {
     assert.ok(files.some((f) => f === join(PUBLIC, name)), `public/${name} exists`);
   }
+  for (const page of WEEKS.keys()) assert.ok(files.includes(page), `${rel(page)} exists`);
 });
 
 test('no vh, dvh or lvh unit anywhere in public/ (svh only)', () => {
@@ -117,7 +131,7 @@ test('no vh, dvh or lvh unit anywhere in public/ (svh only)', () => {
   }
 });
 
-test('no external URL in public/ but the App Store page on the home (SITE-16), the one link to Apple on Support, the one to Apple\'s license on Terms (SITE-12 §1.3), the one to RevenueCat\'s data processing terms on Privacy (SITE-11 §1.4, SITE-12), the twelve recipe sources on the home, and the site\'s own address where search engines read it (SITE-14): no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
+test('no external URL in public/ but the App Store page on the home (SITE-16), the one link to Apple on Support, the one to Apple\'s license on Terms (SITE-12 §1.3), the one to RevenueCat\'s data processing terms on Privacy (SITE-11 §1.4, SITE-12), the twelve recipe sources on the home and on About, each dinner\'s page on its free week (SITE-24), and the site\'s own address where search engines read it (SITE-14): no http(s)://, no protocol-relative URL, no @import, url(https) or data: in CSS', () => {
   for (const f of textFiles) {
     let src = readFileSync(f, 'utf8');
     if (extname(f) === '.svg' || extname(f) === '.html' || extname(f) === '.xml') src = src.replace(/\sxmlns(:[a-z]+)?="[^"]*"/g, '');
@@ -135,6 +149,11 @@ test('no external URL in public/ but the App Store page on the home (SITE-16), t
     if (f === join(PUBLIC, 'terms.html')) src = src.replace(EULA_LINK, '');   // the first one only
     if (f === join(PUBLIC, 'privacy.html')) src = src.replace(REVENUECAT_LINK, '');   // the first one only
     if (f === join(PUBLIC, 'index.html')) for (const source of SOURCES) src = src.replace(sourceLink(source), '');   // once each
+    if (f === join(PUBLIC, 'about.html')) for (const link of [...ABOUT_APP_STORE, ...SOURCES.map(aboutLink)]) src = src.replace(link, '');   // once each
+    if (WEEKS.has(f)) {
+      src = src.replace(APP_STORE_HREF, '').replace(SCHEMA_CONTEXT, '');   // Apple's badge and the vocabulary, once each
+      for (const url of WEEKS.get(f)) src = src.replace(`<a href="${url}" target="_blank" rel="noopener">`, '').replace(`"url": "${url}"`, '');   // each dinner's name and its line for search engines
+    }
     assert.doesNotMatch(src, /https?:\/\//, `${rel(f)} has an http(s) URL`);
     assert.doesNotMatch(src, /(src|href|action|poster|content)=["']\/\//i, `${rel(f)} has a protocol-relative URL`);
     assert.doesNotMatch(src, /url\(\s*["']?\/\//i, `${rel(f)} has a protocol-relative url()`);
@@ -157,11 +176,11 @@ test('no http(s) URL inside the binary files of public/ either: the media and th
   }
 });
 
-test('nothing inline and no Netlify Forms in any html (but the home\'s one JSON-LD block, data the browser never runs; SITE-14)', () => {
+test('nothing inline and no Netlify Forms in any html (but one JSON-LD block, data the browser never runs, on the home (SITE-14) and on each free week (SITE-24))', () => {
   for (const f of textFiles.filter((x) => extname(x) === '.html')) {
     let src = readFileSync(f, 'utf8');
-    if (f === join(PUBLIC, 'index.html')) {
-      assert.equal(count(JSON_LD, src), 1, 'the home has one JSON-LD block');
+    if (f === join(PUBLIC, 'index.html') || WEEKS.has(f)) {
+      assert.equal(count(JSON_LD, src), 1, `${rel(f)} has one JSON-LD block`);
       src = src.replace(JSON_LD, '');
     }
     assert.doesNotMatch(src, /\sstyle\s*=/i, `${rel(f)} has an inline style attribute`);
@@ -329,10 +348,11 @@ test('index.html answer line: the two passing answers are aria-hidden, the last 
   assert.doesNotMatch(lines[2][1], /aria-hidden/);
 });
 
-// Every page's footer: the address, then Privacy, Terms and Support under one label. The old address is gone.
+// Every page's footer: the address, then Privacy, Terms, Support, the free weeks and About under one label (SITE-24 §7).
+// The old address is gone.
 function pageFooter(html, name) {
   assert.match(html, /<p class="foot-contact">Contact: <a href="mailto:support\.parakeet@gmail\.com">support\.parakeet@gmail\.com<\/a><\/p>/, `${name}: the contact line`);
-  assert.match(html, /<nav class="foot-links" aria-label="Support and legal"><a href="\/privacy">Privacy<\/a><a href="\/terms">Terms<\/a><a href="\/support">Support<\/a><\/nav>/, `${name}: Privacy, Terms, then Support, labelled "Support and legal"`);
+  assert.match(html, /<nav class="foot-links" aria-label="More pages"><a href="\/privacy">Privacy<\/a><a href="\/terms">Terms<\/a><a href="\/support">Support<\/a><a href="\/weeks">Free weeks of dinners<\/a><a href="\/about">About<\/a><\/nav>/, `${name}: Privacy, Terms, Support, the free weeks, then About, labelled "More pages"`);
   assert.ok(!html.includes('app.parakeet@'), `${name}: the old address is gone`);
 }
 
@@ -367,6 +387,8 @@ test('index.html copy, verbatim', () => {
     'Privacy',
     'Terms',
     'Support',
+    'Free weeks of dinners',
+    'About',
     '© 2026 Parakeet.',
     'Where should we send it?',
     'That didn’t send. Check your connection and try again.',
@@ -433,11 +455,12 @@ test('index.html copy, verbatim', () => {
   assert.equal(count(/\bRestline\b/g, index) + count(/\brestline\b/g, index), 0);
 });
 
-// The home's header and footer on Privacy, Terms and Support (SITE-04 §6.1, P-393, P-1440): the cream browser
+// The home's header and footer on Privacy, Terms, Support and About (SITE-04 §6.1, P-393, P-1440): the cream browser
 // bar, the home's two symbols, the home's icon beside the wordmark as one link home named Parakeet (no Reserve),
 // the page's own words, then the home's footer, the same markup with no rise-in, all in the home's column. No
-// script: nothing moves and nothing is counted on these pages.
-function legalHeader(html, name) {
+// script: nothing moves and nothing is counted on these pages. About alone (SITE-24 §5) has the home's script and
+// email step, for its link to the list for Android, so its visits and taps count as the home's do.
+function legalHeader(html, name, { emailStep = false } = {}) {
   assert.match(html, /<meta name="theme-color" content="#FBF6EC">/i, `${name}: theme-color is cream, as on every page (SITE-04 §6.1)`);
   const defs = (s) => /<svg class="defs"[\s\S]*?<\/svg>/.exec(s)[0];
   assert.equal(defs(html), defs(index), `${name}: the home's bird and wordmark symbols`);
@@ -446,11 +469,17 @@ function legalHeader(html, name) {
   const icon = /<img class="logo-icon" [^>]*>/.exec(index)[0];
   const header = '<header class="top">\n  <a class="logo-link" href="/">' + icon + '<svg class="logo-word" role="img" aria-label="Parakeet" focusable="false"><use href="#pk-word"/></svg></a>\n</header>\n<main class="legal-main';
   assert.ok(html.includes('<div class="page">\n' + header), `${name}: the home's icon and wordmark, one link home, at the top of the home's column`);
-  assert.doesNotMatch(html, /data-tap|<button\b/, `${name}: no Reserve`);
+  if (!emailStep) assert.doesNotMatch(html, /data-tap|<button\b/, `${name}: no Reserve`);
   const footer = (s) => /<footer class="footer"[^>]*>[\s\S]*?<\/footer>/.exec(s)[0];
   assert.equal(footer(html), footer(index).replace(' data-reveal', ''), `${name}: the home's footer, the same markup, with no rise-in`);
-  assert.match(html, /<\/footer>\n<\/div>\n<\/body>/, `${name}: the footer closes the column`);
-  assert.doesNotMatch(html, /<script\b/i, `${name}: no script`);
+  if (emailStep) {
+    const sheet = (s) => /<div class="sheet-root" id="sheet" hidden>[\s\S]*?\n<\/div>/.exec(s)[0];
+    assert.ok(html.includes(`</footer>\n</div>\n\n${sheet(index)}\n</body>`), `${name}: the footer closes the column, and the home's email step follows it`);
+    assert.deepEqual(html.match(/<script\b[^>]*>/gi), ['<script src="/app.js" defer>'], `${name}: the site's one script`);
+  } else {
+    assert.match(html, /<\/footer>\n<\/div>\n<\/body>/, `${name}: the footer closes the column`);
+    assert.doesNotMatch(html, /<script\b/i, `${name}: no script`);
+  }
 }
 
 test('privacy.html: the cookie, the retention, never shared or sold, deletion, the address, the row contents; no launch email', () => {
@@ -659,6 +688,74 @@ test('support.html: word for word (the address, five questions and their answers
   assert.match(css, /\.legal-main h2 \+ p \{ margin-top: 6px; \}/, 'each answer sits close under its question');
   legalHeader(support, 'support');
   pageFooter(support, 'support');
+});
+
+// About (SITE-24 §5), made by scripts/make-pages.mjs: each fact under a question a person asks, the answer in the first sentence
+// under it. The lines marked with the brief's number are its own words; the rest is held to the pages it stands on.
+const aboutStores = [.../<div class="stores"[\s\S]*?<ul class="chips">([\s\S]*?)<\/ul>/.exec(index)[1].matchAll(/<li class="chip">([^<]+)<\/li>/g)].map((m) => m[1]);
+const ABOUT = [
+  ['What is Parakeet?', 'Parakeet: Budget Meal Planner is an iPhone app that plans a week of dinners for your grocery budget, at the store you pick, and adds up one grocery list before you shop.'],   // 1
+  ['Are there other apps called Parakeet?', 'Other apps and products are called Parakeet too. This one is the meal planner, on the App Store as Parakeet: Budget Meal Planner.'],   // 2
+  ['Who is it for?', 'Parakeet is for people in the United States who want to know what dinner costs before they shop.'],
+  ['Where can I get it?', 'Parakeet has been on the App Store since December 20, 2026, for iPhone, in the United States.'],
+  ['Is it on Android?', 'Parakeet isn’t on Android yet.', 'Email me when it’s on Android'],   // 12
+  ['What does it cost?', 'Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. Parakeet needs a plan. Billing is through Apple.'],
+  ['Can it plan around my grocery budget?', 'You set what you want to spend for the week, from $40 to $200, or ask for the cheapest week.'],   // 3
+  ['How many people does it plan for?', 'It plans dinners for one to six people, on the nights you pick, from one to seven a week. It plans dinners, not breakfast or lunch.'],   // 4
+  ['Does it have my store?', `Parakeet estimates prices at ${aboutStores.slice(0, -1).join(', ')} and ${aboutStores.at(-1)}. It isn’t connected to any store, and it isn’t affiliated with or endorsed by any of them.`],
+  ['Can it order my groceries?', 'Parakeet doesn’t order groceries or fill a store’s cart, and it doesn’t show sales, coupons or live prices.'],   // 5
+  ['How accurate are the prices?', 'Every price is an estimate of the regular shelf price at your store’s chain, for the whole pack you’d actually buy, and never a sale price. It says “est.” beside it until you type what you paid. At some stores we read a few prices and estimate the rest. Your total at the register may come out a little different.'],
+  ['Does it remember what I paid?', 'When you type what you paid, Parakeet remembers that price for that item at that store. It stays on your iPhone.'],   // 7
+  ['How does the grocery list work?', 'Your list counts whole packs, the way the store sells them, and adds up the total before you shop. Totals don’t include tax.'],   // 6
+  ['Does it help me waste less food?', 'The dinners share ingredients, so one pack feeds more than one dinner. My Kitchen shows what’s left after you cook and how long each food keeps. It doesn’t plan next week from what’s left.'],   // 8
+  ['Can it plan around a diet or an allergy?', 'A week can be vegetarian, vegan or pescatarian. Pick an allergy, and dinners with that food are left out. Brands may differ, so still read the labels.',   // 9
+    'The allergies you can pick are dairy, eggs, gluten, peanuts, tree nuts, soy, sesame, shellfish and fish. Allergic to something else? We can’t leave it out, so read each recipe’s ingredients and swap any dinner that has it.'],
+  ['How many dinners does it have?', `Parakeet has ${DATA.live.dinners} dinners. Each recipe shows who published it.`],   // 10
+  ['Where do the recipes come from?', 'The recipes come from food and health groups. Most link to the original. None will be made by AI. These are some of the groups.', ...SOURCES.map(([name]) => name), 'Being listed here doesn’t mean a group endorses, recommends or approves of Parakeet.'],
+  ['Is it a chatbot?', 'There’s no chatbot in Parakeet. The app works out your week on your iPhone, from recipes their publishers wrote.'],   // 11
+  ['Does it have an account, ads or tracking?', 'There’s no account and no sign-in, there are no ads, and nothing is used to track you. Your notes, your lists and the prices you type stay on your iPhone. The app counts what people do in it, with no name, and our privacy page says what it counts.'],
+  ['Who makes Parakeet?', 'Parakeet is made by Umytjan Baynazarov.']   // 13
+];
+
+test('about.html: word for word, each fact under a person\'s question with its answer first, and the day it last changed at its foot', () => {
+  const main = /<main class="legal-main legal-questions">([\s\S]*?)<\/main>/.exec(about);
+  assert.ok(main, 'the main');
+  const day = /<p class="legal-sign-off">This page last changed on <time datetime="(\d{4}-\d\d-\d\d)">([^<]+)<\/time>\.<\/p>\s*$/.exec(main[1]);   // 14
+  assert.ok(day, 'the day, at the foot');
+  assert.equal(day[2], new Date(`${day[1]}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' }), 'one day, written twice');
+  const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  const blocks = [...main[1].slice(0, day.index).matchAll(/<(h1|h2|p|li|button)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], plain(m[2])]);
+  const [h1, ...rest] = blocks;
+  assert.deepEqual(h1, ['h1', 'About Parakeet']);
+  const questions = [];
+  for (const [tag, words] of rest) tag === 'h2' ? questions.push([words]) : questions.at(-1).push(words);
+  assert.deepEqual(questions, ABOUT);
+  assert.equal(plain(main[1]), [...blocks.map(([, words]) => words), `This page last changed on ${day[2]}.`].join(' '), 'and nothing else in the main');
+  for (const [question] of ABOUT) assert.match(question, /^[A-Z][^?]*\?$/, 'a question, by its mark');
+  assert.ok(about === aboutPage(DATA, index, piecesOf(index), day[1]), 'public/about.html: run node scripts/make-pages.mjs again');
+  legalHeader(about, 'about', { emailStep: true });
+  pageFooter(about, 'about');
+});
+
+test('about.html: every other fact stands on another page already, and its links are the App Store\'s, the twelve groups\' and our own', () => {
+  const answer = (question) => ABOUT.find(([q]) => q === question)[1];
+  const stands = (words, page, name) => { for (const sentence of words) assert.ok(textOf(page).includes(sentence), `${name}: ${sentence}`); };
+  assert.equal(aboutStores.length, 12, 'the home\'s twelve stores');
+  stands(answer('What does it cost?').match(/[^.]+(?:\.\d\d[^.]*)?\./g).map((s) => s.trim()), terms, 'the plans, as Terms says them');
+  stands(['At some stores we read a few prices and estimate the rest. Your total at the register may come out a little different.', 'for the whole pack you’d actually buy', 'The recipes come from food and health groups', 'None will be made by AI.'], index, 'as the home says it');
+  stands(['Every price is an estimate of the regular shelf price', 'There’s no account and no sign-in', 'Your notes, your lists and the prices you type stay on your iPhone.'], support, 'as Support says it');
+  stands(['isn’t affiliated with or endorsed by any'], terms, 'the stores, as Terms says it');
+  assert.ok(index.includes(SOURCES_NOTE) && about.includes(SOURCES_NOTE.replace(' class="sources-note"', '')), 'the line under the groups, as the home has it');
+  const main = /<main[\s\S]*<\/main>/.exec(about)[0];
+  assert.deepEqual(main.match(/<a [^>]*>[^<]*<\/a>/g), [...ABOUT_APP_STORE, ...SOURCES.map((s) => aboutLink(s).replace(/<\/?li>/g, '')), '<a href="/privacy">our privacy page</a>']);
+  assert.equal(count(/<button /g, main), 1, 'one button: the email step for Android');
+  assert.ok(main.includes('<button class="alt" type="button" data-tap="android">Email me when it’s on Android</button>'));
+});
+
+test('about.html: "AI" once, in the promise; and it never says "only", "the first" or "nobody else"', () => {
+  assert.equal(count(/\bAI\b/g, textOf(about)), 1, '"AI" once');
+  assert.doesNotMatch(textOf(about), /\bonly\b|\bthe first\b|\b(nobody|no one) else\b|\bno other\b|\bunique\w*|\bunlike\b/i);
+  assert.doesNotMatch(about, /'[^"]*<\/(p|h1|h2|li|button)>/, 'no straight apostrophe: the page uses ’');
 });
 
 test('styles.css: the legal pages\' words in P-393\'s and P-1440\'s sizes, a 680 column on a computer, the header not sticky there', () => {

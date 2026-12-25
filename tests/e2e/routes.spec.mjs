@@ -1,10 +1,10 @@
-// The site's routes as the harness reproduces the toml: /go (302 with the exact Location, and the landing
-// counted under sources.typed.content.endcard), /privacy, /terms, /support, /robots.txt, /sitemap.xml, the CSP header on
-// /, /privacy and /support, traversal rejected, 404.
+// The site's routes as the harness reproduces the toml: /go and /from (302 with the exact Location, and the landing
+// counted under its own source), /privacy, /terms, /support, /about, the free weeks, /robots.txt, /sitemap.xml, the CSP
+// header on the pages, traversal rejected, 404.
 
 import { readFileSync } from 'node:fs';
 import { test, expect, TYPED_LOCATION, waitForRows } from './fixtures.mjs';
-import { parseHeaderRules, TOML_PATH } from '../helpers/harness.mjs';
+import { parseHeaderRules, FROM_LOCATION, REWRITTEN, TOML_PATH } from '../helpers/harness.mjs';
 
 const CSP = parseHeaderRules(readFileSync(TOML_PATH, 'utf8')).find((r) => r.for === '/*').values['Content-Security-Policy'];
 
@@ -30,6 +30,33 @@ test('page.goto(/go) lands with the typed tags and is counted under sources.type
   expect(out.total.sources.typed.content.endcard.uniques).toBe(1);
   expect(out.total.sources.tiktok).toBeUndefined();
   expect(out.total.blended.uniques).toBe(1);
+});
+
+// SITE-24 §6: what's shared from the app ends with this address, whichever phone opens it.
+test('/from is a 302 to the home with the app\'s own tags, exactly, and the visit is counted under sources.share', async ({ page, request, harness }) => {
+  for (const path of ['/from', '/from?x=1', '/from/']) {
+    const res = await request.get(path, { maxRedirects: 0 });
+    expect(res.status(), path).toBe(302);
+    expect(res.headers().location, path).toBe('/?utm_source=share&utm_medium=app&utm_campaign=sent');
+    expect(res.headers().location, path).toBe(FROM_LOCATION);
+  }
+  await page.goto('/from');
+  await expect(page.locator('h1')).toHaveText('What’s for dinner this week?');
+  const [pv] = await waitForRows(harness.blobs, { event: 'pageview' });
+  expect([pv.utm_source, pv.utm_medium, pv.utm_campaign]).toEqual(['share', 'app', 'sent']);
+});
+
+test('/about and each free week serve their pages, with or without a slash at the end, and /weeks/anything-else doesn\'t', async ({ request }) => {
+  expect(REWRITTEN.filter((path) => path.startsWith('/weeks'))).toHaveLength(7);
+  for (const path of ['/about', ...REWRITTEN.filter((p) => p.startsWith('/weeks'))]) {
+    for (const address of [path, `${path}/`]) {
+      const res = await request.get(address);
+      expect(res.status(), address).toBe(200);
+      expect(res.headers()['content-type'], address).toContain('text/html');
+      expect(await res.text(), address).toContain(`<link rel="canonical" href="https://tryparakeet.app${path}">`);
+    }
+  }
+  expect((await request.get('/weeks/nope')).status()).toBe(404);
 });
 
 test('/privacy, /terms and /support serve their pages; /robots.txt keeps the crawlers off /admin and /api/ and names the sitemap; /sitemap.xml serves', async ({ request }) => {
@@ -67,9 +94,9 @@ test('/privacy, /terms and /support serve their pages; /robots.txt keeps the cra
   expect(await sitemap.text()).toContain('<loc>https://tryparakeet.app/</loc>');
 });
 
-test('the CSP header is on /, /privacy and /support, is the toml\'s, and connect-src is self', async ({ request }) => {
+test('the CSP header is on every page, is the toml\'s, and connect-src is self', async ({ request }) => {
   expect(CSP).toBeTruthy();
-  for (const path of ['/', '/privacy', '/support']) {
+  for (const path of ['/', ...REWRITTEN]) {
     const res = await request.get(path);
     expect(res.status(), path).toBe(200);
     const h = res.headers();

@@ -1,0 +1,290 @@
+// The free weeks: /weeks and each week under it (parakeet-app, docs/SITE-24-THE-FREE-WEEKS.md). Every number, dinner and food
+// on them comes from data/weeks.json, which scripts/weeks-pick.mjs writes; the words around them are the brief's (§4 and
+// "The report, read"), but for the few it has none for, each marked below as ours. scripts/make-pages.mjs writes the pages,
+// and tests/static/weeks-pages.test.mjs holds the committed ones to what this makes.
+
+import { ORIGIN, html, lines, monthDay, page } from './page-frame.mjs';
+
+/**
+ * The groups' own weeks, out of /weeks, the sitemap and search until each group has seen its own (the brief, §1). The README's
+ * "The free weeks and About" says how to open one.
+ */
+export const NOT_SEEN_YET = ['dinner-tonight', 'potatoes-usa'];
+
+// ——— The words —————————————————————————————————————————————————————————————————————————————————————————————————————————
+
+const inWords = (n) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n];
+const capital = (words) => words[0].toUpperCase() + words.slice(1);
+/** A title whose names stay whole where its lines turn. */
+const titleHtml = (title) => html(title).replace(/\b(?:Ash Wednesday|Dinner Tonight|Potatoes USA)\b/g, (name) => name.replace(' ', '&nbsp;'));
+
+const NO_SIGN_UP = 'Print it. There’s nothing to sign up for.';
+const ALLERGIES = 'Is somebody allergic? Read each recipe and each label yourself. This page can’t know your brands.';
+const MADE_BY = 'Made by Parakeet, an iPhone app that plans dinners like these for your store and your budget, and adds up the total before you shop.';
+/** Ours, over a week's dinners, on the screen and on paper: fish, meat and greens can't wait a week. */
+const IN_ORDER = 'Cook them in this order, starting the day you shop. The fresh food waits the least that way.';
+/** Ours: the printed page's foot, since that sentence is about an app nobody can tap on paper. */
+const PRINTED = 'Made by Parakeet, an iPhone app. Every recipe is linked at tryparakeet.app';
+const BELONG = 'The recipes belong to the groups named beside them. None of them made this page, and being named here doesn’t mean a group endorses, recommends or approves of Parakeet.';
+
+const ALL_WEEKS = {
+  title: 'Free weeks of dinners, each on one grocery list',
+  sentence: `Real recipes from groups you may know, and one list for the whole week. ${NO_SIGN_UP}`,
+};
+
+/** A group's own week: its name as people say it, less what the site adds after it ("Dinner Tonight, Texas A&M AgriLife"). */
+const ofOneGroup = (among) => ({
+  title: ({ group }) => `A week of dinners from ${group}, on one grocery list`,
+  sentence: ({ people }) => `For ${people} people.`,
+  opens: ({ group }) => `Every name opens the recipe on ${group}’s own site.`,
+  lookedThrough: ({ group }) => `dinners from ${group}`,
+  among,
+});
+
+/** Each week's words: its title, its sentence, which dinners were looked through, and what the pick kept apart among them. */
+const WEEKS = {
+  'seven-dinners': {
+    title: ({ dinners, groceries }) => `${capital(dinners)} dinners on ${groceries} groceries`,
+    sentence: ({ people }) => `A week for ${people} people. The dinners share what you buy, so the list stays short.`,
+    lookedThrough: () => 'dinners',
+    among: 'a meat or a base like rice or pasta',
+  },
+  'no-meat': {
+    title: ({ dinners }) => `${capital(dinners)} dinners with no meat or fish`,
+    sentence: ({ people, groceries }) => `A week for ${people} people, on ${groceries} groceries.`,
+    lookedThrough: () => 'dinners with no meat or fish',
+    among: 'a base like rice or pasta',
+  },
+  vegan: {
+    title: ({ dinners }) => `${capital(dinners)} vegan dinners`,
+    sentence: ({ people, groceries }) => `A week for ${people} people, on ${groceries} groceries.`,
+    lookedThrough: () => 'vegan dinners',
+    among: 'a base like rice or pasta',
+  },
+  lent: {
+    title: () => 'Dinners with no meat, for Ash Wednesday and the Fridays of Lent',
+    sentence: ({ people }) => `Some have fish or shrimp. Each has its own short list, for ${people} people.`,
+    lookedThrough: () => 'dinners with no meat',
+    among: 'a base like rice or pasta',
+  },
+  'dinner-tonight': ofOneGroup('a meat or a base like rice or pasta'),
+  'potatoes-usa': ofOneGroup('a meat'),
+};
+
+/**
+ * How a week was counted: the brief's sentences, with Lent's dinners each on a list of their own, then ours on what the pick
+ * kept to and on the times the app works out itself.
+ */
+function counted({ lookedThrough, groceries, nights }, words, facts) {
+  return [
+    `We looked through ${lookedThrough} ${words.lookedThrough(facts)} for the ${facts.dinners} with the shortest ${nights ? 'lists' : 'list'}.`,
+    nights
+      ? 'Salt, pepper, oil and spices aren’t on the lists. They’re named under each one, so you can see if you have them.'
+      : `Salt, pepper, oil and spices aren’t in the ${groceries}. They’re listed under it, so you can see if you have them.`,
+    `No more than two dinners share ${words.among}.`,
+    facts.estimated && 'Where a time says “of cooking”, the recipe gives none, so we estimated it from its steps.',
+  ].filter(Boolean).join(' ');
+}
+
+/**
+ * What to check besides, by the dinner's name: the brief's words, at the end of the line on how much to make. The app adds
+ * a note of its own to some recipes, and the page a link opens doesn't have it, so scripts/weeks-pick.mjs leaves those
+ * dinners out, but for the ones here, whose line says it.
+ */
+export const NOTED_HERE = {
+  'Sheet Pan Roasted Turkey and Herbed Potatoes': 'check that the turkey reaches 165°F before you eat it',
+};
+
+/** The parts of a recipe a person can make by eye. */
+const PARTS = [
+  [1 / 2, 'half'], [2 / 3, 'two thirds'], [3 / 4, 'three quarters'],
+  [4 / 3, 'a third more'], [3 / 2, 'half as much again'], [2, 'it twice'],
+];
+
+/**
+ * How much of a recipe to make, since the list buys for four and a recipe may serve three or eight: the number its own page
+ * gives, then the part to make. Where the app gives each person two of its servings, it says so. Nothing for a recipe that
+ * serves about four, a serving each. Ours.
+ */
+function howMuch({ name, feeds, servingsEach }, people) {
+  const part = people / feeds;
+  const about = (size, off) => Math.abs(part / size - 1) <= off;
+  const make = about(1, 0.15) ? null : PARTS.find(([size]) => about(size, 0.05))?.[1];
+  const servings = inWords(feeds * servingsEach);
+  if (make === undefined || !servings) throw new Error(`${name} feeds ${feeds}, and there are no words for what ${people} people need of it.`);
+  const check = NOTED_HERE[name];
+  if (check && (servingsEach > 1 || !make)) throw new Error(`${name}: there's no line for "${check}" to end.`);
+  if (servingsEach === 1) return make && `It serves ${servings}. For ${inWords(people)} people, make ${make}${check ? `, and ${check}` : ''}.`;
+  const each = `${inWords(servingsEach)} each`;
+  return `It makes ${servings} servings${make ? `. For ${each}, make ${make}.` : `, so ${each}.`}`;
+}
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** "Friday, February 12", with the two days people know by name, and the year on the first. */
+function dayWords(date, dates) {
+  if (date === dates[0]) return `Ash Wednesday, ${monthDay(date)}, ${date.slice(0, 4)}`;
+  return `${date === dates.at(-1) ? 'Good Friday' : DAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]}, ${monthDay(date)}`;
+}
+
+// ——— The pieces ————————————————————————————————————————————————————————————————————————————————————————————————————————
+
+const dinner = ({ much, ...d }) => lines([
+  `<a href="${html(d.url)}" target="_blank" rel="noopener">${html(d.name)}</a>`,
+  `        <p>${html(d.group)}</p>`,
+  `        <p>${html(d.time).replace(/(\d) /g, '$1&nbsp;')}</p>`,
+  much && `        <p>${much}</p>`,
+]);
+
+const food = ({ name, pack, says }) =>
+  `<li><label class="food"><input type="checkbox"><span class="food-name">${html(name)}</span> <span class="food-pack">${html(pack)}</span>${says ? ` <span class="food-says">${html(says)}</span>` : ''}</label></li>`;
+
+const groceries = (n) => `${n} ${n === 1 ? 'grocery' : 'groceries'}`;
+
+/** One list for the whole week: the dinners, then the foods by the app's sections, then what the number leaves out. */
+const weekBody = (week) => lines([
+  '  <div class="week">',
+  '    <section class="week-tile">',
+  '      <h2>Dinners</h2>',
+  `      <p class="week-order">${IN_ORDER}</p>`,
+  '      <ol class="week-rows">',
+  ...week.dinners.map((d) => `        <li>${dinner(d)}</li>`.replace('</p></li>', '</p>\n        </li>')),
+  '      </ol>',
+  '    </section>',
+  '    <section class="week-tile">',
+  `      <h2>${groceries(week.groceries)}</h2>`,
+  '      <div class="week-foods">',
+  ...week.list.map(({ section, foods }) => lines([
+    '        <section>',
+    `          <h3 class="label">${html(section)}</h3>`,
+    '          <ul>',
+    ...foods.map((f) => `            ${food(f)}`),
+    '          </ul>',
+    '        </section>',
+  ])),
+  '      </div>',
+  '    </section>',
+  '  </div>',
+  '  <section class="sources week-have">',
+  '    <h2 class="label">You may have these</h2>',
+  `    <ul class="chips">${week.mayHave.map((name) => `<li class="chip">${html(name)}</li>`).join('')}</ul>`,
+  '  </section>',
+]);
+
+/** A list for each date, as short as they are: in the app's order, with no section over two or three foods. */
+const nightsBody = ({ nights }) => lines([
+  '  <div class="week-nights">',
+  ...nights.map((night) => lines([
+    '    <section class="week-tile">',
+    `      <h2><time datetime="${night.date}">${dayWords(night.date, nights.map((n) => n.date))}</time></h2>`,
+    `      <div class="week-rows"><div>${dinner(night).replace(/\n {8}/g, '\n        ')}</div></div>`,
+    `      <h3 class="label week-groceries">${groceries(night.groceries)}</h3>`,
+    '      <ul class="week-foods">',
+    ...night.list.flatMap(({ foods }) => foods.map((f) => `        ${food(f)}`)),
+    '      </ul>',
+    night.mayHave.length > 0 && '      <h3 class="label">You may have these</h3>',
+    night.mayHave.length > 0 && `      <p class="week-have">${html(night.mayHave.join(', '))}</p>`,
+    '    </section>',
+  ])),
+  '  </div>',
+]);
+
+/** "Made by Parakeet", with Apple's badge, or Android's button on an Android phone. Nothing asks anyone else for an address. */
+const madeBy = (pieces, belong) => lines([
+  '  <section class="week-tile week-made" aria-label="Parakeet">',
+  `    <p>${MADE_BY}</p>`,
+  `    <div class="reserve-row for-reserve">${pieces.badge}</div>`,
+  `    ${pieces.android}`,
+  belong && `    <p class="week-belong">${BELONG}</p>`,
+  '  </section>',
+]);
+
+/** The names and links a page lists, for search engines. Never a recipe's own data: the recipes aren't ours. */
+const listed = (name, items) => JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name,
+  itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, url: item.url })),
+}, null, 2).replace(/</g, '\\u003c');
+
+/** The title, its sentence, what a name on the screen opens, and the Print button, which weeks.js shows where it works. */
+const top = ({ title, sentence, opens, print }) => lines([
+  '  <div class="week-top">',
+  `    <h1>${titleHtml(title)}.</h1>`,
+  `    <p>${html(sentence)}${opens ? ` <span class="week-opens">${html(opens)}</span>` : ''}</p>`,
+  print && '    <button class="btn" type="button" data-print hidden>Print</button>',
+  '  </div>',
+]);
+
+// ——— The pages —————————————————————————————————————————————————————————————————————————————————————————————————————————
+
+/** A page's own parts, as the frame takes them. */
+const framed = ({ title, items, body, ...rest }, pieces) => page({
+  ...rest,
+  title: `${title} — Parakeet`,
+  listed: listed(title, items),
+  body: 'legal weeks',
+  main: lines(['<main>', body, '</main>']),
+}, pieces);
+
+/** Every page, by its file's path under public/. */
+export function weeksPages(data, pieces) {
+  const people = inWords(data.people);
+  const files = {};
+  const open = [];
+  for (const picked of data.pages) {
+    const part = picked.dinners ? 'dinners' : 'nights';
+    const dinners = picked[part].map((d) => ({ ...d, much: howMuch(d, data.people) }));
+    const week = { ...picked, [part]: dinners };
+    const words = WEEKS[week.slug];
+    const facts = {
+      people,
+      dinners: inWords(dinners.length),
+      groceries: week.groceries,
+      estimated: dinners.some((d) => d.time.endsWith(' of cooking')),
+      group: dinners[0].group.split(',')[0],
+    };
+    const address = `/weeks/${week.slug}`;
+    const hidden = NOT_SEEN_YET.includes(week.slug);
+    const [title, sentence, opens] = [words.title(facts), words.sentence(facts), words.opens?.(facts)];
+    if (!hidden) open.push({ name: title, sentence, address, url: `${ORIGIN}${address}` });
+    files[`weeks/${week.slug}.html`] = framed({
+      address,
+      title,
+      description: [sentence, opens, NO_SIGN_UP].filter(Boolean).join(' '),
+      hidden,
+      items: dinners,
+      script: '/weeks.js',
+      body: lines([
+        top({ title, sentence, opens, print: true }),
+        week.nights ? nightsBody(week) : weekBody(week),
+        '  <div class="facts">',
+        '    <section class="fact week-counted">',
+        '      <h2 class="label">How it was counted</h2>',
+        `      <p>${html(counted(week, words, facts))}</p>`,
+        '    </section>',
+        '    <section class="fact">',
+        '      <h2 class="label">Allergies</h2>',
+        `      <p>${ALLERGIES}</p>`,
+        '    </section>',
+        '  </div>',
+        madeBy(pieces, true),
+        `  <p class="week-address">${PRINTED}${address}.</p>`,
+      ]),
+    }, pieces);
+  }
+  files['weeks.html'] = framed({
+    address: '/weeks',
+    title: ALL_WEEKS.title,
+    description: ALL_WEEKS.sentence,
+    items: open,
+    body: lines([
+      top(ALL_WEEKS),
+      '  <ul class="week-tile week-rows">',
+      ...open.map((week) => `    <li><a href="${week.address}">${titleHtml(week.name)}.</a>\n      <p>${html(week.sentence)}</p>\n    </li>`),
+      '  </ul>',
+      madeBy(pieces, false),
+    ]),
+  }, pieces);
+  return files;
+}

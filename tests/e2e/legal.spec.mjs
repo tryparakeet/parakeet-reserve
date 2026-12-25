@@ -1,4 +1,4 @@
-// Privacy, Terms and Support (P-393, P-1440): the header's icon and wordmark are one link home. Tabbed to,
+// Privacy, Terms, Support and About (P-393, P-1440): the header's icon and wordmark are one link home. Tabbed to,
 // it shows the site's whole focus ring (2 px ink, 2 px out), its top edge too, at the top of the page, and
 // its target stays 44 px or more, the icon centred in the header.
 
@@ -18,7 +18,7 @@ for (const w of WINDOWS) {
       ? { viewport: { width: w.width, height: w.height }, isMobile: false, hasTouch: false, userAgent: COMPUTER_UAS.safari_mac }
       : { viewport: { width: w.width, height: w.height } });
 
-    for (const path of ['/privacy', '/terms', '/support']) {
+    for (const path of ['/privacy', '/terms', '/support', '/about']) {
       test(`${path}: the link home shows its whole focus ring at the top of the page, its target 44 px or more`, async ({ page }) => {
         await page.goto(path);
         await page.keyboard.press('Tab');
