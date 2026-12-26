@@ -1560,8 +1560,9 @@ div.week-foods { margin-top: 12px; }
   color: var(--ink-70);
 }
 
-/* The printed page's foot */
-.week-address { display: none; }
+/* The printed page's foot, and its code */
+.week-address,
+.week-code { display: none; }
 
 /* ---------- The computer: 900 px wide and up (C-1440, C-page-1440; F-1024 and C-page-1024 narrowing) ----------
    Every number runs in a straight line from its 1024 board's value at 1024 wide to its 1440 board's at 1440:
@@ -2504,9 +2505,7 @@ div.week-foods { margin-top: 12px; }
   .weeks .week-have .chips,
   .weeks .week-have .chip,
   .weeks .week-nights .label,
-  .weeks .week-nights .week-have,
-  .weeks .week-made,
-  .weeks .week-belong { display: inline; }
+  .weeks .week-nights .week-have { display: inline; }
 
   .weeks .week-have .label,
   .weeks .week-nights .label { margin-right: 4px; }
@@ -2515,7 +2514,28 @@ div.week-foods { margin-top: 12px; }
   .weeks .chip:not(:last-child)::after { content: ", "; }
 
   .weeks .facts { margin: 6px 0; }
+  .weeks .week-made { margin-top: 0; }
   .weeks .week-address { display: block; margin-top: 6px; }
+
+  /* The code that opens the week's page, 0.8 inch with its white margin, at the right of the last lines, which leave it room.
+     Its words end level with a line that's short: the last but one, or Lent's last. */
+  .weeks main { position: relative; }
+
+  .weeks main > .week-have,
+  .weeks .facts,
+  .weeks .week-made,
+  .weeks .week-address { margin-right: 89px; }
+
+  .weeks .week-code {
+    display: block;
+    position: absolute;
+    right: 0;
+    bottom: 22px;
+  }
+
+  .weeks .week-nights ~ .week-code { bottom: 0; }
+  .weeks .week-code svg { display: block; width: 77px; height: 77px; margin-left: auto; }
+  .weeks .week-code p { margin: -3px 7px 0 0; font-weight: 600; white-space: nowrap; }
 
   .weeks .top,
   body.weeks .footer,   /* over the wide window's own rule, which WebKit still goes by on paper */

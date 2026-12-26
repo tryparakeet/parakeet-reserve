@@ -8,12 +8,14 @@
 // - with the script off each page is whole, less Print, which shows only where the browser can print;
 // - each week prints on one sheet of US Letter, an iPhone's too: the list in two halves with its boxes, the dinners' names and
 //   the page's address;
+// - the code on that sheet, on paper only, opens the same week, as a reader that isn't ours reads it back from the page;
 // - at the foot, Apple's badge on an iPhone and a computer, and the Android list on an Android phone;
 // - on About, the link to the Android list opens the email step on every device, and its App Store links are counted;
 // - the page behind the email step holds still, and the footer's links stand three over two, or five in a line.
 // The words, the numbers and the links are tests/static/weeks-pages.test.mjs's, and About's public.test.mjs's.
 
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test, expect, ROOT, APP_STORE, bbox, frames, sheetSettled, sideways, stopAppStore, waitForRows } from './fixtures.mjs';
 import { REAL_UAS, COMPUTER_UAS } from '../fixtures/user-agents.mjs';
@@ -22,13 +24,19 @@ const weeks = JSON.parse(readFileSync(join(ROOT, 'data', 'weeks.json'), 'utf8'))
 const WEEKS = weeks.map((week) => `/weeks/${week.slug}`);
 const PAGES = ['/weeks', ...WEEKS, '/about'];
 
+/** jsQR, which knows nothing of scripts/scan-code.mjs. */
+const READER = createRequire(import.meta.url).resolve('jsqr');
+
 const IPHONE = { userAgent: REAL_UAS.safari_ios };
 const ANDROID = { userAgent: REAL_UAS.chrome_android };
 const MAC = { isMobile: false, hasTouch: false, userAgent: COMPUTER_UAS.safari_mac };
 
-/** Words drawn over other words: each line of each text on the page against every other text's. */
+/** Words drawn over other words, or over the printed sheet's code or its white margin: each line of each text on the page against every other's. */
 const drawnOver = (page) => page.evaluate(() => {
-  const lines = [];
+  const lines = [...document.querySelectorAll('.week-code svg')].filter((code) => code.getClientRects().length > 0).map((code) => {
+    const { left, right, top, bottom } = code.getBoundingClientRect();
+    return { text: code, words: 'the code', left, right, top, bottom };
+  });
   const texts = document.createTreeWalker(document.querySelector('.page'), NodeFilter.SHOW_TEXT);
   for (let text = texts.nextNode(); text; text = texts.nextNode()) {
     if (!text.data.trim() || !text.parentElement.getClientRects().length) continue;
@@ -317,6 +325,32 @@ test.describe('printed', () => {
       if (week.dinners) expect(shown.words).toContain('Cook them in this order, starting the day you shop.');
       expect(shown.words, 'and not the foot the screen has').not.toContain('an iPhone app that plans dinners');
     });
+
+    test(`${path}: the code on the sheet, read back from its picture, opens this week, and a screen never shows it`, async ({ page, context }) => {
+      await page.goto(path);
+      const code = page.locator('.week-code');
+      await expect(code).toBeHidden();
+      await page.emulateMedia({ media: 'print' });
+      await page.setViewportSize({ width: 720, height: 914 });
+      await frames(page);
+      await expect(code).toHaveText('Scan for the recipes.');
+      const { width, height, right } = await bbox(code.locator('svg'));
+      expect([width, height].map((side) => (side / 96).toFixed(1)), '0.8 inch each way, with its white margin').toEqual(['0.8', '0.8']);
+      expect(right, 'at the sheet\'s right').toBe((await bbox(page.locator('main'))).right);
+
+      const sheet = await page.screenshot();
+      const reader = await context.newPage();
+      await reader.addScriptTag({ path: READER });
+      const read = await reader.evaluate(async (png) => {
+        const picture = new Image();
+        picture.src = `data:image/png;base64,${png}`;
+        await picture.decode();
+        const canvas = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
+        canvas.drawImage(picture, 0, 0);
+        return window.jsQR(canvas.getImageData(0, 0, picture.width, picture.height).data, picture.width, picture.height)?.data;
+      }, sheet.toString('base64'));
+      expect(read).toBe(`https://tryparakeet.app${path}?utm_source=print&utm_campaign=${week.slug}`);
+    });
   }
 });
 
@@ -331,7 +365,7 @@ for (const w of [{ name: 'an iPhone at 393x852', width: 393, height: 852, use: I
         await page.goto(path);
         await fits(page, path);
         const hidden = await page.evaluate(() => [...document.querySelectorAll('main *, .footer *')]
-          .filter((el) => el instanceof HTMLElement && !el.closest('.for-android, .week-address, [data-print]'))
+          .filter((el) => el instanceof HTMLElement && !el.closest('.for-android, .week-code, .week-address, [data-print]'))
           .filter((el) => el.getClientRects().length === 0 || getComputedStyle(el).visibility !== 'visible' || getComputedStyle(el).opacity !== '1')
           .map((el) => `${el.tagName} ${el.className} ${el.textContent.trim().slice(0, 40)}`));
         expect(hidden, `${path}: nothing else is hidden`).toEqual([]);

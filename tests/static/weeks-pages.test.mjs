@@ -91,6 +91,7 @@ test('each week, word for word: its title and sentence, its dinners, its list, w
       ANDROID,
       'The recipes belong to the groups named beside them. None of them made this page, and being named here doesn’t mean a group endorses, recommends or approves of Parakeet.',
       `Made by Parakeet, an iPhone app. Every recipe is linked at tryparakeet.app/weeks/${slug}.`,
+      'Scan for the recipes.',
     ].join(' '), slug);
   }
 });

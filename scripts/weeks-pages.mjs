@@ -4,6 +4,7 @@
 // and tests/static/weeks-pages.test.mjs holds the committed ones to what this makes.
 
 import { ORIGIN, html, lines, monthDay, page } from './page-frame.mjs';
+import { scanCodeSvg } from './scan-code.mjs';
 
 /**
  * The groups' own weeks, out of /weeks, the sitemap and search until each group has seen its own (the brief, §1). The README's
@@ -25,6 +26,8 @@ const MADE_BY = 'Made by Parakeet, an iPhone app that plans dinners like these f
 const IN_ORDER = 'Cook them in this order, starting the day you shop. The fresh food waits the least that way.';
 /** Ours: the printed page's foot, since that sentence is about an app nobody can tap on paper. */
 const PRINTED = 'Made by Parakeet, an iPhone app. Every recipe is linked at tryparakeet.app';
+/** The brief's, beside the printed sheet's code (SITE-25 §1). */
+const SCAN = 'Scan for the recipes.';
 const BELONG = 'The recipes belong to the groups named beside them. None of them made this page, and being named here doesn’t mean a group endorses, recommends or approves of Parakeet.';
 
 const ALL_WEEKS = {
@@ -224,6 +227,18 @@ const madeBy = (pieces, belong) => lines([
   '  </section>',
 ]);
 
+/**
+ * The printed sheet's foot: the page's address, and at the right of the last lines the code that opens this same week, where the
+ * recipes are. Never the App Store's: these are free pages and not an ad. A scan is counted apart, by its source.
+ */
+const sheetFoot = (address, slug) => lines([
+  `  <p class="week-address">${PRINTED}${address}.</p>`,
+  '  <div class="week-code">',
+  `    ${scanCodeSvg(`${ORIGIN}${address}?utm_source=print&utm_campaign=${slug}`)}`,
+  `    <p>${SCAN}</p>`,
+  '  </div>',
+]);
+
 /** The names and links a page lists, for search engines. Never a recipe's own data: the recipes aren't ours. */
 const listed = (name, items) => JSON.stringify({
   '@context': 'https://schema.org',
@@ -294,7 +309,7 @@ export function weeksPages(data, pieces) {
         '    </section>',
         '  </div>',
         madeBy(pieces, true),
-        `  <p class="week-address">${PRINTED}${address}.</p>`,
+        sheetFoot(address, week.slug),
       ]),
     }, pieces);
   }
