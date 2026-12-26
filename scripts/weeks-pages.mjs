@@ -247,12 +247,17 @@ const listed = (name, items) => JSON.stringify({
   itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, url: item.url })),
 }, null, 2).replace(/</g, '\\u003c');
 
-/** The title, its sentence, what a name on the screen opens, and the Print button, which weeks.js shows where it works. */
-const top = ({ title, sentence, opens, print }) => lines([
+/** The title, its sentence, what a name on the screen opens, and a week's two buttons, which weeks.js shows where they work. */
+const top = ({ title, sentence, opens, buttons }) => lines([
   '  <div class="week-top">',
   `    <h1>${titleHtml(title)}.</h1>`,
   `    <p>${html(sentence)}${opens ? ` <span class="week-opens">${html(opens)}</span>` : ''}</p>`,
-  print && '    <button class="btn" type="button" data-print hidden>Print</button>',
+  buttons && lines([
+    '    <div class="week-do">',
+    '      <button class="btn" type="button" data-print hidden>Print</button>',
+    '      <button class="alt" type="button" data-send aria-live="polite" hidden>Send this list</button>',
+    '    </div>',
+  ]),
   '  </div>',
 ]);
 
@@ -296,7 +301,7 @@ export function weeksPages(data, pieces) {
       items: dinners,
       script: '/weeks.js',
       body: lines([
-        top({ title, sentence, opens, print: true }),
+        top({ title, sentence, opens, buttons: true }),
         week.nights ? nightsBody(week) : weekBody(week),
         '  <div class="facts">',
         '    <section class="fact week-counted">',

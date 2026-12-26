@@ -1385,9 +1385,10 @@ body.legal .footer {
   text-wrap: pretty;
 }
 
-/* weeks.js shows it, where the browser can print */
-.week-top .btn { margin-top: 20px; }
-.week-top .btn[hidden] { display: none; }
+/* Print, and "Send this list" under it: weeks.js shows each where it works */
+.week-do .btn { margin-top: 20px; }
+.week-do .alt { margin: 4px auto 0; }
+.week-do [hidden] { display: none; }
 
 .week-tile {
   margin: 16px 12px 0;
@@ -2134,7 +2135,7 @@ div.week-foods { margin-top: 12px; }
     line-height: var(--fact-lh);
   }
 
-  /* The free weeks: the title and its line with the Print button across from them, the dinners over their list, or
+  /* The free weeks: the title and its line with the two buttons across from them, the dinners over their list, or
      beside it from 1200 wide, where both fit, then what you may have, the two facts and Parakeet's own tile. The list
      takes two even columns: a section may go on in the second, two foods or more on each side. Lent's dates stand two by
      two. Lines of words keep to the home's own widths. */
@@ -2159,12 +2160,25 @@ div.week-foods { margin-top: 12px; }
     max-width: var(--lede-w);
   }
 
-  .week-top .btn {
+  /* The second button's words end level with the line's. Its longest, once the list is copied, reach left into the gap: the
+     column stays as wide as Print, so nothing moves. */
+  .week-do {
+    display: grid;
     grid-row: 1 / span 2;
     grid-column: 2;
+    justify-items: end;
+    margin-bottom: -12px;
+  }
+
+  .week-do .btn {
     width: auto;
     margin-top: 0;
     padding: 0 40px;
+  }
+
+  .week-do .alt {
+    margin: 0 0 0 -80px;
+    padding: 0 8px;
   }
 
   .week-tile {
@@ -2539,7 +2553,7 @@ div.week-foods { margin-top: 12px; }
 
   .weeks .top,
   body.weeks .footer,   /* over the wide window's own rule, which WebKit still goes by on paper */
-  .weeks .week-top .btn,
+  .weeks .week-do,
   .weeks .week-nights .week-groceries,
   .weeks .week-counted,
   .weeks .week-opens,

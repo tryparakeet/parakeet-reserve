@@ -75,7 +75,7 @@ test('each week, word for word: its title and sentence, its dinners, its list, w
       : ['Dinners', IN_ORDER, ...week.dinners.flatMap(dinnerWords), `${N} groceries`, ...week.list.flatMap((s) => [s.section, ...s.foods.flatMap(foodWords)]), 'You may have these', ...week.mayHave];
     assert.equal(textOf(mainOf(week.html)), [
       ...THE_WORDS[slug]({ N }),
-      'Print',
+      'Print Send this list',
       ...body,
       'How it was counted',
       `We looked through ${M} ${LOOKED_THROUGH[slug]} for the ${nights ? 'eight with the shortest lists' : 'seven with the shortest list'}.`,
