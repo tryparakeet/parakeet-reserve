@@ -16,6 +16,8 @@ const lent = page('lent');
 const allDinners = data.pages.flatMap((p) => p.dinners ?? p.nights);
 const allLists = [...weeks, ...lent.nights];
 const foodsOf = (list) => list.list.flatMap((section) => section.foods);
+/** What a vegan list holds none of, by the names the app gives its foods. */
+const FROM_ANIMALS = /cheese|monterey jack|burrata|half and half|alfredo|pesto|ranch|(?<!coconut )milk|(?<!peanut )butter$|\beggs?\b|mayonnaise|cream|yogurt|honey|fish|\bcod\b|tuna|clams|oyster sauce|shrimp|salmon|tilapia/i;
 /** How many of a week's dinners share each of what `of` gives. */
 const most = (dinners, of) => Math.max(0, ...[...new Set(dinners.flatMap(of))].map((one) => dinners.filter((d) => of(d).includes(one)).length));
 
@@ -128,7 +130,17 @@ test('each page holds only what its title says', () => {
     const lists = slug === 'lent' ? lent.nights : [page(slug)];
     for (const food of lists.flatMap(foodsOf)) assert.doesNotMatch(food.name, /chicken|beef|pork|turkey|ham\b|sausage|bacon/i, slug);
   }
-  for (const food of foodsOf(page('vegan'))) assert.doesNotMatch(food.name, /cheese|(?<!coconut )milk|(?<!peanut )butter$|\beggs?\b|cream|yogurt|honey|fish|shrimp|salmon|tilapia/i);
+  for (const food of foodsOf(page('vegan'))) assert.doesNotMatch(food.name, FROM_ANIMALS);
+});
+
+// parakeet-app's docs/SITE-26.
+test('Lent has no shrimp, fish on one date at most, and on Good Friday the shortest of its lists with no meat, fish, eggs or dairy', () => {
+  for (const food of lent.nights.flatMap(foodsOf)) assert.doesNotMatch(food.name, /shrimp/i);
+  assert.ok(lent.nights.filter((night) => night.diet === 'pescatarian').length <= 1);
+  const goodFriday = lent.nights.at(-1);
+  assert.equal(goodFriday.diet, 'vegan', goodFriday.name);
+  for (const food of foodsOf(goodFriday)) assert.doesNotMatch(food.name, FROM_ANIMALS);
+  for (const night of lent.nights.filter((one) => one.diet === 'vegan')) assert.ok(goodFriday.groceries <= night.groceries, night.name);
 });
 
 test('no two of Lent\'s dates in a row share a base', () => {

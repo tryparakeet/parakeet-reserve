@@ -1,9 +1,10 @@
 // The free weeks' two searches (scripts/weeks-search.mjs). fewestFoods against the slow way that can't be wrong: every set of
-// dinners, one by one, in small made-up pools, the same ones on every run. freshFirst on foods whose best order is plain.
+// dinners, one by one, in small made-up pools, the same ones on every run. freshFirst on foods whose best order is plain. And
+// ordersOf, which Lent's dates take the first good order from.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fewestFoods, freshFirst } from '../../scripts/weeks-search.mjs';
+import { fewestFoods, freshFirst, ordersOf } from '../../scripts/weeks-search.mjs';
 
 /** Numbers from 0 to 1 that look random and are the same every time. */
 function numbers(seed) {
@@ -73,4 +74,8 @@ test('the order: meat and fish before the rest when not all can be cooked in tim
   assert.deepEqual(freshFirst(4, [food(0, [2, 3])]), [2, 3, 0, 1]);
   // After the fish, greens in time and a carton open too long, not the other way around.
   assert.deepEqual(freshFirst(3, [food(0, [0], true), opened(0, 1), food(1, [2])]), [0, 2, 1]);
+});
+
+test('every order of a list once, going by the list\'s own', () => {
+  assert.deepEqual([...ordersOf(['a', 'b', 'c'])].map((order) => order.join('')), ['abc', 'acb', 'bac', 'bca', 'cab', 'cba']);
 });

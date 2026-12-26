@@ -60,7 +60,8 @@ export function fewestFoods(dinners, size) {
   return { foods: sets.length > 0 ? foods : null, sets: sets.map((set) => set.map((d) => d.dinner)) };
 }
 
-function* ordersOf(list) {
+/** Every order of a list, going by its own: 1 2 3, then 1 3 2, 2 1 3, 2 3 1, 3 1 2 and 3 2 1. */
+export function* ordersOf(list) {
   if (list.length === 0) yield [];
   for (const [i, first] of list.entries()) for (const rest of ordersOf(list.toSpliced(i, 1))) yield [first, ...rest];
 }
