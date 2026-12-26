@@ -19,10 +19,10 @@ netlify/functions/beacon-delete.mjs the page that deletes one person's counts, b
 netlify/functions/beacon-prune.mjs  deletes the beacon's rows and summaries once 2 years old, daily (scheduled, no route)
 netlify/functions/event-prune.mjs   saves each day's totals and deletes the website's visits once 90 days old, daily (scheduled, no route; SITE-22)
 netlify/functions/zip3-states.json  the ZIP3-to-state table the beacon's read uses, from USPS's prefix ranges
-public/                             index.html, styles.css, app.js, privacy.html, terms.html, support.html, robots.txt, sitemap.xml, icons, media/; and made by scripts/make-pages.mjs, never typed: about.html, weeks.html, weeks/ (weeks.js is their Print button)
+public/                             index.html, styles.css, app.js, privacy.html, terms.html, support.html, robots.txt, sitemap.xml, icons, media/; and made by scripts/make-pages.mjs, never typed: about.html, weeks.html, weeks/ (weeks.js is their two buttons)
 data/weeks.json                     the free weeks' dinners and lists, written by scripts/weeks-pick.mjs (SITE-24)
 netlify.toml                        rewrites (/admin/app/delete → beacon-delete; /go and /from → 302; /privacy, /terms, /support, /about, /weeks and each week), headers (CSP); the other functions' addresses are in their own files
-scripts/                            serve.mjs (local harness), make-site-images.sh, make-placeholder-media.sh, make-test-clip.sh, make-icons.mjs; for the free weeks and About: weeks-pick.mjs (with weeks-app, weeks-groups and weeks-search), make-pages.mjs (with page-frame, weeks-pages and about-page) and weeks-links.mjs
+scripts/                            serve.mjs (local harness), make-site-images.sh, make-placeholder-media.sh, make-test-clip.sh, make-icons.mjs; for the free weeks and About: weeks-pick.mjs (with weeks-app, weeks-groups and weeks-search), make-pages.mjs (with page-frame, weeks-pages, scan-code and about-page), make-pictures.mjs (with weeks-pictures) and weeks-links.mjs
 tests/unit                          the functions and their summaries (node --test, no browser)
 tests/static                        netlify.toml, public/, repo checks (node --test)
 tests/e2e                           Playwright against the harness (tests/helpers/harness.mjs)
@@ -34,7 +34,7 @@ HOURS.md                            time spent
 ## Scripts
 
 ```sh
-npm ci                  # installs @netlify/blobs and playwright 1.56.1 (no browser download: never run `playwright install` here)
+npm ci                  # installs @netlify/blobs, playwright 1.56.1, jsqr and @fontsource/outfit (no browser download: never run `playwright install` here)
 npm test                # unit + static tests
 npm run test:e2e        # Playwright e2e in Chromium (iPhone viewport) against the local harness
 npm run check           # both
@@ -45,7 +45,7 @@ The e2e needs a Playwright Chromium matching 1.56.1 at `PLAYWRIGHT_BROWSERS_PATH
 
 ## Deploy
 
-Netlify site `tryparakeet` → `https://tryparakeet.netlify.app`, production branch `main`. `netlify.toml` sets `publish = "public"`, the functions dir, esbuild, Node 22 and `NPM_FLAGS = "--omit=dev"` (Playwright is never installed on Netlify). If the site name is taken, pick another and change `SITE_ORIGINS` in `netlify/functions/event.mjs` (one line); branch and deploy-preview URLs are allowed through `URL` / `DEPLOY_PRIME_URL` / `DEPLOY_URL`.
+Netlify site `tryparakeet` → `https://tryparakeet.netlify.app`, production branch `main`. `netlify.toml` sets `publish = "public"`, the functions dir, esbuild, Node 22 and `NPM_FLAGS = "--omit=dev"` (Playwright, jsQR and Outfit are never installed on Netlify). If the site name is taken, pick another and change `SITE_ORIGINS` in `netlify/functions/event.mjs` (one line); branch and deploy-preview URLs are allowed through `URL` / `DEPLOY_PRIME_URL` / `DEPLOY_URL`.
 
 The site's address is https://tryparakeet.app, its custom domain (SITE-14), and `public/sitemap.xml` lists the pages that search may show: `/`, `/privacy`, `/terms`, `/support`, `/about`, `/weeks` and its four open weeks.
 
@@ -87,6 +87,7 @@ Visits go once they are 90 days old, as the privacy page says (SITE-22 §3). `ev
 ```sh
 node scripts/weeks-pick.mjs ../parakeet-app   # picks the dinners and counts the groceries with the app's own code, from its branch january, into data/weeks.json
 node scripts/make-pages.mjs                   # writes public/weeks.html, public/weeks/ and public/about.html
+node scripts/make-pictures.mjs                # draws into public/media the picture a link to /weeks or to a week shows, in a browser
 node scripts/weeks-links.mjs                  # opens each dinner's link once and says which don't answer
 ```
 
@@ -94,10 +95,13 @@ node scripts/weeks-links.mjs                  # opens each dinner's link once an
 - A dinner is picked only when its link opens that dinner alone, on its group's own site, and the page there names no food the list lacks and says no other time or number of servings than ours. A dinner the app adds a note of its own to is out too, unless its line on our page says it (`NOTED_HERE` in `weeks-pages.mjs`). Of the weeks those make, the script takes the one with the fewest foods, then the one that leaves less over.
 - A week's dinners come in the order that keeps fresh food waiting the least, by the app's keeping times: meat and fish first, then the rest, then what's left in an opened pack. The page says to cook them in that order, so they stand in one column at every width and on paper.
 - Each week prints on one sheet of US Letter in every browser. Safari, and every browser on an iPhone, prints with WebKit, which prints CSS columns as one, lays a page out 630 px wide on an iPhone's paper, and keeps a wide window's rules on paper. So the list stands in two halves, the sheet asks for 720, and no wide rule may show on it. The browser tests run in Chrome: after a change to the print styles, or with a longer week, print the pages on a Mac too with `scripts/print-in-webkit.swift` (how is at its top).
+- The code on each printed sheet opens that week's page, where the recipes are. `scripts/scan-code.mjs` draws it as the page is made, so no page loads a library or asks another service for it. Its address says `utm_source=print`, so `/admin` counts the scans under the source `print`. A browser test reads each code back from a picture of the printed page with jsQR, a reader that isn't ours.
+- "Send this list" under Print is `public/weeks.js`. It reads the title, the foods and their packs from the page, or Lent's dates and dinners, hands them to the phone's share sheet, and ends with the page's address, whose `utm_source=sent` is a source of its own on `/admin`. Where the browser can't share it copies the same words. TikTok, Instagram, Facebook and Pinterest open a page in a browser of their own that can't be counted on to print: there, neither button shows, and one line in their place says to open the page in Safari or Chrome to print it.
+- A link to `/weeks` or to a week shows a picture of its own where it's sent: the title and the first of the list, from the same data (`weeksPictures` in `weeks-pages.mjs`). `/media` is kept for a year, so a picture's name ends with a mark of what's on it. A changed title or list makes `make-pages.mjs` name a new picture, and a static test fails until `make-pictures.mjs` has drawn it and taken the old one away. It needs a browser, as the e2e does.
 - `node scripts/weeks-pick.mjs ../parakeet-app --show` writes nothing. It prints what each dinner's page prints and what the list buys, to shop it as a person would, and why each of the other dinners can't be picked.
 - The day at About's foot changes by itself when the page's words do.
 - When a version of the app with other dinners or allergies goes live, put its commit in `LIVE` in `weeks-pick.mjs` and run `weeks-pick.mjs` and `make-pages.mjs`: About says its own. To leave the weeks as they are, name the commit in `data/weeks.json` after `../parakeet-app`.
-- Dinner Tonight's week and Potatoes USA's are out of `/weeks`, the sitemap and search until each group has seen its own. Once one has, take it off `NOT_SEEN_YET` in `weeks-pages.mjs` and in `tests/static/seo.test.mjs`, add its address to `public/sitemap.xml`, and run `make-pages.mjs`.
+- Dinner Tonight's week and Potatoes USA's are out of `/weeks`, the sitemap and search until each group has seen its own. Once one has, take it off `NOT_SEEN_YET` in `weeks-pages.mjs` and in `tests/static/seo.test.mjs`, add its address to `public/sitemap.xml`, above Lent's, and run `make-pages.mjs`.
 
 From January's version on, a list or a recipe somebody shares from the app ends with `/from`: a forward to the home, counted under the source `share`. What it opens can change in `netlify.toml` with no new version of the app.
 

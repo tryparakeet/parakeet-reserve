@@ -5,30 +5,41 @@
 //   dinner's whole row is its link;
 // - a week's dinners stand one under another, in the order to cook them, at every width and on paper;
 // - on a computer a list takes two even columns, and no section leaves one food alone in either;
-// - with the script off each page is whole, less Print, which shows only where the browser can print;
+// - "Send this list" hands the phone's share sheet the title, the list with its packs and the page's address, and a browser that
+//   can't share copies the same words;
+// - with the script off each page is whole, less Print and "Send this list", which show only where they work;
+// - inside TikTok, Instagram, Facebook and Pinterest one line stands in those two buttons' place and says how to print;
 // - each week prints on one sheet of US Letter, an iPhone's too: the list in two halves with its boxes, the dinners' names and
 //   the page's address;
+// - the code on that sheet, on paper only, opens the same week, as a reader that isn't ours reads it back from the page;
 // - at the foot, Apple's badge on an iPhone and a computer, and the Android list on an Android phone;
 // - on About, the link to the Android list opens the email step on every device, and its App Store links are counted;
 // - the page behind the email step holds still, and the footer's links stand three over two, or five in a line.
 // The words, the numbers and the links are tests/static/weeks-pages.test.mjs's, and About's public.test.mjs's.
 
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test, expect, ROOT, APP_STORE, bbox, frames, sheetSettled, sideways, stopAppStore, waitForRows } from './fixtures.mjs';
-import { REAL_UAS, COMPUTER_UAS } from '../fixtures/user-agents.mjs';
+import { REAL_UAS, COMPUTER_UAS, PINTEREST_UAS } from '../fixtures/user-agents.mjs';
 
 const weeks = JSON.parse(readFileSync(join(ROOT, 'data', 'weeks.json'), 'utf8')).pages;
 const WEEKS = weeks.map((week) => `/weeks/${week.slug}`);
 const PAGES = ['/weeks', ...WEEKS, '/about'];
 
+/** jsQR, which knows nothing of scripts/scan-code.mjs. */
+const READER = createRequire(import.meta.url).resolve('jsqr');
+
 const IPHONE = { userAgent: REAL_UAS.safari_ios };
 const ANDROID = { userAgent: REAL_UAS.chrome_android };
 const MAC = { isMobile: false, hasTouch: false, userAgent: COMPUTER_UAS.safari_mac };
 
-/** Words drawn over other words: each line of each text on the page against every other text's. */
+/** Words drawn over other words, or over the printed sheet's code or its white margin: each line of each text on the page against every other's. */
 const drawnOver = (page) => page.evaluate(() => {
-  const lines = [];
+  const lines = [...document.querySelectorAll('.week-code svg')].filter((code) => code.getClientRects().length > 0).map((code) => {
+    const { left, right, top, bottom } = code.getBoundingClientRect();
+    return { text: code, words: 'the code', left, right, top, bottom };
+  });
   const texts = document.createTreeWalker(document.querySelector('.page'), NodeFilter.SHOW_TEXT);
   for (let text = texts.nextNode(); text; text = texts.nextNode()) {
     if (!text.data.trim() || !text.parentElement.getClientRects().length) continue;
@@ -217,10 +228,14 @@ test('a dinner\'s whole row is its link, one tab stop, and a food is named by it
 
 // ——— Print ———
 
+/** What stands in the buttons' place inside an app whose own browser can't be counted on to print. */
+const HOW_TO_PRINT = 'To print it, open this page in Safari or Chrome.';
+
 test('Print shows on each week and asks the browser to print once; /weeks and About have none', async ({ page }) => {
   await page.addInitScript(() => { window.asked = 0; window.print = () => { window.asked += 1; }; });
   for (const path of WEEKS) {
     await page.goto(path);
+    await expect(page.getByText(HOW_TO_PRINT)).toHaveCount(0);
     const button = page.getByRole('button', { name: 'Print', exact: true });
     await button.click();
     expect(await page.evaluate(() => window.asked), path).toBe(1);
@@ -232,17 +247,143 @@ test('Print shows on each week and asks the browser to print once; /weeks and Ab
   }
 });
 
-for (const [name, userAgent] of [['TikTok', REAL_UAS.tiktok_ios], ['TikTok on Android', REAL_UAS.tiktok_android], ['Instagram', REAL_UAS.instagram_ios], ['Facebook', REAL_UAS.facebook_ios]]) {
-  test.describe(`inside ${name}, whose browser can't print`, () => {
+test('the buttons\' room is kept from the start, so nothing under them moves when they show', async ({ page }) => {
+  for (const width of [320, 393, 900]) {
+    await page.setViewportSize({ width, height: 700 });
+    const tops = () => page.locator('.week-tile').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top + scrollY)));
+    await page.route('**/weeks.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+    await page.goto('/weeks/lent');
+    await expect(page.locator('.week-do button:visible')).toHaveCount(0);
+    const before = await tops();
+    await page.unroute('**/weeks.js');
+    await page.reload();
+    await expect(page.locator('.week-do button:visible')).toHaveCount(2);
+    expect(await tops(), `${width} wide`).toEqual(before);
+  }
+});
+
+for (const [name, userAgent] of [
+  ['TikTok', REAL_UAS.tiktok_ios],
+  ['TikTok on Android', REAL_UAS.tiktok_android],
+  ['Instagram', REAL_UAS.instagram_ios],
+  ['Facebook', REAL_UAS.facebook_ios],
+  ['Pinterest', PINTEREST_UAS.ios],
+  ['Pinterest on Android', PINTEREST_UAS.android],
+]) {
+  test.describe(`inside ${name}`, () => {
     test.use({ userAgent });
 
-    test('there is no Print button', async ({ page }) => {
-      await page.goto('/weeks/lent');
-      await expect(page.locator('h1')).toBeVisible();
-      await expect(page.locator('[data-print]')).toBeHidden();
+    test('no Print button and no "Send this list": one line in their place says how to print, on every week', async ({ page }) => {
+      for (const path of WEEKS) {
+        await page.goto(path);
+        await expect(page.locator('.week-top button'), path).toHaveCount(0);
+        const line = page.getByText(HOW_TO_PRINT, { exact: true });
+        await expect(line, path).toBeVisible();
+        for (const width of [320, 393, 1180]) {
+          await page.setViewportSize({ width, height: 700 });
+          const [sentence, how, below] = await Promise.all([page.locator('.week-top p').first(), line, page.locator('.week-tile').first()].map(bbox));
+          expect(how.left, `${path}, ${width} wide: under the sentence, from the same edge`).toBe(sentence.left);
+          expect(how.top - sentence.bottom).toBeGreaterThanOrEqual(8);
+          expect(below.top - how.bottom, 'and right over the first tile, with no room left empty').toBeLessThanOrEqual(24);
+          await fits(page, `${path}, ${width} wide`);
+        }
+        await page.emulateMedia({ media: 'print' });
+        await expect(line, `${path}: not on a sheet the app's own menu prints`).toBeHidden();
+        await page.emulateMedia({ media: null });
+      }
     });
   });
 }
+
+// ——— Send this list ———
+
+/** What the open week sends: its title, its groceries by section with their packs, or Lent's dates with their dinners, and its address. */
+async function listOf(page, week) {
+  const dates = await page.locator('.week-nights h2').allTextContents();
+  return [
+    (await page.title()).replace(' — Parakeet', ''),
+    ...(week.list ?? []).flatMap(({ section, foods }) => ['', section, ...foods.map(({ name, pack }) => `${name}, ${pack}`)]),
+    ...(week.nights ?? []).flatMap((night, i) => [...(i === 0 ? [''] : []), `${dates[i]}: ${night.name}`]),
+    '',
+    `https://tryparakeet.app/weeks/${week.slug}?utm_source=sent&utm_campaign=${week.slug}`,
+  ].join('\n');
+}
+
+/** What was copied, pasted in a page of its own. */
+async function pasted(context) {
+  const page = await context.newPage();
+  await page.goto('/terms');
+  const words = await page.evaluate(() => navigator.clipboard.readText());
+  await page.close();
+  return words;
+}
+
+test('"Send this list", under Print, opens the phone\'s own share sheet with the list, and neither closing the sheet nor a second tap while it opens changes anything', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.sheets = [];
+    navigator.share = (words) => new Promise((_, reject) => { reject(new DOMException('', window.sheets.push(words) === 1 ? 'AbortError' : 'InvalidStateError')); });
+  });
+  for (const week of weeks) {
+    await page.goto(`/weeks/${week.slug}`);
+    const button = page.getByRole('button', { name: 'Send this list', exact: true });
+    const sent = { text: await listOf(page, week) };
+    for (const sheets of [[sent], [sent, sent]]) {
+      await button.click();
+      await frames(page);
+      expect(await page.evaluate(() => window.sheets), week.slug).toEqual(sheets);
+      await expect(button).toBeVisible();
+    }
+    const { top, height } = await bbox(button);
+    expect(height).toBeGreaterThanOrEqual(44);
+    expect(top).toBeGreaterThanOrEqual((await bbox(page.locator('[data-print]'))).bottom);
+  }
+});
+
+test('a browser that can\'t share says "Copy this list", copies the same words and says so, and nothing around it moves', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.clock.install();
+  for (const week of weeks) {
+    await page.goto(`/weeks/${week.slug}`);
+    const button = page.locator('[data-send]');
+    for (const width of [320, 900]) {
+      await page.setViewportSize({ width, height: 700 });
+      const around = () => page.locator('.week-top > :is(h1, p), [data-print], .week-tile').evaluateAll((els) => els.map((el) => {
+        const { left, top, width: wide, height } = el.getBoundingClientRect();
+        return [left, top + scrollY, wide, height].map(Math.round).join(' ');
+      }));
+      await expect(button).toHaveText('Copy this list');
+      const before = await around();
+      await button.click();
+      await expect(button).toHaveText('Your list is copied.');
+      expect(await around(), `${week.slug}, ${width} wide`).toEqual(before);
+      await fits(page, `${week.slug}, ${width} wide, once the list is copied`);
+      await page.clock.runFor(5000);
+    }
+    await expect(button).toHaveText('Copy this list');
+    expect(await pasted(context), week.slug).toBe(await listOf(page, week));
+  }
+});
+
+test('each way that fails gives way to the next: a share that can\'t open to a copy, the clipboard to the old way to copy, and then the button goes', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.addInitScript(() => {
+    if (location.pathname === '/terms') return;
+    navigator.share = navigator.clipboard.writeText = () => Promise.reject(new DOMException('', 'NotAllowedError'));
+  });
+  await page.goto('/weeks/vegan');
+  const button = page.locator('[data-send]');
+  await expect(button).toHaveText('Send this list');
+  await button.click();
+  await expect(button).toHaveText('Copy this list');
+  await button.click();
+  await expect(button).toHaveText('Your list is copied.');
+  expect(await pasted(context)).toBe(await listOf(page, weeks.find((week) => week.slug === 'vegan')));
+
+  await page.evaluate(() => { document.execCommand = () => false; });
+  await page.bringToFront();
+  await button.click();
+  await expect(button).toBeHidden();
+});
 
 test.describe('printed', () => {
   test.use({ viewport: { width: 1280, height: 800 }, ...MAC });
@@ -302,7 +443,7 @@ test.describe('printed', () => {
         return {
           dinners: seen('.week-rows a').map((el) => el.textContent),
           foods: seen('.food').filter((el) => el.querySelector('input').getClientRects().length > 0).map((el) => el.querySelector('.food-name').textContent),
-          rest: seen('.top, .footer, .btn, .badge, .btn-final, .sheet-root, .week-counted, .week-opens').map((el) => el.className),
+          rest: seen('.top, .footer, button, .badge, .sheet-root, .week-counted, .week-opens').map((el) => el.className),
           words: document.querySelector('main').innerText.replace(/\s+/g, ' ')
         };
       });
@@ -317,6 +458,38 @@ test.describe('printed', () => {
       if (week.dinners) expect(shown.words).toContain('Cook them in this order, starting the day you shop.');
       expect(shown.words, 'and not the foot the screen has').not.toContain('an iPhone app that plans dinners');
     });
+
+    test(`${path}: the code on the sheet, read back from its picture, opens this week, and a screen never shows it`, async ({ page, context }) => {
+      await page.goto(path);
+      const code = page.locator('.week-code');
+      await expect(code).toBeHidden();
+      await page.emulateMedia({ media: 'print' });
+      await page.setViewportSize({ width: 720, height: 914 });
+      await frames(page);
+      await expect(code).toHaveText('Scan for the recipes.');
+      const white = await code.locator('svg').evaluate((svg) => {
+        const { x, y, width: wide, height: high } = svg.querySelector('path').getBBox();
+        const { width: all, height: tall } = svg.viewBox.baseVal;
+        return [x, y, all - x - wide, tall - y - high];
+      });
+      expect(white, 'four squares of white on each side').toEqual([4, 4, 4, 4]);
+      const { width, height, right } = await bbox(code.locator('svg'));
+      expect([width, height].map((side) => (side / 96).toFixed(1)), '0.8 inch each way, with its white margin').toEqual(['0.8', '0.8']);
+      expect(right, 'at the sheet\'s right').toBe((await bbox(page.locator('main'))).right);
+
+      const sheet = await page.screenshot();
+      const reader = await context.newPage();
+      await reader.addScriptTag({ path: READER });
+      const read = await reader.evaluate(async (png) => {
+        const picture = new Image();
+        picture.src = `data:image/png;base64,${png}`;
+        await picture.decode();
+        const canvas = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
+        canvas.drawImage(picture, 0, 0);
+        return window.jsQR(canvas.getImageData(0, 0, picture.width, picture.height).data, picture.width, picture.height)?.data;
+      }, sheet.toString('base64'));
+      expect(read).toBe(`https://tryparakeet.app${path}?utm_source=print&utm_campaign=${week.slug}`);
+    });
   }
 });
 
@@ -326,16 +499,18 @@ for (const w of [{ name: 'an iPhone at 393x852', width: 393, height: 852, use: I
   test.describe(`the script off, ${w.name}`, () => {
     test.use({ viewport: { width: w.width, height: w.height }, ...w.use, javaScriptEnabled: false });
 
-    test('each page is whole: every dinner, food and line shows, a box still ticks, and only Print is gone', async ({ page }) => {
+    test('each page is whole: every dinner, food and line shows, a box still ticks, and only Print and "Send this list" are gone', async ({ page }) => {
       for (const path of PAGES) {
         await page.goto(path);
         await fits(page, path);
         const hidden = await page.evaluate(() => [...document.querySelectorAll('main *, .footer *')]
-          .filter((el) => el instanceof HTMLElement && !el.closest('.for-android, .week-address, [data-print]'))
+          .filter((el) => el instanceof HTMLElement && !el.closest('.for-android, .week-code, .week-address, .week-do'))
           .filter((el) => el.getClientRects().length === 0 || getComputedStyle(el).visibility !== 'visible' || getComputedStyle(el).opacity !== '1')
           .map((el) => `${el.tagName} ${el.className} ${el.textContent.trim().slice(0, 40)}`));
         expect(hidden, `${path}: nothing else is hidden`).toEqual([]);
-        await expect(page.locator('[data-print]:visible'), `${path}: no Print`).toHaveCount(0);
+        await expect(page.locator('.week-do button:visible'), `${path}: neither button`).toHaveCount(0);
+        const room = await page.evaluate(() => document.querySelector('.week-do')?.getBoundingClientRect().height ?? 0);
+        expect(room, `${path}: no room left empty for them`).toBe(0);
         await expect(page.locator('.badge:visible'), `${path}: Apple's badge`).toHaveCount(path === '/about' ? 0 : 1);
       }
       await page.goto('/weeks/vegan');

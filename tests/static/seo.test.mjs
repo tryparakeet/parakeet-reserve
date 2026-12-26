@@ -3,15 +3,15 @@
 // WebSite named Parakeet, its Organization and (SITE-16) the iPhone app with its two prices, with no rating or
 // review; the free weeks' and About's own titles and descriptions, each week's list of names and links, and its two
 // groups' pages kept out of search (SITE-24); the sitemap's URLs, one per page that search may show; robots.txt's two
-// Disallow lines and its Sitemap line; and (SITE-15) the link-preview picture on every page, the file Umyt said yes to,
-// at 1200 x 630.
+// Disallow lines and its Sitemap line; and the link-preview picture on every page at 1200 x 630: the file Umyt said yes to
+// (SITE-15), and on /weeks and each week its own (SITE-25), whose words are weeks-pages.test.mjs's.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PUBLIC = join(ROOT, 'public');
@@ -39,9 +39,9 @@ const PAGES = [
   { file: 'weeks/seven-dinners.html', canonical: `${ORIGIN}/weeks/seven-dinners` },
   { file: 'weeks/no-meat.html', canonical: `${ORIGIN}/weeks/no-meat` },
   { file: 'weeks/vegan.html', canonical: `${ORIGIN}/weeks/vegan` },
-  { file: 'weeks/lent.html', canonical: `${ORIGIN}/weeks/lent` },
   { file: 'weeks/dinner-tonight.html', canonical: `${ORIGIN}/weeks/dinner-tonight` },
   { file: 'weeks/potatoes-usa.html', canonical: `${ORIGIN}/weeks/potatoes-usa` },
+  { file: 'weeks/lent.html', canonical: `${ORIGIN}/weeks/lent` },
   { file: 'about.html', canonical: `${ORIGIN}/about` }
 ].map((page) => ({ ...page, hidden: NOT_SEEN_YET.some((week) => page.file === `weeks/${week}.html`) }));
 const IN_SEARCH = PAGES.filter((p) => !p.hidden);
@@ -54,6 +54,13 @@ const headOf = (html) => {
 const all = (re, s) => [...s.matchAll(re)];
 const metaProperty = (head, p) => all(new RegExp(`<meta property="${p}" content="([^"]*)">`, 'g'), head).map((m) => m[1]);
 const metaName = (head, n) => all(new RegExp(`<meta name="${n}" content="([^"]*)">`, 'g'), head).map((m) => m[1]);
+/** A PNG's width and height: the 8-byte signature, then IHDR first, with both big-endian (PNG spec §11.2.2). */
+function pngSize(name) {
+  const buf = readFileSync(join(PUBLIC, name));
+  assert.deepEqual([...buf.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], `${name}: the PNG signature`);
+  assert.equal(buf.toString('latin1', 12, 16), 'IHDR', `${name}: IHDR first`);
+  return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+}
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 for (const { file, canonical } of PAGES) {
@@ -78,12 +85,20 @@ for (const { file, canonical } of PAGES) {
     assert.deepEqual(metaProperty(head, 'og:title').map(decode), [title], 'og:title is the page\'s title');
     assert.deepEqual(metaProperty(head, 'og:url'), [canonical], 'og:url is the canonical');
     assert.deepEqual(metaName(head, 'twitter:card'), ['summary_large_image'], 'the large card, with the picture (SITE-15)');
-    assert.deepEqual(metaProperty(head, 'og:image'), [SHARE_URL], 'og:image is the picture, absolute on the site');
+    const pictures = metaProperty(head, 'og:image');
+    assert.equal(pictures.length, 1, 'one picture');
+    const own = new RegExp(`^${ORIGIN}/media/share-${basename(file, '.html')}-[0-9a-f]{8}\\.png$`);
+    if (file.startsWith('weeks')) assert.match(pictures[0], own, 'og:image is the free week\'s own picture, absolute on the site');
+    else assert.equal(pictures[0], SHARE_URL, 'og:image is the site\'s picture, absolute on the site');
     assert.deepEqual(metaProperty(head, 'og:image:width'), ['1200']);
     assert.deepEqual(metaProperty(head, 'og:image:height'), ['630']);
-    assert.deepEqual(metaProperty(head, 'og:image:alt').map(decode), [SHARE_ALT]);
-    assert.deepEqual(metaName(head, 'twitter:image'), [SHARE_URL], 'twitter:image is the same picture');
-    assert.ok(existsSync(join(PUBLIC, new URL(SHARE_URL).pathname)), 'the picture is the file under public/');
+    const alts = metaProperty(head, 'og:image:alt').map(decode);
+    if (file.startsWith('weeks')) assert.ok(alts.length === 1 && alts[0].startsWith('Parakeet. ') && alts[0] !== SHARE_ALT, 'its own words');
+    else assert.deepEqual(alts, [SHARE_ALT]);
+    assert.deepEqual(metaName(head, 'twitter:image'), pictures, 'twitter:image is the same picture');
+    const { pathname } = new URL(pictures[0]);
+    assert.ok(existsSync(join(PUBLIC, pathname)), `public${pathname}: run node scripts/make-pictures.mjs`);
+    assert.deepEqual(pngSize(pathname), [1200, 630]);
   });
 }
 
@@ -254,12 +269,13 @@ test('robots.txt still has both Disallow lines and now ends with the Sitemap lin
   assert.equal(lines.at(-1), `Sitemap: ${ORIGIN}/sitemap.xml`, 'the Sitemap line, last');
 });
 
-// A PNG: the 8-byte signature, then IHDR first, its width and height big-endian (PNG spec §11.2.2).
-test('the link-preview picture is there: a PNG at 1200 x 630, the file Umyt said yes to, byte for byte', () => {
-  assert.ok(existsSync(SHARE_FILE), 'public/media/share-1200x630.png');
-  const buf = readFileSync(SHARE_FILE);
-  assert.deepEqual([...buf.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'the PNG signature');
-  assert.equal(buf.toString('latin1', 12, 16), 'IHDR', 'IHDR first');
-  assert.deepEqual([buf.readUInt32BE(16), buf.readUInt32BE(20)], [1200, 630], '1200 x 630');
-  assert.equal(createHash('sha256').update(buf).digest('hex'), SHARE_SHA256, 'parakeet-app\'s docs/site-15/parakeet-share-1200x630.png, byte for byte');
+test('the site\'s link-preview picture is the file Umyt said yes to, byte for byte', () => {
+  const hash = createHash('sha256').update(readFileSync(SHARE_FILE)).digest('hex');
+  assert.equal(hash, SHARE_SHA256, 'parakeet-app\'s docs/site-15/parakeet-share-1200x630.png, byte for byte');
+});
+
+test('no link-preview picture is left that no page names', () => {
+  const named = PAGES.map(({ file }) => metaProperty(headOf(read(file)), 'og:image')[0].split('/').pop());
+  const there = readdirSync(join(PUBLIC, 'media')).filter((name) => name.startsWith('share-'));
+  assert.deepEqual(there.sort(), [...new Set(named)].sort(), 'run node scripts/make-pictures.mjs');
 });

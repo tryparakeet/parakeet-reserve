@@ -31,8 +31,11 @@ export function piecesOf(home) {
   };
 }
 
-/** A page whole. `main` is its main element; `listed`, the names and links it tells search engines. */
-export function page({ address, title, description, hidden, script, listed, body, main }, pieces) {
+/** What a link to the site shows, but for the pages with a picture of their own (SITE-15). */
+const SHARED = { file: 'share-1200x630.png', alt: 'Parakeet. What’s for dinner this week?' };
+
+/** A page whole. `main` is its main element; `listed`, the names and links it tells search engines; `picture`, what a link to it shows. */
+export function page({ address, title, description, hidden, script, listed, picture = SHARED, body, main }, pieces) {
   const url = `${ORIGIN}${address}`;
   return `<!doctype html>
 <html lang="en">
@@ -48,12 +51,12 @@ export function page({ address, title, description, hidden, script, listed, body
 <meta property="og:title" content="${html(title)}">
 <meta property="og:description" content="${html(description)}">
 <meta property="og:url" content="${url}">
-<meta property="og:image" content="${ORIGIN}/media/share-1200x630.png">
+<meta property="og:image" content="${ORIGIN}/media/${picture.file}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Parakeet. What’s for dinner this week?">
+<meta property="og:image:alt" content="${html(picture.alt)}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="${ORIGIN}/media/share-1200x630.png">
+<meta name="twitter:image" content="${ORIGIN}/media/${picture.file}">
 <meta name="theme-color" content="#FBF6EC">
 <meta name="color-scheme" content="light">
 <meta name="format-detection" content="telephone=no">

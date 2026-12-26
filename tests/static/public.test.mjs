@@ -61,7 +61,7 @@ const REVENUECAT_LINK = '<a href="https://www.revenuecat.com/dpa">its data proce
 // so a script, stylesheet or picture at the full address still fails. The home's JSON-LD also names its
 // vocabulary, schema.org, once.
 const OWN_URL = /https:\/\/tryparakeet\.app\/[^"\s<]*/g;
-const OWN_URL_TAGS = /<link rel="canonical" href="https:\/\/tryparakeet\.app\/[^"]*">|<meta property="og:url" content="https:\/\/tryparakeet\.app\/[^"]*">|<meta (?:property="og:image"|name="twitter:image") content="https:\/\/tryparakeet\.app\/media\/share-1200x630\.png">/g;
+const OWN_URL_TAGS = /<link rel="canonical" href="https:\/\/tryparakeet\.app\/[^"]*">|<meta property="og:url" content="https:\/\/tryparakeet\.app\/[^"]*">|<meta (?:property="og:image"|name="twitter:image") content="https:\/\/tryparakeet\.app\/media\/share-[a-z0-9-]+\.png">/g;
 // The free weeks (SITE-24): /weeks and each week under it, with the pages their dinners' names open.
 const DATA = JSON.parse(readFileSync(join(ROOT, 'data', 'weeks.json'), 'utf8'));
 const WEEKS = new Map([['weeks.html', []], ...DATA.pages
