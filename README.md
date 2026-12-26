@@ -19,9 +19,10 @@ netlify/functions/beacon-delete.mjs the page that deletes one person's counts, b
 netlify/functions/beacon-prune.mjs  deletes the beacon's rows and summaries once 2 years old, daily (scheduled, no route)
 netlify/functions/event-prune.mjs   saves each day's totals and deletes the website's visits once 90 days old, daily (scheduled, no route; SITE-22)
 netlify/functions/zip3-states.json  the ZIP3-to-state table the beacon's read uses, from USPS's prefix ranges
-public/                             index.html, styles.css, app.js, privacy.html, terms.html, support.html, robots.txt, icons, media/
-netlify.toml                        rewrites (/admin/app/delete → beacon-delete; /go → 302; /privacy, /terms, /support), headers (CSP); the other functions' addresses are in their own files
-scripts/                            serve.mjs (local harness), make-site-images.sh, make-placeholder-media.sh, make-test-clip.sh, make-icons.mjs
+public/                             index.html, styles.css, app.js, privacy.html, terms.html, support.html, robots.txt, sitemap.xml, icons, media/; and made by scripts/make-pages.mjs, never typed: about.html, weeks.html, weeks/ (weeks.js is their Print button)
+data/weeks.json                     the free weeks' dinners and lists, written by scripts/weeks-pick.mjs (SITE-24)
+netlify.toml                        rewrites (/admin/app/delete → beacon-delete; /go and /from → 302; /privacy, /terms, /support, /about, /weeks and each week), headers (CSP); the other functions' addresses are in their own files
+scripts/                            serve.mjs (local harness), make-site-images.sh, make-placeholder-media.sh, make-test-clip.sh, make-icons.mjs; for the free weeks and About: weeks-pick.mjs (with weeks-app, weeks-groups and weeks-search), make-pages.mjs (with page-frame, weeks-pages and about-page) and weeks-links.mjs
 tests/unit                          the functions and their summaries (node --test, no browser)
 tests/static                        netlify.toml, public/, repo checks (node --test)
 tests/e2e                           Playwright against the harness (tests/helpers/harness.mjs)
@@ -46,7 +47,7 @@ The e2e needs a Playwright Chromium matching 1.56.1 at `PLAYWRIGHT_BROWSERS_PATH
 
 Netlify site `tryparakeet` → `https://tryparakeet.netlify.app`, production branch `main`. `netlify.toml` sets `publish = "public"`, the functions dir, esbuild, Node 22 and `NPM_FLAGS = "--omit=dev"` (Playwright is never installed on Netlify). If the site name is taken, pick another and change `SITE_ORIGINS` in `netlify/functions/event.mjs` (one line); branch and deploy-preview URLs are allowed through `URL` / `DEPLOY_PRIME_URL` / `DEPLOY_URL`.
 
-The site's address is https://tryparakeet.app, its custom domain (SITE-14), and `public/sitemap.xml` lists its four pages: `/`, `/privacy`, `/terms` and `/support`.
+The site's address is https://tryparakeet.app, its custom domain (SITE-14), and `public/sitemap.xml` lists the pages that search may show: `/`, `/privacy`, `/terms`, `/support`, `/about`, `/weeks` and its four open weeks.
 
 ### The two limits
 
@@ -78,6 +79,27 @@ An address left for Android also has a place of its own, the Blobs store `androi
 Visits go once they are 90 days old, as the privacy page says (SITE-22 §3). `event-prune.mjs` runs every day at midnight UTC. The night after a day is over, it copies that day's Android addresses to their own store if they aren't there, and saves the day's totals in the Blobs store `day-totals`: the numbers `/admin` shows, with no visitor's id, no address and no browser's name (a source or a creative with an `@` in its name, or whose name looks like an id, 24 small letters and digits in a row, is counted under `other` there). Once all of the day is more than 90 days old its rows go, and then its hourly summaries, which hold ids. It can't take too much: a day goes only when its saved totals count exactly the rows it has, three days at most go in one run, an address left for Android is in its own store before its row goes, and a run that is cut off is finished by the next. A row that can't be read or deleted, however often it's tried, keeps its own day waiting and no other. A run deletes about 70,000 rows; a bigger day takes two nights.
 
 `/admin` goes on showing every day, a day that is over from its saved totals. `clean_up` says what the clean-up did: `last_run` and whether it finished (`last_run_finished`; it hasn't while a day is waiting), `last_run_rows_deleted`, `first_day_kept` (the first day that still has its rows), `days_deleted` and `rows_deleted` in all, `days_saved`, and `days_waiting`, the days it couldn't save or delete yet, which keep their rows. A run that is still on, or was cut off, has `null` for what it deleted and for the days that wait. A person can't be told apart across days once their rows are gone, so the all-days total counts only the days after the last that went: `total.from` is the first of them, and the summary CSV's all-days rows then say `all from 2026-10-25`.
+
+## The free weeks and About
+
+`/weeks`, the six weeks under it and `/about` (parakeet-app's `docs/SITE-24-THE-FREE-WEEKS.md`) are made by scripts. Every dinner, food and number on the weeks, and About's number of dinners and its allergies, come from `data/weeks.json`, which names the commit of parakeet-app it was made from. The words are in `scripts/weeks-pages.mjs` and `scripts/about-page.mjs`: change them there, never in `public/`.
+
+```sh
+node scripts/weeks-pick.mjs ../parakeet-app   # picks the dinners and counts the groceries with the app's own code, from its branch january, into data/weeks.json
+node scripts/make-pages.mjs                   # writes public/weeks.html, public/weeks/ and public/about.html
+node scripts/weeks-links.mjs                  # opens each dinner's link once and says which don't answer
+```
+
+- After a change to the home's header, footer, badge, stores, groups or email step, run `make-pages.mjs`: these pages show the home's own. A static test fails until it's done.
+- A dinner is picked only when its link opens that dinner alone, on its group's own site, and the page there names no food the list lacks and says no other time or number of servings than ours. A dinner the app adds a note of its own to is out too, unless its line on our page says it (`NOTED_HERE` in `weeks-pages.mjs`). Of the weeks those make, the script takes the one with the fewest foods, then the one that leaves less over.
+- A week's dinners come in the order that keeps fresh food waiting the least, by the app's keeping times: meat and fish first, then the rest, then what's left in an opened pack. The page says to cook them in that order, so they stand in one column at every width and on paper.
+- Each week prints on one sheet of US Letter in every browser. Safari, and every browser on an iPhone, prints with WebKit, which prints CSS columns as one, lays a page out 630 px wide on an iPhone's paper, and keeps a wide window's rules on paper. So the list stands in two halves, the sheet asks for 720, and no wide rule may show on it. The browser tests run in Chrome: after a change to the print styles, or with a longer week, print the pages on a Mac too with `scripts/print-in-webkit.swift` (how is at its top).
+- `node scripts/weeks-pick.mjs ../parakeet-app --show` writes nothing. It prints what each dinner's page prints and what the list buys, to shop it as a person would, and why each of the other dinners can't be picked.
+- The day at About's foot changes by itself when the page's words do.
+- When a version of the app with other dinners or allergies goes live, put its commit in `LIVE` in `weeks-pick.mjs` and run `weeks-pick.mjs` and `make-pages.mjs`: About says its own. To leave the weeks as they are, name the commit in `data/weeks.json` after `../parakeet-app`.
+- Dinner Tonight's week and Potatoes USA's are out of `/weeks`, the sitemap and search until each group has seen its own. Once one has, take it off `NOT_SEEN_YET` in `weeks-pages.mjs` and in `tests/static/seo.test.mjs`, add its address to `public/sitemap.xml`, and run `make-pages.mjs`.
+
+From January's version on, a list or a recipe somebody shares from the app ends with `/from`: a forward to the home, counted under the source `share`. What it opens can change in `netlify.toml` with no new version of the app.
 
 ## The app's beacon
 
@@ -116,11 +138,11 @@ The page has no clip. Its images are under `public/media/` (served immutable for
 
 ## Icons
 
-`public/favicon.svg`, `favicon.ico` and `public/assets/*.png` are the app icon (DESIGN.md §7: the head close up, white on sky), made by `scripts/make-icons.mjs` from `scripts/parakeet-icon.svg`, a byte-for-byte copy of parakeet-app's `docs/brand/parakeet-icon.svg` used as it is: rounded at 32 px and in `favicon.svg`, full bleed at 180 px. When the app icon changes, copy the new file over it, run the script and raise the `?v=` on the icon links in the four pages (`/assets/` is cached for a year).
+`public/favicon.svg`, `favicon.ico` and `public/assets/*.png` are the app icon (DESIGN.md §7: the head close up, white on sky), made by `scripts/make-icons.mjs` from `scripts/parakeet-icon.svg`, a byte-for-byte copy of parakeet-app's `docs/brand/parakeet-icon.svg` used as it is: rounded at 32 px and in `favicon.svg`, full bleed at 180 px. When the app icon changes, copy the new file over it, run the script and raise the `?v=` on the icon links in the home, Privacy, Terms, Support and `scripts/page-frame.mjs` (then run `make-pages.mjs`); `/assets/` is cached for a year.
 
 ## Node
 
-Netlify builds the function on Node 22 (`NODE_VERSION = "22"` in `netlify.toml`). `package.json` says `engines.node >= 20`, but `@netlify/blobs` 11.1.4 declares `node >= 22.12`, so run the tests on Node 22.12 or later; Node 22.22 is what this was built and tested on.
+Netlify builds the function on Node 22 (`NODE_VERSION = "22"` in `netlify.toml`). `package.json` says `engines.node >= 20`, but `@netlify/blobs` 11.1.4 declares `node >= 22.12`, so run the tests on Node 22.12 or later, and `scripts/weeks-pick.mjs`, which runs the app's own code, on 22.18 or later; Node 22.22 is what this was built and tested on.
 
 ## Known limits
 
@@ -132,4 +154,5 @@ Netlify builds the function on Node 22 (`NODE_VERSION = "22"` in `netlify.toml`)
 - `leave.avg_seconds` is how long the page was on the screen. It's right from December 28, 2026 on, so read it with `from=2026-12-28`: until SITE-22 went live, a few days before, the time a tab sat in the background or a phone was locked counted too. A tab still open from before that can send one number that's far too high.
 - `/admin` shows every day since the first, about 1.5 KB for each source and each link of a day, and Netlify sends at most 6 MB in one answer: with 15 links a day that's about 160 days, and from then on it needs `from=`.
 - A press inside the sheet during its first 500 ms is dropped and sends no row, and it leaves the focus in the field: the sheet slides in under the spot where "Android" was pressed, so the second half of a double tap would otherwise press into the email step. A press beside the sheet doesn't close it in the 500 ms after Send either: Send closes the phone's keyboard, the sheet drops, and the second half of a double tap lands there. `tests/e2e/flow.spec.mjs` and `not-sent.spec.mjs` assert the drops; in-sheet clicks in the e2e await `sheetSettled()`.
-- Nothing under `public/` carries a third-party URL, binaries included, except Support's one link to `https://reportaproblem.apple.com` and, from launch day, the home's links to the App Store page, `https://apps.apple.com/us/app/id6837571317` (links a visitor follows; the pages load nothing from them; Apple's badge, `public/download-on-the-app-store.svg`, is Apple's file byte for byte, checked by its SHA-256); an image or clip with encoder metadata naming a URL fails the static test `no http(s) URL inside the binary files`.
+- A visit to `/weeks`, a week or `/about` counts in `/admin` as the home's does, and no row says which page it was on. From SITE-24 on, `uniques` is everyone who came to any of them, so the rates over it are the whole site's.
+- Nothing under `public/` carries a third-party URL, binaries included, except the links a visitor follows: Support's to `https://reportaproblem.apple.com`, Terms' to Apple's license, Privacy's to RevenueCat's terms, the App Store page (`https://apps.apple.com/us/app/id6837571317`), the recipe groups' sites on the home and About, and each dinner's own page on its free week (the pages load nothing from them; Apple's badge, `public/download-on-the-app-store.svg`, is Apple's file byte for byte, checked by its SHA-256); an image or clip with encoder metadata naming a URL fails the static test `no http(s) URL inside the binary files`.

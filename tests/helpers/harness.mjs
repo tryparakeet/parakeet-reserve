@@ -15,13 +15,13 @@
 //        /admin/app/delete     -> beacon-delete.mjs's createHandler(), with the same dependencies (a rule of the toml);
 //                                 all through a buffered Request/Response conversion (every Set-Cookie goes out
 //                                 separately via getSetCookie())
-//        /go                   -> 302 with the exact Location of the toml rule (the request's own query is
+//        /go and /from         -> 302 with the exact Location of the toml rule (the request's own query is
 //                                 dropped, as Netlify does when `to` carries one)
 //   3. a static file under public/ (a directory serves its index.html), with a MIME map, Range support
 //      and the toml's [[headers]] rules applied to static responses only (Netlify never applies them to
 //      function responses or redirects)
-//   4. the non-forced rewrites /privacy -> privacy.html, /terms -> terms.html and /support -> support.html
-//      (static headers apply)
+//   4. the non-forced rewrites, each page's address to its file: /privacy -> privacy.html, /weeks/lent ->
+//      weeks/lent.html and so on (static headers apply)
 //   5. 404
 //
 // `now` may be an ISO string / epoch ms (a frozen clock starts there), a function, or a clock object from
@@ -48,6 +48,15 @@ export const TOML_PATH = join(ROOT, 'netlify.toml');
 
 // The /go rule as written in netlify.toml (the toml test asserts the file; this is what the harness sends).
 export const GO_LOCATION = '/?utm_source=typed&utm_medium=organic&utm_campaign=gate0&utm_content=endcard';
+// The /from rule, the same way (SITE-24 §6).
+export const FROM_LOCATION = '/?utm_source=share&utm_medium=app&utm_campaign=sent';
+const FORWARDS = { '/go': GO_LOCATION, '/from': FROM_LOCATION };
+
+// The pages whose address is their file's less its .html, as netlify.toml's rewrites with status 200 have them.
+export const REWRITTEN = [
+  '/privacy', '/terms', '/support', '/about', '/weeks', '/weeks/seven-dinners', '/weeks/no-meat', '/weeks/vegan', '/weeks/lent',
+  '/weeks/dinner-tonight', '/weeks/potatoes-usa'
+];
 
 export const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -144,11 +153,12 @@ export async function startHarness({ port = 0, adminKey = ADMIN_KEY, beaconKey =
     if (!pathname.startsWith('/')) pathname = '/' + pathname;
 
     // 2. the functions, and the forced rules
-    const fn = functions.get(pathname.replace(/\/$/, ''));
+    const address = pathname.replace(/\/$/, '');
+    const fn = functions.get(address);
     if (fn) return viaFunction(req, res, fn);
-    if (/^\/go\/?$/.test(pathname)) {
+    if (Object.hasOwn(FORWARDS, address)) {
       res.statusCode = 302;
-      res.setHeader('location', GO_LOCATION);
+      res.setHeader('location', FORWARDS[address]);
       res.setHeader('content-length', '0');
       return res.end();
     }
@@ -157,9 +167,7 @@ export async function startHarness({ port = 0, adminKey = ADMIN_KEY, beaconKey =
     if (await sendStatic(req, res, pathname, pathname)) return;
 
     // 4. non-forced rewrites
-    if (/^\/privacy\/?$/.test(pathname) && (await sendStatic(req, res, '/privacy.html', pathname))) return;
-    if (/^\/terms\/?$/.test(pathname) && (await sendStatic(req, res, '/terms.html', pathname))) return;
-    if (/^\/support\/?$/.test(pathname) && (await sendStatic(req, res, '/support.html', pathname))) return;
+    if (REWRITTEN.includes(address) && (await sendStatic(req, res, `${address}.html`, pathname))) return;
 
     // 5.
     return text(res, 404, 'Not found', staticHeadersFor(headerRules, pathname));

@@ -1,13 +1,14 @@
 // netlify.toml, by regex over the file: the publish and functions dirs, Node 22, esbuild, the one forced
-// function rewrite (/admin/app/delete; the other functions have their addresses in their own files), /privacy, /terms and
-// /support, the /go rule exactly, a CSP whose every directive is 'self' or 'none' with connect-src 'self', a
+// function rewrite (/admin/app/delete; the other functions have their addresses in their own files), each page's address to
+// its file, the /go and /from rules exactly, a CSP whose every directive is 'self' or 'none' with connect-src 'self', a
 // Referrer-Policy that is not no-referrer, nosniff, DENY and HSTS.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
+import { FROM_LOCATION, REWRITTEN } from '../helpers/harness.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const toml = readFileSync(join(ROOT, 'netlify.toml'), 'utf8');
@@ -50,16 +51,10 @@ test('one function rewrite, forced and first: the delete page\'s; the other func
   assert.doesNotMatch(toml, /schedule|rate_limit/);
 });
 
-test('/privacy, /terms and /support rewrite to the html files with status 200', () => {
-  const privacy = redirects.find((r) => r.from === '/privacy');
-  const terms = redirects.find((r) => r.from === '/terms');
-  const support = redirects.find((r) => r.from === '/support');
-  assert.deepEqual({ to: privacy.to, status: privacy.status }, { to: '/privacy.html', status: '200' });
-  assert.deepEqual({ to: terms.to, status: terms.status }, { to: '/terms.html', status: '200' });
-  assert.deepEqual({ to: support.to, status: support.status }, { to: '/support.html', status: '200' });
-  assert.notEqual(privacy.force, 'true');
-  assert.notEqual(terms.force, 'true');
-  assert.notEqual(support.force, 'true');
+test('each page but the home rewrites from its address to its html file with status 200, unforced', () => {
+  const pages = readdirSync(join(ROOT, 'public'), { recursive: true }).map((f) => `/${f.replaceAll('\\', '/')}`).filter((f) => f.endsWith('.html') && f !== '/index.html');
+  assert.deepEqual(redirects.filter((r) => r.status === '200' && !/functions/.test(r.to)), REWRITTEN.map((from) => ({ from, to: `${from}.html`, status: '200' })));
+  assert.deepEqual([...REWRITTEN].map((from) => `${from}.html`).sort(), pages.sort(), 'every page has its rule, and every rule its page');
 });
 
 test('the /go rule exactly: 302, forced, to the typed tags', () => {
@@ -74,6 +69,18 @@ test('the /go rule exactly: 302, forced, to the typed tags', () => {
   // and literally, as four lines in this order
   assert.match(toml, /\[\[redirects\]\]\s*\n\s*from = "\/go"\s*\n\s*to = "\/\?utm_source=typed&utm_medium=organic&utm_campaign=gate0&utm_content=endcard"\s*\n\s*status = 302\s*\n\s*force = true\s*(\n|$)/);
   assert.ok(redirects.indexOf(go[0]) > 0, 'after the function rule');
+});
+
+// SITE-24 §6: what people share from the app ends with this address, so what it opens can change with no new version of the app.
+test('the /from rule exactly: 302, forced, to the home with the app\'s own tags', () => {
+  assert.deepEqual(redirects.filter((r) => r.from === '/from'), [{
+    from: '/from',
+    to: '/?utm_source=share&utm_medium=app&utm_campaign=sent',
+    status: '302',
+    force: 'true'
+  }]);
+  assert.equal(FROM_LOCATION, '/?utm_source=share&utm_medium=app&utm_campaign=sent', 'and the tests\' server sends the same');
+  assert.match(toml, /\[\[redirects\]\]\s*\n\s*from = "\/from"\s*\n\s*to = "\/\?utm_source=share&utm_medium=app&utm_campaign=sent"\s*\n\s*status = 302\s*\n\s*force = true\s*(\n|$)/);
 });
 
 test('the CSP on /*: every directive is self or none, connect-src is self, nothing third-party', () => {

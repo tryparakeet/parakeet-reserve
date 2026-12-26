@@ -132,6 +132,31 @@ export function bbox(locator) {
   });
 }
 
+// Everything that would scroll the page sideways: the page wider than the window, a sideways scroll that
+// moves, and any box crossing the window's sides that nothing around it clips.
+export function sideways(page) {
+  return page.evaluate(() => {
+    const de = document.documentElement;
+    const y = window.scrollY;
+    window.scrollTo(80, y);
+    const moved = window.scrollX;
+    window.scrollTo(0, y);
+    const out = [];
+    for (const el of document.querySelectorAll('body *')) {
+      if (!el.getClientRects().length) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width && !r.height) continue;
+      if (r.left >= -0.5 && r.right <= window.innerWidth + 0.5) continue;
+      let clipped = false;
+      for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+        if (getComputedStyle(n).overflowX !== 'visible') { clipped = true; break; }
+      }
+      if (!clipped) out.push(`${el.tagName.toLowerCase()}.${el.classList[0] || ''} ${Math.round(r.left)}..${Math.round(r.right)}`);
+    }
+    return { width: de.scrollWidth - de.clientWidth, body: document.body.scrollWidth - de.clientWidth, inner: window.innerWidth - de.clientWidth, moved, out };
+  });
+}
+
 // The story's focus line (SITE-04 §6.3), in px from the window's top, worked out from the page's boxes by
 // the brief's rule, not read from app.js: on a computer (900 wide and up) the window's middle; on a phone
 // halfway between the held tile's bottom and the bar's top. The held tile's bottom is where the tile ends

@@ -1,13 +1,14 @@
 // What search engines read (parakeet-app's docs/SITE-14-THE-SEARCH-BASICS.md): each page's one title and one
 // canonical on https://tryparakeet.app; the home's title and description, Umyt's words; the home's JSON-LD, a
 // WebSite named Parakeet, its Organization and (SITE-16) the iPhone app with its two prices, with no rating or
-// review; the sitemap's four URLs,
-// one per page; robots.txt's two Disallow lines and its Sitemap line; and (SITE-15) the link-preview picture on
-// every page, the file Umyt said yes to, at 1200 x 630.
+// review; the free weeks' and About's own titles and descriptions, each week's list of names and links, and its two
+// groups' pages kept out of search (SITE-24); the sitemap's URLs, one per page that search may show; robots.txt's two
+// Disallow lines and its Sitemap line; and (SITE-15) the link-preview picture on every page, the file Umyt said yes to,
+// at 1200 x 630.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
@@ -25,13 +26,25 @@ const SHARE_ALT = 'Parakeet. What’s for dinner this week?';
 const SHARE_SHA256 = 'd252cd64ae5a39a6c94ed1355bc3c38a20920665ece5356fd47c92bf856dbe9c';
 const DESCRIPTION = 'Pick your store and your budget. Parakeet plans dinners that share ingredients, with one grocery list and the total added up before you shop.';
 
+// The two groups' weeks, out of search, so out of the sitemap too, until each group has seen its own (SITE-24 §1).
+const NOT_SEEN_YET = ['dinner-tonight', 'potatoes-usa'];
+
 // Each page, its file and its canonical: the paths the pages link to, with no .html.
 const PAGES = [
   { file: 'index.html', canonical: `${ORIGIN}/` },
   { file: 'privacy.html', canonical: `${ORIGIN}/privacy` },
   { file: 'terms.html', canonical: `${ORIGIN}/terms` },
-  { file: 'support.html', canonical: `${ORIGIN}/support` }
-];
+  { file: 'support.html', canonical: `${ORIGIN}/support` },
+  { file: 'weeks.html', canonical: `${ORIGIN}/weeks` },
+  { file: 'weeks/seven-dinners.html', canonical: `${ORIGIN}/weeks/seven-dinners` },
+  { file: 'weeks/no-meat.html', canonical: `${ORIGIN}/weeks/no-meat` },
+  { file: 'weeks/vegan.html', canonical: `${ORIGIN}/weeks/vegan` },
+  { file: 'weeks/lent.html', canonical: `${ORIGIN}/weeks/lent` },
+  { file: 'weeks/dinner-tonight.html', canonical: `${ORIGIN}/weeks/dinner-tonight` },
+  { file: 'weeks/potatoes-usa.html', canonical: `${ORIGIN}/weeks/potatoes-usa` },
+  { file: 'about.html', canonical: `${ORIGIN}/about` }
+].map((page) => ({ ...page, hidden: NOT_SEEN_YET.some((week) => page.file === `weeks/${week}.html`) }));
+const IN_SEARCH = PAGES.filter((p) => !p.hidden);
 
 const headOf = (html) => {
   const m = /<head>([\s\S]*?)<\/head>/.exec(html);
@@ -92,6 +105,60 @@ test('Privacy, Terms and Support: no description and no JSON-LD (the site\'s nam
     assert.deepEqual(metaProperty(headOf(html), 'og:description'), [], `${file}: no og:description`);
     assert.deepEqual(metaProperty(headOf(html), 'og:locale'), [], `${file}: no og:locale (the home's alone)`);
     assert.doesNotMatch(html, /application\/ld\+json/, `${file}: no JSON-LD`);
+  }
+});
+
+test('every page in public/ is one of these', () => {
+  const pages = readdirSync(PUBLIC, { recursive: true }).filter((f) => f.endsWith('.html')).map((f) => f.replaceAll('\\', '/'));
+  assert.deepEqual(pages.sort(), PAGES.map((p) => p.file).sort());
+});
+
+test('no two pages share a title, and About and each free week have a description of their own, 160 characters or fewer, the same in the preview tags (SITE-24 §7)', () => {
+  const titles = PAGES.map((p) => /<title>([^<]*)<\/title>/.exec(headOf(read(p.file)))[1]);
+  assert.equal(new Set(titles).size, PAGES.length);
+  const said = new Set([DESCRIPTION]);
+  for (const { file } of PAGES.filter((p) => /^(about|weeks)/.test(p.file))) {
+    const head = headOf(read(file));
+    const descriptions = metaName(head, 'description').map(decode);
+    assert.equal(descriptions.length, 1, `${file}: one description`);
+    assert.ok([...descriptions[0]].length <= 160, `${file}: ${[...descriptions[0]].length} characters`);
+    assert.deepEqual(metaProperty(head, 'og:description').map(decode), descriptions, `${file}: the same in its preview`);
+    assert.ok(!said.has(descriptions[0]), `${file}: its own`);
+    said.add(descriptions[0]);
+  }
+});
+
+test('the two groups\' weeks can\'t be found by search: noindex on them and on no other page, not in the sitemap, and no page links to them', () => {
+  for (const { file, hidden } of PAGES) {
+    assert.deepEqual(metaName(headOf(read(file)), 'robots'), hidden ? ['noindex'] : [], file);
+    for (const page of PAGES.filter((p) => p.hidden && p.file !== file)) {
+      assert.ok(!read(file).includes(new URL(page.canonical).pathname), `${file} doesn't name ${page.canonical}`);
+    }
+  }
+  for (const page of PAGES.filter((p) => p.hidden)) {
+    assert.ok(!read('sitemap.xml').includes(page.canonical), page.file);
+    // robots.txt may not name them: a page it closes is never read, so its noindex isn't either.
+    assert.ok(!read('robots.txt').includes(new URL(page.canonical).pathname), page.file);
+  }
+});
+
+test('/weeks and each week list what they show for search engines: names and links only, in the page\'s order, never a recipe\'s own data', () => {
+  const data = JSON.parse(readFileSync(join(ROOT, 'data', 'weeks.json'), 'utf8'));
+  const links = {
+    'weeks.html': IN_SEARCH.filter((p) => p.file.startsWith('weeks/')).map((p) => [decode(/<title>([^<]*) — Parakeet<\/title>/.exec(read(p.file))[1]), p.canonical]),
+    ...Object.fromEntries(data.pages.map((page) => [`weeks/${page.slug}.html`, (page.dinners ?? page.nights).map((d) => [d.name, d.url])]))
+  };
+  for (const [file, want] of Object.entries(links)) {
+    const html = read(file);
+    const blocks = all(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g, html);
+    assert.equal(blocks.length, 1, `${file}: one block`);
+    assert.ok(headOf(html).includes(blocks[0][0]), `${file}: in the head`);
+    const list = JSON.parse(blocks[0][1]);
+    assert.equal(list['@context'], 'https://schema.org');
+    assert.equal(list['@type'], 'ItemList');
+    assert.equal(`${list.name} — Parakeet`, decode(/<title>([^<]*)<\/title>/.exec(html)[1]), `${file}: named as its title`);
+    assert.deepEqual(Object.keys(list), ['@context', '@type', 'name', 'itemListElement'], file);
+    assert.deepEqual(list.itemListElement, want.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, url })), file);
   }
 });
 
@@ -165,13 +232,13 @@ test('the home\'s JSON-LD: one block in the head that parses, a WebSite named Pa
   }
 });
 
-test('sitemap.xml parses and lists exactly the four canonical URLs, each one a page in public/ that names it as its canonical', () => {
+test('sitemap.xml parses and lists exactly the canonical URLs of the pages search may show, each one a page in public/ that names it as its canonical', () => {
   const xml = read('sitemap.xml');
   const shape = /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">\n((?:\s*<url><loc>[^<&]+<\/loc><\/url>\n)*)<\/urlset>\n?$/;
   const m = shape.exec(xml);
   assert.ok(m, 'a urlset of <url><loc> entries and nothing else: no lastmod, priority or changefreq');
   const locs = all(/<loc>([^<]+)<\/loc>/g, m[1]).map((x) => x[1]);
-  assert.deepEqual(locs, PAGES.map((p) => p.canonical), 'the four canonical URLs, in order');
+  assert.deepEqual(locs, IN_SEARCH.map((p) => p.canonical), 'their canonical URLs, in order');
   for (const loc of locs) {
     const page = PAGES.find((p) => p.canonical === loc);
     assert.ok(page, `${loc} is a page's canonical`);

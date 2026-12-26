@@ -1,0 +1,1890 @@
+{
+  "made": {
+    "by": "scripts/weeks-pick.mjs",
+    "from": "tryparakeet/parakeet-app",
+    "branch": "january",
+    "commit": "476727606cd273c020914c1b658df2b314f8ebfe"
+  },
+  "live": {
+    "version": "1.1.1",
+    "commit": "dd5c681b1990bddf993defc190567b55095795ac",
+    "dinners": 164,
+    "allergies": [
+      "dairy",
+      "eggs",
+      "gluten",
+      "peanuts",
+      "tree nuts",
+      "soy",
+      "sesame",
+      "shellfish",
+      "fish"
+    ]
+  },
+  "people": 4,
+  "pages": [
+    {
+      "slug": "seven-dinners",
+      "lookedThrough": 61,
+      "groceries": 21,
+      "list": [
+        {
+          "section": "Produce",
+          "foods": [
+            {
+              "name": "Carrots",
+              "pack": "2 lb bag",
+              "says": null
+            },
+            {
+              "name": "Garlic",
+              "pack": "1 head",
+              "says": null
+            },
+            {
+              "name": "Grape tomatoes",
+              "pack": "3 packs, 10 oz each",
+              "says": null
+            },
+            {
+              "name": "Green beans",
+              "pack": "12 oz bag",
+              "says": null
+            },
+            {
+              "name": "Green bell pepper",
+              "pack": "2 green bell peppers",
+              "says": null
+            },
+            {
+              "name": "Kale",
+              "pack": "10 oz bag",
+              "says": null
+            },
+            {
+              "name": "Onion",
+              "pack": "3 lb bag",
+              "says": null
+            },
+            {
+              "name": "Red potatoes",
+              "pack": "5 lb bag",
+              "says": null
+            },
+            {
+              "name": "Spinach",
+              "pack": "2 packs, 10 oz each",
+              "says": null
+            },
+            {
+              "name": "Swiss chard",
+              "pack": "3 bunches",
+              "says": null
+            }
+          ]
+        },
+        {
+          "section": "Pantry",
+          "foods": [
+            {
+              "name": "All-purpose flour",
+              "pack": "5 lb bag",
+              "says": "Oodles of Noodles says whole wheat."
+            },
+            {
+              "name": "Chicken broth",
+              "pack": "2 packs, 32 fl oz each",
+              "says": "Chicken Veggie Risotto says reduced fat and unsalted. Mediterranean Potato Soup says low sodium."
+            },
+            {
+              "name": "Egg noodles",
+              "pack": "12 oz bag",
+              "says": "Mediterranean Potato Soup says whole wheat."
+            },
+            {
+              "name": "Instant brown rice",
+              "pack": "14 oz box",
+              "says": null
+            },
+            {
+              "name": "Penne pasta",
+              "pack": "2 packs, 16 oz each",
+              "says": "Oodles of Noodles says whole wheat."
+            },
+            {
+              "name": "Red kidney beans",
+              "pack": "3 packs, 15 oz each",
+              "says": "Red Beans and Rice says low sodium."
+            },
+            {
+              "name": "Split peas",
+              "pack": "16 oz bag",
+              "says": null
+            },
+            {
+              "name": "Vegetable broth",
+              "pack": "2 packs, 32 fl oz each",
+              "says": "Red Beans and Rice, and Oodles of Noodles say low sodium."
+            }
+          ]
+        },
+        {
+          "section": "Meat",
+          "foods": [
+            {
+              "name": "Boneless skinless chicken breasts",
+              "pack": "2 lb pack",
+              "says": null
+            }
+          ]
+        },
+        {
+          "section": "Dairy and eggs",
+          "foods": [
+            {
+              "name": "Cream cheese",
+              "pack": "8 oz package",
+              "says": "Pasta with Spinach Sauce says fat free."
+            },
+            {
+              "name": "Grated Parmesan cheese",
+              "pack": "8 oz canister",
+              "says": null
+            }
+          ]
+        }
+      ],
+      "mayHave": [
+        "Black pepper",
+        "Crushed red pepper",
+        "Dried basil",
+        "Dried oregano",
+        "Garlic powder",
+        "Ground cumin",
+        "Ground nutmeg",
+        "Italian seasoning",
+        "Olive oil",
+        "Salt",
+        "Vegetable oil"
+      ],
+      "dinners": [
+        {
+          "name": "Chicken Veggie Risotto",
+          "url": "https://dinnertonight.tamu.edu/recipe/chicken-veggie-risotto/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "26 min of cooking",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 26,
+          "slowCooker": false,
+          "base": "rice",
+          "meats": [
+            "chicken"
+          ],
+          "diet": "anything"
+        },
+        {
+          "name": "One Dish Chicken Green Beans and Potatoes",
+          "url": "https://dinnertonight.tamu.edu/recipe/one-dish-chicken-green-beans-potatoes/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "1 hr of cooking",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 60,
+          "slowCooker": false,
+          "base": "potatoes",
+          "meats": [
+            "chicken"
+          ],
+          "diet": "anything"
+        },
+        {
+          "name": "Split Pea and Kale Soup",
+          "url": "https://usapulses.org/recipe/wprm-split-pea-and-kale-soup/",
+          "group": "USA Pulses",
+          "time": "40 min",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 40,
+          "slowCooker": false,
+          "base": "none",
+          "meats": [],
+          "diet": "vegan"
+        },
+        {
+          "name": "Mediterranean Potato Soup",
+          "url": "https://potatogoodness.com/recipes/mediterranean-potato-soup/",
+          "group": "Potatoes USA",
+          "time": "35 min",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 35,
+          "slowCooker": false,
+          "base": "potatoes",
+          "meats": [],
+          "diet": "anything"
+        },
+        {
+          "name": "Pasta with Spinach Sauce",
+          "url": "https://dinnertonight.tamu.edu/recipe/pasta-with-spinach-sauce/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "12 min of cooking",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 12,
+          "slowCooker": false,
+          "base": "pasta",
+          "meats": [],
+          "diet": "vegetarian"
+        },
+        {
+          "name": "Red Beans and Rice",
+          "url": "https://www.nhlbi.nih.gov/health/heart-healthy-living/healthy-foods/healthy-eating-recipes/red-beans-and-rice",
+          "group": "NHLBI",
+          "time": "30 min",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 30,
+          "slowCooker": false,
+          "base": "rice",
+          "meats": [],
+          "diet": "vegan"
+        },
+        {
+          "name": "Oodles of Noodles",
+          "url": "https://www.fna.usda.gov/sites/default/files/resource-files/OodlesofNoodlesCACFPhomerecipe.pdf",
+          "group": "USDA Team Nutrition",
+          "time": "35 min",
+          "feeds": 3,
+          "servingsEach": 2,
+          "minutes": 35,
+          "slowCooker": false,
+          "base": "pasta",
+          "meats": [],
+          "diet": "vegan"
+        }
+      ]
+    },
+    {
+      "slug": "no-meat",
+      "lookedThrough": 14,
+      "groceries": 26,
+      "list": [
+        {
+          "section": "Produce",
+          "foods": [
+            {
+              "name": "Carrots",
+              "pack": "2 lb bag",
+              "says": null
+            },
+            {
+              "name": "Celery",
+              "pack": "16 oz bag",
+              "says": null
+            },
+            {
+              "name": "Garlic",
+              "pack": "1 head",
+              "says": null
+            },
+            {
+              "name": "Green bell pepper",
+              "pack": "3 green bell peppers",
+              "says": null
+            },
+            {
+              "name": "Kale",
+              "pack": "10 oz bag",
+              "says": null
+            },
+            {
+              "name": "Onion",
+              "pack": "3 lb bag",
+              "says": null
+            },
+            {
+              "name": "Spinach",
+              "pack": "4 packs, 10 oz each",
+              "says": null
+            }
+          ]
+        },
+        {
+          "section": "Pantry",
+          "foods": [
+            {
+              "name": "Alfredo sauce",
+              "pack": "15 oz jar",
+              "says": null
+            },
+            {
+              "name": "Corn tortillas",
+              "pack": "1 pack of 30",
+              "says": null
+            },
+            {
+              "name": "Diced tomatoes",
+              "pack": "2 packs, 14.5 oz each",
+              "says": "Lentil Soup says low sodium."
+            },
+            {
+              "name": "Great Northern beans",
+              "pack": "2 packs, 15 oz each",
+              "says": null
+            },
+            {
+              "name": "Instant brown rice",
+              "pack": "14 oz box",
+              "says": null
+            },
+            {
+              "name": "Lentils",
+              "pack": "16 oz bag",
+              "says": null
+            },
+            {
+              "name": "Penne pasta",
+              "pack": "2 packs, 16 oz each",
+              "says": "Cheesy Bean & Broccoli Pasta says whole wheat."
+            },
+            {
+              "name": "Red kidney beans",
+              "pack": "3 packs, 15 oz each",
+              "says": "Red Beans and Rice says low sodium."
+            },
+            {
+              "name": "Salsa",
+              "pack": "16 oz jar",
+              "says": null
+            },
+            {
+              "name": "Split peas",
+              "pack": "16 oz bag",
+              "says": null
+            },
+            {
+              "name": "Tomato paste",
+              "pack": "6 oz can",
+              "says": "Lentil Soup says unsalted."
+            },
+            {
+              "name": "Tomato sauce",
+              "pack": "15 oz can",
+              "says": null
+            },
+            {
+              "name": "Vegetable broth",
+              "pack": "2 packs, 32 fl oz each",
+              "says": "Lentil Soup, and Red Beans and Rice say low sodium."
+            }
+          ]
+        },
+        {
+          "section": "Dairy and eggs",
+          "foods": [
+            {
+              "name": "Cottage cheese",
+              "pack": "16 oz tub",
+              "says": "Bean & Cheese Enchiladas says low fat."
+            },
+            {
+              "name": "Cream cheese",
+              "pack": "8 oz package",
+              "says": "Pasta with Spinach Sauce says fat free."
+            },
+            {
+              "name": "Grated Parmesan cheese",
+              "pack": "8 oz canister",
+              "says": null
+            },
+            {
+              "name": "Monterey Jack",
+              "pack": "8 oz bag",
+              "says": "Spinach Quesadillas says low fat."
+            },
+            {
+              "name": "Shredded cheddar cheese",
+              "pack": "8 oz bag",
+              "says": null
+            }
+          ]
+        },
+        {
+          "section": "Frozen",
+          "foods": [
+            {
+              "name": "Frozen broccoli",
+              "pack": "12 oz bag",
+              "says": null
+            }
+          ]
+        }
+      ],
+      "mayHave": [
+        "Black pepper",
+        "Chili powder",
+        "Dried oregano",
+        "Dried thyme",
+        "Garlic powder",
+        "Ground cumin",
+        "Ground nutmeg",
+        "Olive oil",
+        "Onion powder",
+        "Salt",
+        "Vegetable oil"
+      ],
+      "dinners": [
+        {
+          "name": "Pasta with Spinach Sauce",
+          "url": "https://dinnertonight.tamu.edu/recipe/pasta-with-spinach-sauce/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "12 min of cooking",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 12,
+          "slowCooker": false,
+          "base": "pasta",
+          "meats": [],
+          "diet": "vegetarian"
+        },
+        {
+          "name": "Spinach Quesadillas",
+          "url": "https://dinnertonight.tamu.edu/recipe/spinach-quesadillas/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "29 min of cooking",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 29,
+          "slowCooker": false,
+          "base": "tortillas",
+          "meats": [],
+          "diet": "vegetarian"
+        },
+        {
+          "name": "Split Pea and Kale Soup",
+          "url": "https://usapulses.org/recipe/wprm-split-pea-and-kale-soup/",
+          "group": "USA Pulses",
+          "time": "40 min",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 40,
+          "slowCooker": false,
+          "base": "none",
+          "meats": [],
+          "diet": "vegan"
+        },
+        {
+          "name": "Lentil Soup",
+          "url": "https://dinnertonight.tamu.edu/recipe/lentil-soup/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "57 min of cooking",
+          "feeds": 4,
+          "servingsEach": 2,
+          "minutes": 57,
+          "slowCooker": false,
+          "base": "none",
+          "meats": [],
+          "diet": "vegan"
+        },
+        {
+          "name": "Red Beans and Rice",
+          "url": "https://www.nhlbi.nih.gov/health/heart-healthy-living/healthy-foods/healthy-eating-recipes/red-beans-and-rice",
+          "group": "NHLBI",
+          "time": "30 min",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 30,
+          "slowCooker": false,
+          "base": "rice",
+          "meats": [],
+          "diet": "vegan"
+        },
+        {
+          "name": "Bean & Cheese Enchiladas",
+          "url": "https://beaninstitute.com/recipes/bean-cheese-enchiladas",
+          "group": "Bean Institute",
+          "time": "35 min of cooking",
+          "feeds": 4,
+          "servingsEach": 2,
+          "minutes": 35,
+          "slowCooker": false,
+          "base": "tortillas",
+          "meats": [],
+          "diet": "vegetarian"
+        },
+        {
+          "name": "Cheesy Bean & Broccoli Pasta",
+          "url": "https://beaninstitute.com/recipes/cheesy-bean-broccoli-pasta/",
+          "group": "Bean Institute",
+          "time": "20 min of cooking",
+          "feeds": 6,
+          "servingsEach": 1,
+          "minutes": 20,
+          "slowCooker": false,
+          "base": "pasta",
+          "meats": [],
+          "diet": "vegetarian"
+        }
+      ]
+    },
+    {
+      "slug": "vegan",
+      "lookedThrough": 8,
+      "groceries": 31,
+      "list": [
+        {
+          "section": "Produce",
+          "foods": [
+            {
+              "name": "Carrots",
+              "pack": "2 lb bag",
+              "says": null
+            },
+            {
+              "name": "Celery",
+              "pack": "16 oz bag",
+              "says": null
+            },
+            {
+              "name": "Fresh basil",
+              "pack": "0.75 oz clamshell",
+              "says": null
+            },
+            {
+              "name": "Fresh cilantro",
+              "pack": "1 bunch",
+              "says": null
+            },
+            {
+              "name": "Garlic",
+              "pack": "2 heads",
+              "says": null
+            },
+            {
+              "name": "Grape tomatoes",
+              "pack": "2 packs, 10 oz each",
+              "says": null
+            },
+            {
+              "name": "Green bell pepper",
+              "pack": "3 green bell peppers",
+              "says": null
+            },
+            {
+              "name": "Green onions",
+              "pack": "1 bunch",
+              "says": null
+            },
+            {
+              "name": "Kale",
+              "pack": "10 oz bag",
+              "says": null
+            },
+            {
+              "name": "Lime",
+              "pack": "1 lime",
+              "says": null
+            },
+            {
+              "name": "Onion",
+              "pack": "3 lb bag",
+              "says": null
+            },
+            {
+              "name": "Poblano peppers",
+              "pack": "3 poblano peppers",
+              "says": null
+            },
+            {
+              "name": "Red onion",
+              "pack": "1 red onion",
+              "says": null
+            },
+            {
+              "name": "Swiss chard",
+              "pack": "3 bunches",
+              "says": null
+            },
+            {
+              "name": "Tomato",
+              "pack": "1 tomato",
+              "says": null
+            },
+            {
+              "name": "Yellow potatoes",
+              "pack": "3 lb bag",
+              "says": null
+            },
+            {
+              "name": "Yellow squash",
+              "pack": "1 yellow squash",
+              "says": null
+            },
+            {
+              "name": "Zucchini",
+              "pack": "1 zucchini",
+              "says": null
+            }
+          ]
+        },
+        {
+          "section": "Pantry",
+          "foods": [
+            {
+              "name": "All-purpose flour",
+              "pack": "5 lb bag",
+              "says": "Oodles of Noodles says whole wheat."
+            },
+            {
+              "name": "Chickpeas",
+              "pack": "15 oz can",
+              "says": null
+            },
+            {
+              "name": "Coconut milk",
+              "pack": "13.5 fl oz can",
+              "says": null
+            },
+            {
+              "name": "Diced tomatoes",
+              "pack": "2 packs, 14.5 oz each",
+              "says": "Lentil Soup says low sodium."
+            },
+            {
+              "name": "Instant brown rice",
+              "pack": "14 oz box",
+              "says": null
+            },
+            {
+              "name": "Lentils",
+              "pack": "2 packs, 16 oz each",
+              "says": null
+            },
+            {
+              "name": "Long grain white rice",
+              "pack": "32 oz bag",
+              "says": null
+            },
+            {
+              "name": "Penne pasta",
+              "pack": "2 packs, 16 oz each",
+              "says": "Southern Roasted Vegetable Pasta and Oodles of Noodles say whole wheat."
+            },
+            {
+              "name": "Red kidney beans",
+              "pack": "2 packs, 15 oz each",
+              "says": "Red Beans and Rice says low sodium."
+            },
+            {
+              "name": "Split peas",
+              "pack": "16 oz bag",
+              "says": null
+            },
+            {
+              "name": "Tomato paste",
+              "pack": "6 oz can",
+              "says": "Lentil Soup says unsalted."
+            },
+            {
+              "name": "Tomato sauce",
+              "pack": "2 packs, 15 oz each",
+              "says": null
+            },
+            {
+              "name": "Vegetable broth",
+              "pack": "4 packs, 32 fl oz each",
+              "says": "Lentil Soup, Red Beans and Rice, and Oodles of Noodles say low sodium."
+            }
+          ]
+        }
+      ],
+      "mayHave": [
+        "Black pepper",
+        "Dried basil",
+        "Dried oregano",
+        "Dried thyme",
+        "Garam masala",
+        "Ground cinnamon",
+        "Ground cumin",
+        "Olive oil",
+        "Salt",
+        "Vegetable oil"
+      ],
+      "dinners": [
+        {
+          "name": "Southern Roasted Vegetable Pasta",
+          "url": "https://dinnertonight.tamu.edu/recipe/southern-roasted-vegetable-pasta/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "20 min of cooking",
+          "feeds": 4.5,
+          "servingsEach": 2,
+          "minutes": 20,
+          "slowCooker": false,
+          "base": "pasta",
+          "meats": [],
+          "diet": "vegan"
+        },
+        {
+          "name": "Split Pea and Kale Soup",
+          "url": "https://usapulses.org/recipe/wprm-split-pea-and-kale-soup/",
+          "group": "USA Pulses",
+          "time": "40 min",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 40,
+          "slowCooker": false,
+          "base": "none",
+          "meats": [],
+          "diet": "vegan"
+        },
+        {
+          "name": "Lentil Soup",
+          "url": "https://dinnertonight.tamu.edu/recipe/lentil-soup/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "57 min of cooking",
+          "feeds": 4,
+          "servingsEach": 2,
+          "minutes": 57,
+          "slowCooker": false,
+          "base": "none",
+          "meats": [],
+          "diet": "vegan"
+        },
+        {
+          "name": "Red Beans and Rice",
+          "url": "https://www.nhlbi.nih.gov/health/heart-healthy-living/healthy-foods/healthy-eating-recipes/red-beans-and-rice",
+          "group": "NHLBI",
+          "time": "30 min",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 30,
+          "slowCooker": false,
+          "base": "rice",
+          "meats": [],
+          "diet": "vegan"
+        },
+        {
+          "name": "Mexican Lentils & Rice",
+          "url": "https://www.lentils.org/recipe/mexican-lentils-rice/",
+          "group": "Lentils.org",
+          "time": "35 min",
+          "feeds": 4,
+          "servingsEach": 2,
+          "minutes": 35,
+          "slowCooker": false,
+          "base": "rice",
+          "meats": [],
+          "diet": "vegan"
+        },
+        {
+          "name": "Moroccan Curried Chickpeas Over Coconut Milk Mashed Potatoes",
+          "url": "https://potatogoodness.com/recipes/moroccan-curried-chickpeas-over-coconut-milk-mashed-potatoes/",
+          "group": "Potatoes USA",
+          "time": "35 min",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 35,
+          "slowCooker": false,
+          "base": "potatoes",
+          "meats": [],
+          "diet": "vegan"
+        },
+        {
+          "name": "Oodles of Noodles",
+          "url": "https://www.fna.usda.gov/sites/default/files/resource-files/OodlesofNoodlesCACFPhomerecipe.pdf",
+          "group": "USDA Team Nutrition",
+          "time": "35 min",
+          "feeds": 3,
+          "servingsEach": 2,
+          "minutes": 35,
+          "slowCooker": false,
+          "base": "pasta",
+          "meats": [],
+          "diet": "vegan"
+        }
+      ]
+    },
+    {
+      "slug": "dinner-tonight",
+      "lookedThrough": 35,
+      "groceries": 26,
+      "list": [
+        {
+          "section": "Produce",
+          "foods": [
+            {
+              "name": "Fresh basil",
+              "pack": "0.75 oz clamshell",
+              "says": null
+            },
+            {
+              "name": "Fresh cilantro",
+              "pack": "1 bunch",
+              "says": null
+            },
+            {
+              "name": "Fresh parsley",
+              "pack": "1 bunch",
+              "says": null
+            },
+            {
+              "name": "Garlic",
+              "pack": "1 head",
+              "says": null
+            },
+            {
+              "name": "Green beans",
+              "pack": "12 oz bag",
+              "says": null
+            },
+            {
+              "name": "Green bell pepper",
+              "pack": "5 green bell peppers",
+              "says": null
+            },
+            {
+              "name": "Lime",
+              "pack": "1 lime",
+              "says": null
+            },
+            {
+              "name": "Onion",
+              "pack": "3 lb bag",
+              "says": null
+            },
+            {
+              "name": "Orange",
+              "pack": "3 oranges",
+              "says": null
+            },
+            {
+              "name": "Red onion",
+              "pack": "1 red onion",
+              "says": null
+            },
+            {
+              "name": "Red potatoes",
+              "pack": "5 lb bag",
+              "says": null
+            },
+            {
+              "name": "Spinach",
+              "pack": "4 packs, 10 oz each",
+              "says": null
+            },
+            {
+              "name": "Yellow squash",
+              "pack": "1 yellow squash",
+              "says": null
+            },
+            {
+              "name": "Zucchini",
+              "pack": "1 zucchini",
+              "says": null
+            }
+          ]
+        },
+        {
+          "section": "Pantry",
+          "foods": [
+            {
+              "name": "Corn tortillas",
+              "pack": "1 pack of 30",
+              "says": null
+            },
+            {
+              "name": "Instant brown rice",
+              "pack": "14 oz box",
+              "says": null
+            },
+            {
+              "name": "Italian-style stewed tomatoes",
+              "pack": "14.5 oz can",
+              "says": null
+            },
+            {
+              "name": "Penne pasta",
+              "pack": "2 packs, 16 oz each",
+              "says": "Southern Roasted Vegetable Pasta says whole wheat."
+            },
+            {
+              "name": "Salsa",
+              "pack": "16 oz jar",
+              "says": null
+            },
+            {
+              "name": "Tomato sauce",
+              "pack": "15 oz can",
+              "says": "Skillet Chops and Rice says unsalted."
+            }
+          ]
+        },
+        {
+          "section": "Meat",
+          "foods": [
+            {
+              "name": "Boneless skinless chicken breasts",
+              "pack": "2 packs, 2 lb each",
+              "says": null
+            },
+            {
+              "name": "Pork chops",
+              "pack": "1 lb pack",
+              "says": null
+            },
+            {
+              "name": "Tilapia fillets",
+              "pack": "1 lb pack",
+              "says": null
+            }
+          ]
+        },
+        {
+          "section": "Dairy and eggs",
+          "foods": [
+            {
+              "name": "Cream cheese",
+              "pack": "8 oz package",
+              "says": "Pasta with Spinach Sauce says fat free."
+            },
+            {
+              "name": "Grated Parmesan cheese",
+              "pack": "8 oz canister",
+              "says": null
+            },
+            {
+              "name": "Monterey Jack",
+              "pack": "8 oz bag",
+              "says": "Spinach Quesadillas says low fat."
+            }
+          ]
+        }
+      ],
+      "mayHave": [
+        "Black pepper",
+        "Chili powder",
+        "Cooking spray",
+        "Ground cumin",
+        "Ground nutmeg",
+        "Italian seasoning",
+        "Olive oil",
+        "Paprika",
+        "Salt",
+        "Vegetable oil"
+      ],
+      "dinners": [
+        {
+          "name": "Roasted Tilapia with Orange Parsley Salsa",
+          "url": "https://dinnertonight.tamu.edu/recipe/roasted-tilapia-orange-parsley-salsa/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "19 min of cooking",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 19,
+          "slowCooker": false,
+          "base": "rice",
+          "meats": [],
+          "diet": "pescatarian"
+        },
+        {
+          "name": "Sheet Pan Chicken Fajitas",
+          "url": "https://dinnertonight.tamu.edu/recipe/sheet-pan-chicken-fajitas/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "25 min of cooking",
+          "feeds": 3,
+          "servingsEach": 2,
+          "minutes": 25,
+          "slowCooker": false,
+          "base": "none",
+          "meats": [
+            "chicken"
+          ],
+          "diet": "anything"
+        },
+        {
+          "name": "One Dish Chicken Green Beans and Potatoes",
+          "url": "https://dinnertonight.tamu.edu/recipe/one-dish-chicken-green-beans-potatoes/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "1 hr of cooking",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 60,
+          "slowCooker": false,
+          "base": "potatoes",
+          "meats": [
+            "chicken"
+          ],
+          "diet": "anything"
+        },
+        {
+          "name": "Skillet Chops and Rice",
+          "url": "https://dinnertonight.tamu.edu/recipe/skillet-chops-rice/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "25 min",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 25,
+          "slowCooker": false,
+          "base": "rice",
+          "meats": [
+            "pork"
+          ],
+          "diet": "anything"
+        },
+        {
+          "name": "Southern Roasted Vegetable Pasta",
+          "url": "https://dinnertonight.tamu.edu/recipe/southern-roasted-vegetable-pasta/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "20 min of cooking",
+          "feeds": 4.5,
+          "servingsEach": 2,
+          "minutes": 20,
+          "slowCooker": false,
+          "base": "pasta",
+          "meats": [],
+          "diet": "vegan"
+        },
+        {
+          "name": "Pasta with Spinach Sauce",
+          "url": "https://dinnertonight.tamu.edu/recipe/pasta-with-spinach-sauce/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "12 min of cooking",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 12,
+          "slowCooker": false,
+          "base": "pasta",
+          "meats": [],
+          "diet": "vegetarian"
+        },
+        {
+          "name": "Spinach Quesadillas",
+          "url": "https://dinnertonight.tamu.edu/recipe/spinach-quesadillas/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "29 min of cooking",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 29,
+          "slowCooker": false,
+          "base": "tortillas",
+          "meats": [],
+          "diet": "vegetarian"
+        }
+      ]
+    },
+    {
+      "slug": "potatoes-usa",
+      "lookedThrough": 10,
+      "groceries": 32,
+      "list": [
+        {
+          "section": "Produce",
+          "foods": [
+            {
+              "name": "Broccoli",
+              "pack": "12 oz bag",
+              "says": null
+            },
+            {
+              "name": "Carrots",
+              "pack": "2 lb bag",
+              "says": null
+            },
+            {
+              "name": "Celery",
+              "pack": "16 oz bag",
+              "says": null
+            },
+            {
+              "name": "Fresh basil",
+              "pack": "0.75 oz clamshell",
+              "says": null
+            },
+            {
+              "name": "Fresh parsley",
+              "pack": "1 bunch",
+              "says": null
+            },
+            {
+              "name": "Garlic",
+              "pack": "2 heads",
+              "says": null
+            },
+            {
+              "name": "Lemon",
+              "pack": "1 lemon",
+              "says": null
+            },
+            {
+              "name": "Onion",
+              "pack": "3 lb bag",
+              "says": null
+            },
+            {
+              "name": "Red potatoes",
+              "pack": "5 lb bag",
+              "says": null
+            },
+            {
+              "name": "Russet potatoes",
+              "pack": "5 lb bag",
+              "says": null
+            },
+            {
+              "name": "Spinach",
+              "pack": "10 oz bag",
+              "says": null
+            },
+            {
+              "name": "Yellow potatoes",
+              "pack": "2 packs, 3 lb each",
+              "says": null
+            }
+          ]
+        },
+        {
+          "section": "Pantry",
+          "foods": [
+            {
+              "name": "Alfredo sauce",
+              "pack": "15 oz jar",
+              "says": null
+            },
+            {
+              "name": "All-purpose flour",
+              "pack": "5 lb bag",
+              "says": null
+            },
+            {
+              "name": "Basil pesto",
+              "pack": "6.7 oz jar",
+              "says": null
+            },
+            {
+              "name": "Chicken broth",
+              "pack": "2 packs, 32 fl oz each",
+              "says": "Sheet Pan Roasted Turkey and Herbed Potatoes, and Mediterranean Potato Soup say low sodium."
+            },
+            {
+              "name": "Diced tomatoes",
+              "pack": "14.5 oz can",
+              "says": null
+            },
+            {
+              "name": "Egg noodles",
+              "pack": "12 oz bag",
+              "says": "Mediterranean Potato Soup says whole wheat."
+            },
+            {
+              "name": "Great Northern beans",
+              "pack": "15 oz can",
+              "says": null
+            },
+            {
+              "name": "Red kidney beans",
+              "pack": "15 oz can",
+              "says": null
+            },
+            {
+              "name": "Red lentils",
+              "pack": "16 oz bag",
+              "says": null
+            },
+            {
+              "name": "Roasted red peppers",
+              "pack": "16 oz jar",
+              "says": null
+            }
+          ]
+        },
+        {
+          "section": "Meat",
+          "foods": [
+            {
+              "name": "Andouille sausage",
+              "pack": "12 oz package",
+              "says": null
+            },
+            {
+              "name": "Rotisserie chicken",
+              "pack": "1 rotisserie chicken",
+              "says": null
+            },
+            {
+              "name": "Turkey breast",
+              "pack": "3 lb pack",
+              "says": null
+            }
+          ]
+        },
+        {
+          "section": "Dairy and eggs",
+          "foods": [
+            {
+              "name": "Butter",
+              "pack": "16 oz package",
+              "says": null
+            },
+            {
+              "name": "Grated Parmesan cheese",
+              "pack": "8 oz canister",
+              "says": null
+            },
+            {
+              "name": "Milk",
+              "pack": "64 fl oz jug",
+              "says": null
+            },
+            {
+              "name": "Mozzarella cheese, shredded",
+              "pack": "8 oz bag",
+              "says": null
+            },
+            {
+              "name": "Shredded cheddar cheese",
+              "pack": "2 packs, 8 oz each",
+              "says": null
+            },
+            {
+              "name": "Sour cream",
+              "pack": "16 oz tub",
+              "says": null
+            }
+          ]
+        },
+        {
+          "section": "Frozen",
+          "foods": [
+            {
+              "name": "Peeled, deveined shrimp",
+              "pack": "2 lb bag",
+              "says": null
+            }
+          ]
+        }
+      ],
+      "mayHave": [
+        "Black pepper",
+        "Creole seasoning",
+        "Crushed red pepper",
+        "Curry powder",
+        "Garlic powder",
+        "Italian seasoning",
+        "Olive oil",
+        "Rubbed sage",
+        "Salt"
+      ],
+      "dinners": [
+        {
+          "name": "Creamy Tuscan Tater Bake",
+          "url": "https://potatogoodness.com/recipes/creamy-tuscan-tater-bake/",
+          "group": "Potatoes USA",
+          "time": "27 min",
+          "feeds": 6,
+          "servingsEach": 1,
+          "minutes": 27,
+          "slowCooker": false,
+          "base": "potatoes",
+          "meats": [
+            "chicken"
+          ],
+          "diet": "anything"
+        },
+        {
+          "name": "Sheet Pan Roasted Turkey and Herbed Potatoes",
+          "url": "https://potatogoodness.com/recipes/sheet-pan-roasted-turkey-and-herbed-potatoes/",
+          "group": "Potatoes USA",
+          "time": "1 hr 5 min",
+          "feeds": 8,
+          "servingsEach": 1,
+          "minutes": 65,
+          "slowCooker": false,
+          "base": "potatoes",
+          "meats": [
+            "turkey"
+          ],
+          "diet": "anything"
+        },
+        {
+          "name": "Witches Brew Spud Stew",
+          "url": "https://potatogoodness.com/recipes/witches-brew-spud-stew/",
+          "group": "Potatoes USA",
+          "time": "45 min",
+          "feeds": 6,
+          "servingsEach": 1,
+          "minutes": 45,
+          "slowCooker": false,
+          "base": "potatoes",
+          "meats": [],
+          "diet": "anything"
+        },
+        {
+          "name": "Chicken Broccoli Casserole Baked Potato",
+          "url": "https://potatogoodness.com/recipes/chicken-broccoli-casserole-baked-potato/",
+          "group": "Potatoes USA",
+          "time": "1 hr 10 min",
+          "feeds": 6,
+          "servingsEach": 1,
+          "minutes": 70,
+          "slowCooker": false,
+          "base": "potatoes",
+          "meats": [
+            "chicken"
+          ],
+          "diet": "anything"
+        },
+        {
+          "name": "Mediterranean Potato Soup",
+          "url": "https://potatogoodness.com/recipes/mediterranean-potato-soup/",
+          "group": "Potatoes USA",
+          "time": "35 min",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 35,
+          "slowCooker": false,
+          "base": "potatoes",
+          "meats": [],
+          "diet": "anything"
+        },
+        {
+          "name": "Creole Potato Lentil Stew",
+          "url": "https://potatogoodness.com/recipes/creole-potato-lentil-stew/",
+          "group": "Potatoes USA",
+          "time": "40 min",
+          "feeds": 6,
+          "servingsEach": 1,
+          "minutes": 40,
+          "slowCooker": false,
+          "base": "potatoes",
+          "meats": [
+            "pork"
+          ],
+          "diet": "anything"
+        },
+        {
+          "name": "Chili Spiked Shrimp with Pesto Marinated Potatoes",
+          "url": "https://potatogoodness.com/recipes/chili-spiked-shrimp-with-pesto-marinated-potatoes/",
+          "group": "Potatoes USA",
+          "time": "35 min",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 35,
+          "slowCooker": false,
+          "base": "potatoes",
+          "meats": [],
+          "diet": "pescatarian"
+        }
+      ]
+    },
+    {
+      "slug": "lent",
+      "lookedThrough": 17,
+      "nights": [
+        {
+          "date": "2027-02-10",
+          "name": "Roasted Tilapia with Orange Parsley Salsa",
+          "url": "https://dinnertonight.tamu.edu/recipe/roasted-tilapia-orange-parsley-salsa/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "19 min of cooking",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 19,
+          "slowCooker": false,
+          "base": "rice",
+          "meats": [],
+          "diet": "pescatarian",
+          "groceries": 4,
+          "list": [
+            {
+              "section": "Produce",
+              "foods": [
+                {
+                  "name": "Fresh parsley",
+                  "pack": "1 bunch",
+                  "says": null
+                },
+                {
+                  "name": "Orange",
+                  "pack": "3 oranges",
+                  "says": null
+                }
+              ]
+            },
+            {
+              "section": "Pantry",
+              "foods": [
+                {
+                  "name": "Instant brown rice",
+                  "pack": "14 oz box",
+                  "says": null
+                }
+              ]
+            },
+            {
+              "section": "Meat",
+              "foods": [
+                {
+                  "name": "Tilapia fillets",
+                  "pack": "1 lb pack",
+                  "says": null
+                }
+              ]
+            }
+          ],
+          "mayHave": [
+            "Black pepper",
+            "olive oil",
+            "salt"
+          ]
+        },
+        {
+          "date": "2027-02-12",
+          "name": "Spinach Quesadillas",
+          "url": "https://dinnertonight.tamu.edu/recipe/spinach-quesadillas/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "29 min of cooking",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 29,
+          "slowCooker": false,
+          "base": "tortillas",
+          "meats": [],
+          "diet": "vegetarian",
+          "groceries": 4,
+          "list": [
+            {
+              "section": "Produce",
+              "foods": [
+                {
+                  "name": "Spinach",
+                  "pack": "3 packs, 10 oz each",
+                  "says": null
+                }
+              ]
+            },
+            {
+              "section": "Pantry",
+              "foods": [
+                {
+                  "name": "Corn tortillas",
+                  "pack": "1 pack of 30",
+                  "says": null
+                },
+                {
+                  "name": "Salsa",
+                  "pack": "16 oz jar",
+                  "says": null
+                }
+              ]
+            },
+            {
+              "section": "Dairy and eggs",
+              "foods": [
+                {
+                  "name": "Monterey Jack",
+                  "pack": "8 oz bag",
+                  "says": "The recipe says low fat."
+                }
+              ]
+            }
+          ],
+          "mayHave": [
+            "Vegetable oil"
+          ]
+        },
+        {
+          "date": "2027-02-19",
+          "name": "Pasta with Spinach Sauce",
+          "url": "https://dinnertonight.tamu.edu/recipe/pasta-with-spinach-sauce/",
+          "group": "Dinner Tonight, Texas A&M AgriLife",
+          "time": "12 min of cooking",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 12,
+          "slowCooker": false,
+          "base": "pasta",
+          "meats": [],
+          "diet": "vegetarian",
+          "groceries": 5,
+          "list": [
+            {
+              "section": "Produce",
+              "foods": [
+                {
+                  "name": "Garlic",
+                  "pack": "1 head",
+                  "says": null
+                },
+                {
+                  "name": "Spinach",
+                  "pack": "10 oz bag",
+                  "says": null
+                }
+              ]
+            },
+            {
+              "section": "Pantry",
+              "foods": [
+                {
+                  "name": "Penne pasta",
+                  "pack": "16 oz box",
+                  "says": null
+                }
+              ]
+            },
+            {
+              "section": "Dairy and eggs",
+              "foods": [
+                {
+                  "name": "Cream cheese",
+                  "pack": "8 oz package",
+                  "says": "The recipe says fat free."
+                },
+                {
+                  "name": "Grated Parmesan cheese",
+                  "pack": "8 oz canister",
+                  "says": null
+                }
+              ]
+            }
+          ],
+          "mayHave": [
+            "Black pepper",
+            "ground nutmeg",
+            "olive oil",
+            "salt"
+          ]
+        },
+        {
+          "date": "2027-02-26",
+          "name": "Split Pea and Kale Soup",
+          "url": "https://usapulses.org/recipe/wprm-split-pea-and-kale-soup/",
+          "group": "USA Pulses",
+          "time": "40 min",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 40,
+          "slowCooker": false,
+          "base": "none",
+          "meats": [],
+          "diet": "vegan",
+          "groceries": 5,
+          "list": [
+            {
+              "section": "Produce",
+              "foods": [
+                {
+                  "name": "Carrots",
+                  "pack": "2 lb bag",
+                  "says": null
+                },
+                {
+                  "name": "Kale",
+                  "pack": "10 oz bag",
+                  "says": null
+                },
+                {
+                  "name": "Onion",
+                  "pack": "3 lb bag",
+                  "says": null
+                }
+              ]
+            },
+            {
+              "section": "Pantry",
+              "foods": [
+                {
+                  "name": "Split peas",
+                  "pack": "16 oz bag",
+                  "says": null
+                },
+                {
+                  "name": "Vegetable broth",
+                  "pack": "32 fl oz carton",
+                  "says": null
+                }
+              ]
+            }
+          ],
+          "mayHave": [
+            "Black pepper",
+            "olive oil",
+            "salt"
+          ]
+        },
+        {
+          "date": "2027-03-05",
+          "name": "Cheesy Bean & Broccoli Pasta",
+          "url": "https://beaninstitute.com/recipes/cheesy-bean-broccoli-pasta/",
+          "group": "Bean Institute",
+          "time": "20 min of cooking",
+          "feeds": 6,
+          "servingsEach": 1,
+          "minutes": 20,
+          "slowCooker": false,
+          "base": "pasta",
+          "meats": [],
+          "diet": "vegetarian",
+          "groceries": 5,
+          "list": [
+            {
+              "section": "Pantry",
+              "foods": [
+                {
+                  "name": "Alfredo sauce",
+                  "pack": "15 oz jar",
+                  "says": null
+                },
+                {
+                  "name": "Great Northern beans",
+                  "pack": "2 packs, 15 oz each",
+                  "says": null
+                },
+                {
+                  "name": "Penne pasta",
+                  "pack": "16 oz box",
+                  "says": "The recipe says whole wheat."
+                }
+              ]
+            },
+            {
+              "section": "Dairy and eggs",
+              "foods": [
+                {
+                  "name": "Grated Parmesan cheese",
+                  "pack": "8 oz canister",
+                  "says": null
+                }
+              ]
+            },
+            {
+              "section": "Frozen",
+              "foods": [
+                {
+                  "name": "Frozen broccoli",
+                  "pack": "12 oz bag",
+                  "says": null
+                }
+              ]
+            }
+          ],
+          "mayHave": []
+        },
+        {
+          "date": "2027-03-12",
+          "name": "Red Beans and Rice",
+          "url": "https://www.nhlbi.nih.gov/health/heart-healthy-living/healthy-foods/healthy-eating-recipes/red-beans-and-rice",
+          "group": "NHLBI",
+          "time": "30 min",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 30,
+          "slowCooker": false,
+          "base": "rice",
+          "meats": [],
+          "diet": "vegan",
+          "groceries": 6,
+          "list": [
+            {
+              "section": "Produce",
+              "foods": [
+                {
+                  "name": "Garlic",
+                  "pack": "1 head",
+                  "says": null
+                },
+                {
+                  "name": "Green bell pepper",
+                  "pack": "2 green bell peppers",
+                  "says": null
+                },
+                {
+                  "name": "Onion",
+                  "pack": "3 lb bag",
+                  "says": null
+                }
+              ]
+            },
+            {
+              "section": "Pantry",
+              "foods": [
+                {
+                  "name": "Instant brown rice",
+                  "pack": "14 oz box",
+                  "says": null
+                },
+                {
+                  "name": "Red kidney beans",
+                  "pack": "2 packs, 15 oz each",
+                  "says": "The recipe says low sodium."
+                },
+                {
+                  "name": "Vegetable broth",
+                  "pack": "32 fl oz carton",
+                  "says": "The recipe says low sodium."
+                }
+              ]
+            }
+          ],
+          "mayHave": [
+            "Dried oregano",
+            "ground cumin",
+            "olive oil"
+          ]
+        },
+        {
+          "date": "2027-03-19",
+          "name": "Bean & Cheese Enchiladas",
+          "url": "https://beaninstitute.com/recipes/bean-cheese-enchiladas",
+          "group": "Bean Institute",
+          "time": "35 min of cooking",
+          "feeds": 4,
+          "servingsEach": 2,
+          "minutes": 35,
+          "slowCooker": false,
+          "base": "tortillas",
+          "meats": [],
+          "diet": "vegetarian",
+          "groceries": 7,
+          "list": [
+            {
+              "section": "Produce",
+              "foods": [
+                {
+                  "name": "Green bell pepper",
+                  "pack": "1 green bell pepper",
+                  "says": null
+                },
+                {
+                  "name": "Onion",
+                  "pack": "3 lb bag",
+                  "says": null
+                }
+              ]
+            },
+            {
+              "section": "Pantry",
+              "foods": [
+                {
+                  "name": "Corn tortillas",
+                  "pack": "1 pack of 30",
+                  "says": null
+                },
+                {
+                  "name": "Red kidney beans",
+                  "pack": "15 oz can",
+                  "says": null
+                },
+                {
+                  "name": "Tomato sauce",
+                  "pack": "15 oz can",
+                  "says": null
+                }
+              ]
+            },
+            {
+              "section": "Dairy and eggs",
+              "foods": [
+                {
+                  "name": "Cottage cheese",
+                  "pack": "16 oz tub",
+                  "says": "The recipe says low fat."
+                },
+                {
+                  "name": "Shredded cheddar cheese",
+                  "pack": "8 oz bag",
+                  "says": null
+                }
+              ]
+            }
+          ],
+          "mayHave": [
+            "Chili powder",
+            "garlic powder",
+            "onion powder",
+            "salt",
+            "vegetable oil"
+          ]
+        },
+        {
+          "date": "2027-03-26",
+          "name": "Chili Spiked Shrimp with Pesto Marinated Potatoes",
+          "url": "https://potatogoodness.com/recipes/chili-spiked-shrimp-with-pesto-marinated-potatoes/",
+          "group": "Potatoes USA",
+          "time": "35 min",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 35,
+          "slowCooker": false,
+          "base": "potatoes",
+          "meats": [],
+          "diet": "pescatarian",
+          "groceries": 7,
+          "list": [
+            {
+              "section": "Produce",
+              "foods": [
+                {
+                  "name": "Fresh basil",
+                  "pack": "0.75 oz clamshell",
+                  "says": null
+                },
+                {
+                  "name": "Garlic",
+                  "pack": "1 head",
+                  "says": null
+                },
+                {
+                  "name": "Lemon",
+                  "pack": "1 lemon",
+                  "says": null
+                },
+                {
+                  "name": "Yellow potatoes",
+                  "pack": "3 lb bag",
+                  "says": null
+                }
+              ]
+            },
+            {
+              "section": "Pantry",
+              "foods": [
+                {
+                  "name": "Basil pesto",
+                  "pack": "6.7 oz jar",
+                  "says": null
+                }
+              ]
+            },
+            {
+              "section": "Dairy and eggs",
+              "foods": [
+                {
+                  "name": "Grated Parmesan cheese",
+                  "pack": "8 oz canister",
+                  "says": null
+                }
+              ]
+            },
+            {
+              "section": "Frozen",
+              "foods": [
+                {
+                  "name": "Peeled, deveined shrimp",
+                  "pack": "2 lb bag",
+                  "says": null
+                }
+              ]
+            }
+          ],
+          "mayHave": [
+            "Crushed red pepper",
+            "olive oil",
+            "salt"
+          ]
+        }
+      ]
+    }
+  ]
+}

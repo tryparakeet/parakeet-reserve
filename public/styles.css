@@ -936,6 +936,7 @@ html.android .faq details.for-reserve + details:not(.for-reserve) { border-top: 
   display: flex;
   flex-wrap: wrap;
   column-gap: 24px;
+  max-width: 360px;   /* three over two, so no line has one link alone */
   margin-top: 8px;
   font-size: 15px;
   font-weight: 600;
@@ -945,7 +946,7 @@ html.android .faq details.for-reserve + details:not(.for-reserve) { border-top: 
 .foot-links a {
   display: flex;
   align-items: center;
-  height: 44px;
+  min-height: 44px;   /* two lines of a longer name (320 wide at 200% text) make it taller */
 }
 
 .foot-copy { margin-top: 4px; }
@@ -1311,10 +1312,39 @@ html.sheet-open .cta { right: var(--sb, 0px); }
 /* Privacy's closing line stands 32 below its last part */
 .legal-main .legal-sign-off { margin-top: 32px; }
 
+/* About's, the day it last changed: no line holds the year alone, and none of its answers ends on a lonely word */
+.legal-main.legal-questions p { text-wrap: pretty; }
+.legal-main.legal-questions .legal-sign-off { text-wrap: balance; }
+
 /* Support's questions stay the H2 of DESIGN.md §3, 20/700, on both layouts (DESIGN.md §4) */
 .legal-main.legal-questions h2 { font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--ink); }
 
 .legal-main a { color: var(--ink); }
+
+/* About's groups, a link on each line, in the text's size and far enough apart to tap */
+.legal-main ul { margin-top: 8px; }
+
+.legal-main li {
+  padding: 4px 0;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* A store's name whose hyphen isn't a place to turn the line: H-E-B, Hy-Vee */
+.legal-main .whole { white-space: nowrap; }
+
+/* About's link to the email step for Android: the button the home has, in the look of these pages' links. A tap needs its 44,
+   so the next question comes up by what that leaves empty under its words. */
+.legal-main .alt {
+  justify-content: flex-start;
+  margin-bottom: -10px;
+  padding: 0;
+  border-radius: 0;
+  font-weight: 400;
+  text-align: left;
+  text-decoration: underline;
+  white-space: normal;
+}
 
 /* The one form in these pages' look, /admin/app/delete's (netlify/functions/beacon-delete.mjs): the email step's gaps */
 .legal-main form {
@@ -1331,6 +1361,207 @@ body.legal .footer {
   margin-top: 64px;
   padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
 }
+
+/* ---------- The free weeks (SITE-24): /weeks and each week under it, made by scripts/make-pages.mjs ----------
+   The legal pages' header and footer around the home's own pieces: its H1 and answer line on the cream, white tiles
+   with a hairline, the stores' tile with its chips, and Prices and Recipes. Nothing here moves. */
+.week-top { padding: 0 var(--gutter); }
+
+.week-top h1 {
+  margin-top: var(--h1-mt);
+  font-size: var(--h1);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  overflow-wrap: break-word;   /* "Wednesday" at 200% text is wider than a phone */
+}
+
+.week-top p {
+  margin-top: var(--answer-mt);
+  font-size: var(--answer);
+  line-height: var(--answer-lh);
+  color: var(--ink-70);
+  text-wrap: pretty;
+}
+
+/* weeks.js shows it, where the browser can print */
+.week-top .btn { margin-top: 20px; }
+.week-top .btn[hidden] { display: none; }
+
+.week-tile {
+  margin: 16px 12px 0;
+  padding: 24px var(--gutter);
+  border: 1px solid var(--ink-10);
+  border-radius: 28px;
+  background: var(--white);
+}
+
+.week-tile h2 {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 26px;
+  text-wrap: balance;
+}
+
+/* The order to cook a week in, under "Dinners" */
+.week-order {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--ink-70);
+  text-wrap: pretty;
+}
+
+/* A row's name is a link, and the whole row is its target. The name is a block, since Chrome leaves lines that share a box
+   with a placed one, the target, as they fall: "Potatoes" alone on the last. */
+.week-rows > * {
+  position: relative;
+  padding: 12px 0;
+  text-wrap: pretty;
+}
+
+.week-rows > * + * { border-top: 1px solid var(--ink-10); }
+.week-tile.week-rows > :first-child { padding-top: 0; }
+.week-rows > :last-child { padding-bottom: 0; }
+
+.week-rows a {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.week-rows a::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.week-rows p {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--ink-70);
+}
+
+/* The app's list row (DESIGN.md §5), with a box in place of its circle, since the page is made to print, and the pack
+   in the price's place, since it has no price. A pack with no room beside its food goes under it, so a food's name stays
+   whole. The box stands level with the name's first line, however large the text, and its edge is ink-48, the lightest
+   that still shows (3:1 on white). */
+div.week-foods { margin-top: 12px; }
+.week-foods .label { margin-top: 20px; }
+.week-half:first-child > :first-child > .label { margin-top: 0; }
+.week-foods li:not(:last-child),
+.week-foods .goes-on li { border-bottom: 1px solid var(--ink-10); }   /* a section's list that goes on in the other half */
+
+.food {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  padding: 10px 0 10px 34px;
+  font-size: 17px;
+  line-height: 24px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.food input {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 1px -34px;
+  margin-block: calc((1lh - 22px) / 2);
+  font: inherit;
+  border: 1.5px solid var(--ink-48);
+  border-radius: 22.37%;
+  background: var(--white);
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.food input:checked {
+  border-color: var(--sky);
+  background: var(--sky);
+}
+
+.food input:checked::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  width: 7px;
+  height: 12px;
+  border: solid var(--white);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.food-name {
+  flex: 1 1 auto;
+  max-width: 100%;   /* so a name longer than its row turns beside the box, not under it */
+}
+
+.food-pack {
+  font-size: 15px;
+  color: var(--ink-70);
+}
+
+.food-says {
+  flex: none;
+  width: 100%;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-62);
+  text-wrap: pretty;
+}
+
+.food input:checked ~ * {
+  color: var(--ink-62);
+  text-decoration: line-through;
+}
+
+/* A dinner of Lent has a tile of its own: its date, its short list with no sections, and what you may have in a line */
+.week-nights .label { margin-top: 20px; }
+
+.week-nights .week-have {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--ink-70);
+  text-wrap: pretty;
+}
+
+/* How it was counted, and the line on allergies, in the home's two facts */
+.weeks .fact p { text-wrap: pretty; }
+
+/* Made by Parakeet: Apple's badge as the bar shows it, or Android's button on an Android phone */
+.week-made p {
+  font-size: 17px;
+  line-height: 24px;
+  text-wrap: pretty;
+}
+
+.week-made .reserve-row {
+  justify-content: flex-start;
+  margin-top: 12px;
+}
+
+.week-made .btn-final { margin-top: 16px; }
+
+.week-made .week-belong {
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--ink-70);
+}
+
+/* The printed page's foot */
+.week-address { display: none; }
 
 /* ---------- The computer: 900 px wide and up (C-1440, C-page-1440; F-1024 and C-page-1024 narrowing) ----------
    Every number runs in a straight line from its 1024 board's value at 1024 wide to its 1440 board's at 1440:
@@ -1500,8 +1731,10 @@ body.legal .footer {
   html.sheet-open .top { position: fixed; right: var(--sb, 0px); left: 0; max-width: 1440px; margin: 0 auto; }
   html.sheet-open .page { padding-top: calc(var(--top-h) + env(safe-area-inset-top, 0px)); }
 
-  /* Privacy, Terms and Support: the same header with no Reserve, so it scrolls away with the page (P-1440) */
+  /* Privacy, Terms and Support: the same header with no Reserve, so it scrolls away with the page (P-1440), and keeps its
+     own place in it while About's or a free week's email step is open */
   body.legal .top { position: static; }
+  html.sheet-open .legal .page { padding-top: 0; }
 
   /* Their words in a 680 column (760 with 40 on each side): the title 64, the text 17/26, headings 19/25 */
   .legal-main {
@@ -1515,6 +1748,13 @@ body.legal .footer {
     font-size: 17px;
     line-height: 26px;
   }
+
+  .legal-main li {
+    font-size: 17px;
+    line-height: 26px;
+  }
+
+  .legal-main .alt { font-size: 17px; }
 
   .legal-main h2 {
     font-size: 19px;
@@ -1893,6 +2133,89 @@ body.legal .footer {
     line-height: var(--fact-lh);
   }
 
+  /* The free weeks: the title and its line with the Print button across from them, the dinners over their list, or
+     beside it from 1200 wide, where both fit, then what you may have, the two facts and Parakeet's own tile. The list
+     takes two even columns: a section may go on in the second, two foods or more on each side. Lent's dates stand two by
+     two. Lines of words keep to the home's own widths. */
+  .week-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 40px;
+    align-items: end;
+    padding: 24px var(--pad) 8px;
+  }
+
+  .week-top h1 {
+    grid-column: 1;
+    max-width: var(--lede-w);
+    margin-top: 0;
+    font-size: var(--lede-h2);
+    line-height: var(--lede-h2-lh);
+  }
+
+  .week-top p {
+    grid-column: 1;
+    max-width: var(--lede-w);
+  }
+
+  .week-top .btn {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    width: auto;
+    margin-top: 0;
+    padding: 0 40px;
+  }
+
+  .week-tile {
+    margin: 16px var(--pad) 0;
+    padding: var(--fact-pad);
+    border-radius: 36px;
+  }
+
+  .week,
+  .week-nights {
+    display: grid;
+    gap: 16px;
+    margin: 16px var(--pad) 0;
+  }
+
+  .week-nights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .week .week-tile,
+  .week-nights .week-tile { margin: 0; }
+
+  .week .week-foods {
+    columns: 2;
+    column-gap: 40px;
+  }
+
+  .week-foods .label,
+  .week-foods .label + ul > :first-child,
+  .week-foods ul:not(.goes-on) > :nth-last-child(2) { break-after: avoid; }
+  .week-foods li { break-inside: avoid; }
+
+  .week-made {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 40px;
+    align-items: center;
+  }
+
+  .week-made .reserve-row,
+  .week-made .btn-final { margin-top: 0; }
+
+  .week-made .btn-final { padding: 0 32px; }
+  .week-made p { max-width: var(--lede-p-w); }
+
+  @media (min-width: 1200px) {
+    .week { grid-template-columns: var(--phone-col) minmax(0, 1fr); }
+  }
+
+  /* The dinners take the page's width here, still one under another, since their order counts */
+  @media (max-width: 1199.98px) {
+    .week .week-rows p { display: inline; margin-right: 12px; }
+  }
+
   /* The footer (C-page-1440): the first line, the address and the © on the left, the links on the right,
      14/20; under them the giant row, the bird at min(296px, 20.5vw) beside the wordmark as tall as the
      board's min(260px, 18vw) word (0.6464 of the bird). The row is 4.2993 birds wide plus its gap (28 to
@@ -1920,6 +2243,7 @@ body.legal .footer {
     grid-column: 2;
     flex-wrap: nowrap;
     column-gap: 28px;
+    max-width: none;
     margin-top: 0;
   }
 
@@ -2021,4 +2345,184 @@ body.legal .footer {
   .step.step-in { animation: none; }
   .btn-final.band::after { display: none; animation: none; }
   .field input.shake { animation: none; }
+}
+
+/* ---------- A free week on paper: one sheet of US Letter (SITE-24) ----------
+   The title and its line, the dinners' names in the order to cook them, the list with its boxes, what you may have, the
+   line on allergies, whose the recipes are and the page's address. The list's two halves stand side by side; the page has them
+   in its markup (scripts/weeks-pages.mjs), since WebKit prints CSS columns as one. Lent's dates stand two by two, each over its
+   own list. All ink on white, since browsers leave out backgrounds: a ticked box prints its check in ink. Each food takes a
+   line with its pack, and a week's notes, which name their dinners, one under it; Lent's short ones stay beside theirs.
+   The sheet is 720 px wide in every browser. Half-inch margins leave Chrome and Firefox that much. Safari, and every browser on
+   an iPhone, would lay it out narrower and print it larger, but they shrink a page to its widest box, so the page asks for its
+   720. An iPhone adds margins of its own, which leave 914 px of height where the others have 960. Every sheet ends 48 px or
+   more above the 914, for a printer's own margins. */
+@media print {
+  @page { size: letter portrait; margin: 0.5in; }
+
+  .weeks {
+    --ink-70: var(--ink);
+    --ink-62: var(--ink);
+    --ink-48: var(--ink);
+    font-size: 13px;
+    line-height: 16px;
+  }
+
+  /* Apart, since a browser without :has() drops the whole rule it's in */
+  html:has(.weeks) { background: var(--white); }
+  .weeks { background: var(--white); }
+
+  .weeks .page { width: 720px; max-width: none; padding: 0; }
+
+  .weeks .week,
+  .weeks .week-top,
+  .weeks .week-tile,
+  .weeks .week-have,
+  .weeks .facts,
+  .weeks .fact {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .weeks p,
+  .weeks .label,
+  .weeks .chip,
+  .weeks .week-belong,
+  .weeks .week-nights .week-have {
+    max-width: none;
+    margin: 0;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .weeks .week-top h1 {
+    max-width: none;
+    margin: 0;
+    font-size: 20px;
+    line-height: 26px;
+    letter-spacing: 0;
+  }
+
+  .weeks .week-tile h2 {
+    font-size: 15px;
+    line-height: 20px;
+    break-after: avoid;
+  }
+
+  .weeks .week-tile { margin-top: 10px; }
+
+  .weeks .week-nights {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 24px;
+    margin: 0;
+  }
+
+  .weeks .week .week-foods {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 24px;
+    margin: 0;
+  }
+
+  /* A dinner's name and what's under it on the screen run on in a line, one dinner under another, since their order counts */
+  .weeks .week .week-rows { margin-top: 4px; }
+
+  .weeks .week-rows > * {
+    padding: 1px 0 1px 22px;
+    border: 0;
+    text-indent: -22px;
+    break-inside: avoid;
+  }
+
+  .weeks .week-rows a {
+    display: inline;
+    margin-right: 6px;
+    font-size: 15px;
+    line-height: 18px;
+    text-decoration: none;
+  }
+
+  .weeks .week-rows p { display: inline; margin-right: 6px; }
+
+  .weeks .week-foods .label { margin-top: 10px; }
+  .weeks .week-half > :first-child > .label { margin-top: 0; }
+  .weeks .week-foods li { border: 0; break-inside: avoid; }
+
+  .weeks .food {
+    display: block;
+    padding: 1px 0 1px 22px;
+    font-size: 15px;
+    line-height: 18px;
+    text-indent: -22px;
+  }
+
+  .weeks .food > span { margin-right: 4px; }
+  .weeks .food-name { font-weight: 600; }
+  .weeks .food-pack,
+  .weeks .food-says { font-size: 13px; line-height: 16px; }
+  .weeks .food-pack { white-space: nowrap; }
+  .weeks .food-says { display: block; text-indent: 0; }
+
+  .weeks .food input {
+    width: 14px;
+    height: 14px;
+    margin: 0 8px 0 0;
+    border-width: 1px;
+    background: none;
+    vertical-align: -2px;
+  }
+
+  .weeks .food input:checked { border-color: var(--ink); }
+
+  .weeks .food input:checked::after {
+    top: 1px;
+    left: 4px;
+    width: 4px;
+    height: 8px;
+    border-color: var(--ink);
+  }
+
+  /* Lent's eight lists, closer together */
+  .weeks .week-nights .week-tile { margin-top: 4px; line-height: 15px; }
+  .weeks .week-nights h2 { line-height: 17px; }
+  .weeks .week-nights .week-rows > * { padding-block: 0; }
+  .weeks .week-nights .food { padding-block: 0; font-size: 13px; line-height: 15px; }
+  .weeks .week-nights .food input { width: 12px; height: 12px; margin-right: 10px; }
+  .weeks .week-nights .food input:checked::after { left: 3px; height: 7px; }
+  .weeks .week-nights .food-pack,
+  .weeks .week-nights .food-says { line-height: 15px; }
+  .weeks .week-nights .food-says { display: inline; white-space: nowrap; }
+
+  .weeks .week-have { margin-top: 10px; }
+
+  .weeks .week-have .label,
+  .weeks .week-have .chips,
+  .weeks .week-have .chip,
+  .weeks .week-nights .label,
+  .weeks .week-nights .week-have,
+  .weeks .week-made,
+  .weeks .week-belong { display: inline; }
+
+  .weeks .week-have .label,
+  .weeks .week-nights .label { margin-right: 4px; }
+
+  .weeks .chip { padding: 0; border: 0; font-weight: 400; }
+  .weeks .chip:not(:last-child)::after { content: ", "; }
+
+  .weeks .facts { margin: 6px 0; }
+  .weeks .week-address { display: block; margin-top: 6px; }
+
+  .weeks .top,
+  body.weeks .footer,   /* over the wide window's own rule, which WebKit still goes by on paper */
+  .weeks .week-top .btn,
+  .weeks .week-nights .week-groceries,
+  .weeks .week-counted,
+  .weeks .week-opens,
+  .weeks .fact h2,
+  .weeks .week-made > :not(.week-belong) { display: none; }
 }
