@@ -322,12 +322,14 @@ export function weeksPictures(data, pieces) {
 export function weeksPages(data, pieces) {
   const weeks = data.pages.map((picked) => weekOf(picked, data));
   const open = weeks.filter((week) => !week.hidden);
+  const pictures = weeksPictures(data, pieces);
   return {
     ...Object.fromEntries(weeks.map((week) => [`weeks/${week.slug}.html`, framed({
       address: week.address,
       title: week.title,
       description: [week.sentence, week.opens, NO_SIGN_UP].filter(Boolean).join(' '),
       hidden: week.hidden,
+      picture: pictures[week.address],
       items: week.dinners ?? week.nights,
       script: '/weeks.js',
       body: lines([
@@ -351,6 +353,7 @@ export function weeksPages(data, pieces) {
       address: '/weeks',
       title: ALL_WEEKS.title,
       description: ALL_WEEKS.sentence,
+      picture: pictures['/weeks'],
       items: open.map((week) => ({ name: week.title, url: `${ORIGIN}${week.address}` })),
       body: lines([
         top(ALL_WEEKS),

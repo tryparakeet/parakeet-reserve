@@ -8,6 +8,7 @@
 // - "Send this list" hands the phone's share sheet the title, the list with its packs and the page's address, and a browser that
 //   can't share copies the same words;
 // - with the script off each page is whole, less Print and "Send this list", which show only where they work;
+// - inside TikTok, Instagram, Facebook and Pinterest one line stands in those two buttons' place and says how to print;
 // - each week prints on one sheet of US Letter, an iPhone's too: the list in two halves with its boxes, the dinners' names and
 //   the page's address;
 // - the code on that sheet, on paper only, opens the same week, as a reader that isn't ours reads it back from the page;
@@ -20,7 +21,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test, expect, ROOT, APP_STORE, bbox, frames, sheetSettled, sideways, stopAppStore, waitForRows } from './fixtures.mjs';
-import { REAL_UAS, COMPUTER_UAS } from '../fixtures/user-agents.mjs';
+import { REAL_UAS, COMPUTER_UAS, PINTEREST_UAS } from '../fixtures/user-agents.mjs';
 
 const weeks = JSON.parse(readFileSync(join(ROOT, 'data', 'weeks.json'), 'utf8')).pages;
 const WEEKS = weeks.map((week) => `/weeks/${week.slug}`);
@@ -227,10 +228,14 @@ test('a dinner\'s whole row is its link, one tab stop, and a food is named by it
 
 // ——— Print ———
 
+/** What stands in the buttons' place inside an app whose own browser can't be counted on to print. */
+const HOW_TO_PRINT = 'To print it, open this page in Safari or Chrome.';
+
 test('Print shows on each week and asks the browser to print once; /weeks and About have none', async ({ page }) => {
   await page.addInitScript(() => { window.asked = 0; window.print = () => { window.asked += 1; }; });
   for (const path of WEEKS) {
     await page.goto(path);
+    await expect(page.getByText(HOW_TO_PRINT)).toHaveCount(0);
     const button = page.getByRole('button', { name: 'Print', exact: true });
     await button.click();
     expect(await page.evaluate(() => window.asked), path).toBe(1);
@@ -257,16 +262,35 @@ test('the buttons\' room is kept from the start, so nothing under them moves whe
   }
 });
 
-for (const [name, userAgent] of [['TikTok', REAL_UAS.tiktok_ios], ['TikTok on Android', REAL_UAS.tiktok_android], ['Instagram', REAL_UAS.instagram_ios], ['Facebook', REAL_UAS.facebook_ios]]) {
-  test.describe(`inside ${name}, whose browser can't print`, () => {
+for (const [name, userAgent] of [
+  ['TikTok', REAL_UAS.tiktok_ios],
+  ['TikTok on Android', REAL_UAS.tiktok_android],
+  ['Instagram', REAL_UAS.instagram_ios],
+  ['Facebook', REAL_UAS.facebook_ios],
+  ['Pinterest', PINTEREST_UAS.ios],
+  ['Pinterest on Android', PINTEREST_UAS.android],
+]) {
+  test.describe(`inside ${name}`, () => {
     test.use({ userAgent });
 
-    test('there is no Print button, no "Send this list", and no room left empty for them', async ({ page }) => {
-      await page.goto('/weeks/lent');
-      await expect(page.locator('h1')).toBeVisible();
-      await expect(page.locator('.week-do button')).toHaveCount(2);
-      await expect(page.locator('.week-do button:visible')).toHaveCount(0);
-      expect(await page.locator('.week-do').evaluate((el) => el.getBoundingClientRect().height)).toBe(0);
+    test('no Print button and no "Send this list": one line in their place says how to print, on every week', async ({ page }) => {
+      for (const path of WEEKS) {
+        await page.goto(path);
+        await expect(page.locator('.week-top button'), path).toHaveCount(0);
+        const line = page.getByText(HOW_TO_PRINT, { exact: true });
+        await expect(line, path).toBeVisible();
+        for (const width of [320, 393, 1180]) {
+          await page.setViewportSize({ width, height: 700 });
+          const [sentence, how, below] = await Promise.all([page.locator('.week-top p').first(), line, page.locator('.week-tile').first()].map(bbox));
+          expect(how.left, `${path}, ${width} wide: under the sentence, from the same edge`).toBe(sentence.left);
+          expect(how.top - sentence.bottom).toBeGreaterThanOrEqual(8);
+          expect(below.top - how.bottom, 'and right over the first tile, with no room left empty').toBeLessThanOrEqual(24);
+          await fits(page, `${path}, ${width} wide`);
+        }
+        await page.emulateMedia({ media: 'print' });
+        await expect(line, `${path}: not on a sheet the app's own menu prints`).toBeHidden();
+        await page.emulateMedia({ media: null });
+      }
     });
   });
 }

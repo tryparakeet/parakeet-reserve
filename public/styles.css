@@ -1390,7 +1390,6 @@ body.legal .footer {
 .week-do .btn { margin-top: 20px; }
 .week-do .alt { margin: 4px auto 0; }
 .week-do [hidden] { visibility: hidden; }
-.week-do[hidden] { display: none; }
 
 @media (scripting: none) {
   .week-do [hidden] { display: none; }
@@ -2560,6 +2559,7 @@ div.week-foods { margin-top: 12px; }
   .weeks .top,
   body.weeks .footer,   /* over the wide window's own rule, which WebKit still goes by on paper */
   .weeks .week-do,
+  .weeks .week-how,
   .weeks .week-nights .week-groceries,
   .weeks .week-counted,
   .weeks .week-opens,

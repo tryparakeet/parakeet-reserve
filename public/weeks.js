@@ -1,14 +1,17 @@
-// The two buttons at the top of a free week. Each shows only where it works: neither with the script off, and neither inside
-// TikTok, Instagram or Facebook, whose own browsers do nothing when a page asks to print. The page keeps their room until this
-// has run, so it's given back where they don't show.
+// The two buttons at the top of a free week. Each shows only where it works, and neither with the script off. TikTok, Instagram,
+// Facebook and Pinterest open a page in a browser of their own that can't be counted on to print: there, one line in the
+// buttons' place says how to. The page keeps the buttons' room until this has run.
 //
 // "Send this list" opens the phone's own share sheet with the list in words, the way the app writes one it shares. A browser that
 // can't share says "Copy this list", and copies it.
 (function () {
   'use strict';
 
-  if (/BytedanceWebview|musical_ly|TikTok|Instagram|FBAN|FBAV|FB_IAB|FBIOS|FB4A/i.test(navigator.userAgent)) {
-    document.querySelector('.week-do').hidden = true;
+  if (/BytedanceWebview|musical_ly|TikTok|Instagram|FBAN|FBAV|FB_IAB|FBIOS|FB4A|Pinterest/i.test(navigator.userAgent)) {
+    var how = document.createElement('p');
+    how.className = 'week-how';
+    how.textContent = 'To print it, open this page in Safari or Chrome.';
+    document.querySelector('.week-do').replaceWith(how);
     return;
   }
 

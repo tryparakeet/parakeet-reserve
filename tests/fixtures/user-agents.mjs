@@ -28,6 +28,13 @@ export const REAL_UAS = {
   facebook_ios: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/467.0.0.37.108;FBBV/605130014;FBDV/iPhone15,2;FBMD/iPhone;FBSN/iOS;FBSV/17.5;FBSS/3;FBID/phone;FBLC/en_US;FBOP/5;FBRV/0]'
 };
 
+// Pinterest's own browser, by how its name ends: "Pinterest/iOS" on its help page, "[Pinterest/Android]" where people post it.
+// Kept apart from REAL_UAS for the same reason as COMPUTER_UAS below.
+export const PINTEREST_UAS = {
+  ios: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Pinterest/iOS',
+  android: 'Mozilla/5.0 (Linux; Android 14; Pixel 7 Build/UQ1A.240105.004; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.6367.179 Mobile Safari/537.36 [Pinterest/Android]'
+};
+
 // The user agent of the e2e browser context (an iPhone in Safari).
 export const DEFAULT_MOBILE_UA = REAL_UAS.safari_ios;
 
