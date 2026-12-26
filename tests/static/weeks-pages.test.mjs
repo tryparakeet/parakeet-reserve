@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { piecesOf } from '../../scripts/page-frame.mjs';
 import { groupsOnHome } from '../../scripts/weeks-groups.mjs';
-import { NOTED_HERE, NOT_SEEN_YET, weeksPages } from '../../scripts/weeks-pages.mjs';
+import { NOTED_HERE, NOT_SEEN_YET, weeksPages, weeksPictures } from '../../scripts/weeks-pages.mjs';
 
 const at = (file) => new URL(`../../${file}`, import.meta.url);
 const read = (file) => readFileSync(at(file), 'utf8');
@@ -167,6 +167,38 @@ test('every dinner\'s name opens a page of the group named beside it, in a new t
     for (const { url, name, group } of shown) assert.equal(new URL(url).host, groups.find((g) => g.name === group)?.host, `${slug}: ${name}`);
     assert.equal(each(/<a [^>]*href="(https?:[^"]+)"/g, mainOf(html)).length, shown.length + 1, `${slug}: no other link out but the App Store's`);
   }
+});
+
+// ——— The picture a link to each page shows (SITE-25 §2) ———
+
+test('each page\'s picture: its title over the first of its list, in the site\'s colors, with no group\'s name; the same in words; and a changed list is a new picture', () => {
+  const pictures = weeksPictures(data, piecesOf(home));
+  const title = ({ slug, groceries: N }) => THE_WORDS[slug]({ N })[0].replace(/ from [^,]+,/, '');
+  const open = pages.filter((week) => !NOT_SEEN_YET.includes(week.slug)).map(title);
+  const want = {
+    '/weeks': ['Free weeks of dinners, each on one grocery list.', open, open.join(' ')],
+    ...Object.fromEntries(pages.map((week) => {
+      const foods = week.list?.flatMap((s) => s.foods.map((f) => f.name));
+      return [`/weeks/${week.slug}`, [title(week), ...(foods
+        ? [foods.slice(0, 6), `The list begins: ${foods.slice(0, 4).join(', ')} and ${foods[4]}.`]
+        : [week.nights.slice(0, 4).map((night, i) => `${DATES[i]} ${night.name}`), week.nights.slice(0, 3).map((night, i) => `${DATES[i]}: ${night.name}.`).join(' ')])]];
+    })),
+  };
+  assert.deepEqual(Object.keys(pictures).sort(), Object.keys(want).sort());
+  const tokens = /:root \{[\s\S]*?\n\}/.exec(read('public/styles.css'))[0];
+  for (const [address, [over, rows, said]] of Object.entries(want)) {
+    const { file, alt, drawing } = pictures[address];
+    const words = textOf(drawing.slice(drawing.indexOf('<div class="poster">')));
+    assert.equal(words, `${over} ${rows.join(' ')}`, address);
+    assert.equal(alt, `Parakeet. ${over} ${said}`, address);
+    for (const { name } of groupsOnHome(home)) assert.ok(!`${words} ${alt}`.includes(name.split(',')[0]), `${address}: ${name}`);
+    for (const color of drawing.match(/#[0-9A-F]{6}|rgba\([^)]+\)/g)) assert.ok(tokens.includes(color), `${address}: ${color}`);
+    assert.match(file, new RegExp(`^share-${address.split('/').pop()}-[0-9a-f]{8}\\.png$`));
+  }
+  const changed = structuredClone(data);
+  changed.pages.find((week) => week.slug === 'vegan').list[0].foods[0].name = 'Fennel';
+  const others = Object.entries(weeksPictures(changed, piecesOf(home))).filter(([address, { file }]) => file !== pictures[address].file);
+  assert.deepEqual(others.map(([address]) => address), ['/weeks/vegan']);
 });
 
 // ——— What never stands on them ———

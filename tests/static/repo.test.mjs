@@ -1,4 +1,4 @@
-// The repo as a whole: package.json (one dependency, two pinned devDependencies, the scripts), the identity
+// The repo as a whole: package.json (one dependency, three pinned devDependencies, the scripts), the identity
 // scrub over everything that ships, event.mjs's constants and exports, the cookie name agreeing across the
 // function, the client and the privacy page, .gitignore; the functions folder; beacon.mjs's exports, limits and
 // allowlist against parakeet-app's docs/BEACON.md §3, and the request headers it may read; the schedules of
@@ -33,12 +33,12 @@ const eventSrc = readFileSync(join(ROOT, 'netlify', 'functions', 'event.mjs'), '
 const appSrc = readFileSync(join(ROOT, 'public', 'app.js'), 'utf8');
 const privacySrc = readFileSync(join(ROOT, 'public', 'privacy.html'), 'utf8');
 
-test('package.json: name, one dependency, jsqr and playwright pinned exactly, the scripts, engines', () => {
+test('package.json: name, one dependency, the pictures\' letters, jsqr and playwright pinned exactly, the scripts, engines', () => {
   assert.equal(pkg.name, 'parakeet-reserve');
   assert.equal(pkg.private, true);
   assert.deepEqual(Object.keys(pkg.dependencies || {}), ['@netlify/blobs']);
   assert.match(pkg.dependencies['@netlify/blobs'], /^\^?11\./);
-  assert.deepEqual(pkg.devDependencies, { jsqr: '1.4.0', playwright: '1.56.1' }, 'each at one exact version, for the tests alone');
+  assert.deepEqual(pkg.devDependencies, { '@fontsource/outfit': '6.0.0', jsqr: '1.4.0', playwright: '1.56.1' }, 'each at one exact version, for the scripts and the tests alone');
   for (const s of ['test', 'test:e2e', 'check', 'serve']) assert.ok(pkg.scripts && pkg.scripts[s], `script ${s}`);
   assert.match(pkg.scripts.test, /node --test/);
   assert.match(pkg.scripts.test, /tests\/unit/);

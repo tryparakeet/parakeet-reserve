@@ -22,7 +22,7 @@ netlify/functions/zip3-states.json  the ZIP3-to-state table the beacon's read us
 public/                             index.html, styles.css, app.js, privacy.html, terms.html, support.html, robots.txt, sitemap.xml, icons, media/; and made by scripts/make-pages.mjs, never typed: about.html, weeks.html, weeks/ (weeks.js is their Print button)
 data/weeks.json                     the free weeks' dinners and lists, written by scripts/weeks-pick.mjs (SITE-24)
 netlify.toml                        rewrites (/admin/app/delete → beacon-delete; /go and /from → 302; /privacy, /terms, /support, /about, /weeks and each week), headers (CSP); the other functions' addresses are in their own files
-scripts/                            serve.mjs (local harness), make-site-images.sh, make-placeholder-media.sh, make-test-clip.sh, make-icons.mjs; for the free weeks and About: weeks-pick.mjs (with weeks-app, weeks-groups and weeks-search), make-pages.mjs (with page-frame, weeks-pages, scan-code and about-page) and weeks-links.mjs
+scripts/                            serve.mjs (local harness), make-site-images.sh, make-placeholder-media.sh, make-test-clip.sh, make-icons.mjs; for the free weeks and About: weeks-pick.mjs (with weeks-app, weeks-groups and weeks-search), make-pages.mjs (with page-frame, weeks-pages, scan-code and about-page), make-pictures.mjs (with weeks-pictures) and weeks-links.mjs
 tests/unit                          the functions and their summaries (node --test, no browser)
 tests/static                        netlify.toml, public/, repo checks (node --test)
 tests/e2e                           Playwright against the harness (tests/helpers/harness.mjs)
@@ -34,7 +34,7 @@ HOURS.md                            time spent
 ## Scripts
 
 ```sh
-npm ci                  # installs @netlify/blobs, playwright 1.56.1 and jsqr (no browser download: never run `playwright install` here)
+npm ci                  # installs @netlify/blobs, playwright 1.56.1, jsqr and @fontsource/outfit (no browser download: never run `playwright install` here)
 npm test                # unit + static tests
 npm run test:e2e        # Playwright e2e in Chromium (iPhone viewport) against the local harness
 npm run check           # both
@@ -45,7 +45,7 @@ The e2e needs a Playwright Chromium matching 1.56.1 at `PLAYWRIGHT_BROWSERS_PATH
 
 ## Deploy
 
-Netlify site `tryparakeet` → `https://tryparakeet.netlify.app`, production branch `main`. `netlify.toml` sets `publish = "public"`, the functions dir, esbuild, Node 22 and `NPM_FLAGS = "--omit=dev"` (Playwright and jsQR are never installed on Netlify). If the site name is taken, pick another and change `SITE_ORIGINS` in `netlify/functions/event.mjs` (one line); branch and deploy-preview URLs are allowed through `URL` / `DEPLOY_PRIME_URL` / `DEPLOY_URL`.
+Netlify site `tryparakeet` → `https://tryparakeet.netlify.app`, production branch `main`. `netlify.toml` sets `publish = "public"`, the functions dir, esbuild, Node 22 and `NPM_FLAGS = "--omit=dev"` (Playwright, jsQR and Outfit are never installed on Netlify). If the site name is taken, pick another and change `SITE_ORIGINS` in `netlify/functions/event.mjs` (one line); branch and deploy-preview URLs are allowed through `URL` / `DEPLOY_PRIME_URL` / `DEPLOY_URL`.
 
 The site's address is https://tryparakeet.app, its custom domain (SITE-14), and `public/sitemap.xml` lists the pages that search may show: `/`, `/privacy`, `/terms`, `/support`, `/about`, `/weeks` and its four open weeks.
 
@@ -87,6 +87,7 @@ Visits go once they are 90 days old, as the privacy page says (SITE-22 §3). `ev
 ```sh
 node scripts/weeks-pick.mjs ../parakeet-app   # picks the dinners and counts the groceries with the app's own code, from its branch january, into data/weeks.json
 node scripts/make-pages.mjs                   # writes public/weeks.html, public/weeks/ and public/about.html
+node scripts/make-pictures.mjs                # draws into public/media the picture a link to each of them shows, in a browser
 node scripts/weeks-links.mjs                  # opens each dinner's link once and says which don't answer
 ```
 

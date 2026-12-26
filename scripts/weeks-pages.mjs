@@ -3,8 +3,9 @@
 // "The report, read"), but for the few it has none for, each marked below as ours. scripts/make-pages.mjs writes the pages,
 // and tests/static/weeks-pages.test.mjs holds the committed ones to what this makes.
 
-import { ORIGIN, html, lines, monthDay, page } from './page-frame.mjs';
+import { ORIGIN, html, inARow, lines, monthDay, page } from './page-frame.mjs';
 import { scanCodeSvg } from './scan-code.mjs';
+import { weekPicture } from './weeks-pictures.mjs';
 
 /**
  * The groups' own weeks, out of /weeks, the sitemap and search until each group has seen its own (the brief, §1). The README's
@@ -38,6 +39,7 @@ const ALL_WEEKS = {
 /** A group's own week: its name as people say it, less what the site adds after it ("Dinner Tonight, Texas A&M AgriLife"). */
 const ofOneGroup = (among) => ({
   title: ({ group }) => `A week of dinners from ${group}, on one grocery list`,
+  pictured: 'A week of dinners on one grocery list',   // no group's name goes on a picture
   sentence: ({ people }) => `For ${people} people.`,
   opens: ({ group }) => `Every name opens the recipe on ${group}’s own site.`,
   lookedThrough: ({ group }) => `dinners from ${group}`,
@@ -272,41 +274,69 @@ const framed = ({ title, items, body, ...rest }, pieces) => page({
   main: lines(['<main>', body, '</main>']),
 }, pieces);
 
+/** A week with its words: what the data holds of it, how much of each dinner to make, and what its page says over them. */
+function weekOf(picked, data) {
+  const part = picked.dinners ? 'dinners' : 'nights';
+  const dinners = picked[part].map((d) => ({ ...d, much: howMuch(d, data.people) }));
+  const facts = {
+    people: inWords(data.people),
+    dinners: inWords(dinners.length),
+    groceries: picked.groceries,
+    estimated: dinners.some((d) => d.time.endsWith(' of cooking')),
+    group: dinners[0].group.split(',')[0],
+  };
+  const words = WEEKS[picked.slug];
+  return {
+    ...picked,
+    [part]: dinners,
+    address: `/weeks/${picked.slug}`,
+    hidden: NOT_SEEN_YET.includes(picked.slug),
+    title: words.title(facts),
+    pictured: words.pictured ?? words.title(facts),
+    sentence: words.sentence(facts),
+    opens: words.opens?.(facts),
+    counted: counted(picked, words, facts),
+  };
+}
+
+/** The picture each page's link shows, by the page's address: its title over the first of its list, and the same in words. */
+export function weeksPictures(data, pieces) {
+  const whole = (title) => titleHtml(title).replace(/(\d) /g, '$1&nbsp;');
+  const picture = (name, title, rows, said) => weekPicture({ name, title: whole(title), rows, alt: `Parakeet. ${title}. ${said}` }, pieces);
+  const weeks = data.pages.map((picked) => weekOf(picked, data));
+  const open = weeks.filter((week) => !week.hidden).map((week) => week.title);
+  return {
+    '/weeks': picture('weeks', ALL_WEEKS.title, open.map((title) => `<li class="named">${whole(title)}.</li>`), open.map((title) => `${title}.`).join(' ')),
+    ...Object.fromEntries(weeks.map(({ address, slug, pictured, list, nights }) => {
+      const dates = nights?.map((night) => [dayWords(night.date, nights.map((n) => n.date)), night.name]);
+      const foods = list?.flatMap((section) => section.foods.map((one) => one.name));
+      return [address, dates
+        ? picture(slug, pictured, dates.slice(0, 4).map(([date, name]) => `<li class="named"><small>${date}</small>${html(name)}</li>`),
+          dates.slice(0, 3).map(([date, name]) => `${date}: ${name}.`).join(' '))
+        : picture(slug, pictured, foods.slice(0, 6).map((name) => `<li class="food">${html(name)}</li>`), `The list begins: ${inARow(foods.slice(0, 5))}.`)];
+    })),
+  };
+}
+
 /** Every page, by its file's path under public/. */
 export function weeksPages(data, pieces) {
-  const people = inWords(data.people);
-  const files = {};
-  const open = [];
-  for (const picked of data.pages) {
-    const part = picked.dinners ? 'dinners' : 'nights';
-    const dinners = picked[part].map((d) => ({ ...d, much: howMuch(d, data.people) }));
-    const week = { ...picked, [part]: dinners };
-    const words = WEEKS[week.slug];
-    const facts = {
-      people,
-      dinners: inWords(dinners.length),
-      groceries: week.groceries,
-      estimated: dinners.some((d) => d.time.endsWith(' of cooking')),
-      group: dinners[0].group.split(',')[0],
-    };
-    const address = `/weeks/${week.slug}`;
-    const hidden = NOT_SEEN_YET.includes(week.slug);
-    const [title, sentence, opens] = [words.title(facts), words.sentence(facts), words.opens?.(facts)];
-    if (!hidden) open.push({ name: title, sentence, address, url: `${ORIGIN}${address}` });
-    files[`weeks/${week.slug}.html`] = framed({
-      address,
-      title,
-      description: [sentence, opens, NO_SIGN_UP].filter(Boolean).join(' '),
-      hidden,
-      items: dinners,
+  const weeks = data.pages.map((picked) => weekOf(picked, data));
+  const open = weeks.filter((week) => !week.hidden);
+  return {
+    ...Object.fromEntries(weeks.map((week) => [`weeks/${week.slug}.html`, framed({
+      address: week.address,
+      title: week.title,
+      description: [week.sentence, week.opens, NO_SIGN_UP].filter(Boolean).join(' '),
+      hidden: week.hidden,
+      items: week.dinners ?? week.nights,
       script: '/weeks.js',
       body: lines([
-        top({ title, sentence, opens, buttons: true }),
+        top({ ...week, buttons: true }),
         week.nights ? nightsBody(week) : weekBody(week),
         '  <div class="facts">',
         '    <section class="fact week-counted">',
         '      <h2 class="label">How it was counted</h2>',
-        `      <p>${html(counted(week, words, facts))}</p>`,
+        `      <p>${html(week.counted)}</p>`,
         '    </section>',
         '    <section class="fact">',
         '      <h2 class="label">Allergies</h2>',
@@ -314,22 +344,21 @@ export function weeksPages(data, pieces) {
         '    </section>',
         '  </div>',
         madeBy(pieces, true),
-        sheetFoot(address, week.slug),
+        sheetFoot(week.address, week.slug),
       ]),
-    }, pieces);
-  }
-  files['weeks.html'] = framed({
-    address: '/weeks',
-    title: ALL_WEEKS.title,
-    description: ALL_WEEKS.sentence,
-    items: open,
-    body: lines([
-      top(ALL_WEEKS),
-      '  <ul class="week-tile week-rows">',
-      ...open.map((week) => `    <li><a href="${week.address}">${titleHtml(week.name)}.</a>\n      <p>${html(week.sentence)}</p>\n    </li>`),
-      '  </ul>',
-      madeBy(pieces, false),
-    ]),
-  }, pieces);
-  return files;
+    }, pieces)])),
+    'weeks.html': framed({
+      address: '/weeks',
+      title: ALL_WEEKS.title,
+      description: ALL_WEEKS.sentence,
+      items: open.map((week) => ({ name: week.title, url: `${ORIGIN}${week.address}` })),
+      body: lines([
+        top(ALL_WEEKS),
+        '  <ul class="week-tile week-rows">',
+        ...open.map((week) => `    <li><a href="${week.address}">${titleHtml(week.title)}.</a>\n      <p>${html(week.sentence)}</p>\n    </li>`),
+        '  </ul>',
+        madeBy(pieces, false),
+      ]),
+    }, pieces),
+  };
 }
