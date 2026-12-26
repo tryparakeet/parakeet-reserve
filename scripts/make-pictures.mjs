@@ -1,6 +1,6 @@
 // Draws the picture each link to the free weeks shows (weeks-pictures.mjs), into public/media, and takes away the ones no page
-// names any more. Run it after make-pages.mjs, whenever a title, a list or the pictures' look changes: a static test fails until
-// it's done.
+// names any more. Run it after make-pages.mjs, whenever a title, a list or the look in weeks-pictures.mjs changes: a static test
+// fails until it's done. It leaves alone the ones that are there, so after a change to this file or to Outfit, delete them first.
 //
 //   node scripts/make-pictures.mjs
 //
@@ -28,7 +28,7 @@ const letters = [500, 600, 700].map((weight) => {
 /** The title as large as its tile takes; then the rows there's no room for, all but the last, which stop the drawing. */
 function fit() {
   const title = document.querySelector('h1');
-  for (let size = 88; title.offsetHeight > 336 || title.scrollWidth > title.clientWidth; size -= 2) title.style.fontSize = `${size}px`;
+  for (let size = parseFloat(getComputedStyle(title).fontSize); title.offsetHeight > 336 || title.scrollWidth > title.clientWidth; size -= 2) title.style.fontSize = `${size}px`;
   const end = document.querySelector('.sky').getBoundingClientRect().bottom;
   return [...document.querySelectorAll('li:not(:last-child)')].filter((row) => row.getBoundingClientRect().bottom > end).map((row) => row.textContent);
 }

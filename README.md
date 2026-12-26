@@ -19,7 +19,7 @@ netlify/functions/beacon-delete.mjs the page that deletes one person's counts, b
 netlify/functions/beacon-prune.mjs  deletes the beacon's rows and summaries once 2 years old, daily (scheduled, no route)
 netlify/functions/event-prune.mjs   saves each day's totals and deletes the website's visits once 90 days old, daily (scheduled, no route; SITE-22)
 netlify/functions/zip3-states.json  the ZIP3-to-state table the beacon's read uses, from USPS's prefix ranges
-public/                             index.html, styles.css, app.js, privacy.html, terms.html, support.html, robots.txt, sitemap.xml, icons, media/; and made by scripts/make-pages.mjs, never typed: about.html, weeks.html, weeks/ (weeks.js is their Print button)
+public/                             index.html, styles.css, app.js, privacy.html, terms.html, support.html, robots.txt, sitemap.xml, icons, media/; and made by scripts/make-pages.mjs, never typed: about.html, weeks.html, weeks/ (weeks.js is their two buttons)
 data/weeks.json                     the free weeks' dinners and lists, written by scripts/weeks-pick.mjs (SITE-24)
 netlify.toml                        rewrites (/admin/app/delete → beacon-delete; /go and /from → 302; /privacy, /terms, /support, /about, /weeks and each week), headers (CSP); the other functions' addresses are in their own files
 scripts/                            serve.mjs (local harness), make-site-images.sh, make-placeholder-media.sh, make-test-clip.sh, make-icons.mjs; for the free weeks and About: weeks-pick.mjs (with weeks-app, weeks-groups and weeks-search), make-pages.mjs (with page-frame, weeks-pages, scan-code and about-page), make-pictures.mjs (with weeks-pictures) and weeks-links.mjs
@@ -87,7 +87,7 @@ Visits go once they are 90 days old, as the privacy page says (SITE-22 §3). `ev
 ```sh
 node scripts/weeks-pick.mjs ../parakeet-app   # picks the dinners and counts the groceries with the app's own code, from its branch january, into data/weeks.json
 node scripts/make-pages.mjs                   # writes public/weeks.html, public/weeks/ and public/about.html
-node scripts/make-pictures.mjs                # draws into public/media the picture a link to each of them shows, in a browser
+node scripts/make-pictures.mjs                # draws into public/media the picture a link to /weeks or to a week shows, in a browser
 node scripts/weeks-links.mjs                  # opens each dinner's link once and says which don't answer
 ```
 
@@ -100,7 +100,7 @@ node scripts/weeks-links.mjs                  # opens each dinner's link once an
 - `node scripts/weeks-pick.mjs ../parakeet-app --show` writes nothing. It prints what each dinner's page prints and what the list buys, to shop it as a person would, and why each of the other dinners can't be picked.
 - The day at About's foot changes by itself when the page's words do.
 - When a version of the app with other dinners or allergies goes live, put its commit in `LIVE` in `weeks-pick.mjs` and run `weeks-pick.mjs` and `make-pages.mjs`: About says its own. To leave the weeks as they are, name the commit in `data/weeks.json` after `../parakeet-app`.
-- Dinner Tonight's week and Potatoes USA's are out of `/weeks`, the sitemap and search until each group has seen its own. Once one has, take it off `NOT_SEEN_YET` in `weeks-pages.mjs` and in `tests/static/seo.test.mjs`, add its address to `public/sitemap.xml`, and run `make-pages.mjs`.
+- Dinner Tonight's week and Potatoes USA's are out of `/weeks`, the sitemap and search until each group has seen its own. Once one has, take it off `NOT_SEEN_YET` in `weeks-pages.mjs` and in `tests/static/seo.test.mjs`, add its address to `public/sitemap.xml`, above Lent's, and run `make-pages.mjs`.
 
 From January's version on, a list or a recipe somebody shares from the app ends with `/from`: a forward to the home, counted under the source `share`. What it opens can change in `netlify.toml` with no new version of the app.
 

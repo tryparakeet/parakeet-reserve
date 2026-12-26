@@ -304,7 +304,7 @@ export function weeksPictures(data, pieces) {
   const whole = (title) => titleHtml(title).replace(/(\d) /g, '$1&nbsp;');
   const picture = (name, title, rows, said) => weekPicture({ name, title: whole(title), rows, alt: `Parakeet. ${title}. ${said}` }, pieces);
   const weeks = data.pages.map((picked) => weekOf(picked, data));
-  const open = weeks.filter((week) => !week.hidden).map((week) => week.title);
+  const open = weeks.filter((week) => !week.hidden && week.title === week.pictured).slice(0, 4).map((week) => week.title);   // never a group's own, whose title names it
   return {
     '/weeks': picture('weeks', ALL_WEEKS.title, open.map((title) => `<li class="named">${whole(title)}.</li>`), open.map((title) => `${title}.`).join(' ')),
     ...Object.fromEntries(weeks.map(({ address, slug, pictured, list, nights }) => {

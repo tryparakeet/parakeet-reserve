@@ -102,7 +102,7 @@ test('/weeks: its title and sentence, then the open weeks, a line each, by the t
   assert.equal(textOf(mainOf(allWeeks)), [
     'Free weeks of dinners, each on one grocery list.',
     'Real recipes from groups you may know, and one list for the whole week. Print it. There’s nothing to sign up for.',
-    ...open.flatMap(({ slug, groceries: N }) => THE_WORDS[slug]({ N })),
+    ...open.flatMap(({ slug, groceries: N }) => THE_WORDS[slug]({ N })).map((words) => words.replace(/ Every name opens .*/, '')),   // that part is for the week's own page
     MADE_BY,
     ANDROID,
   ].join(' '));
@@ -174,7 +174,7 @@ test('every dinner\'s name opens a page of the group named beside it, in a new t
 test('each page\'s picture: its title over the first of its list, in the site\'s colors, with no group\'s name; the same in words; and a changed list is a new picture', () => {
   const pictures = weeksPictures(data, piecesOf(home));
   const title = ({ slug, groceries: N }) => THE_WORDS[slug]({ N })[0].replace(/ from [^,]+,/, '');
-  const open = pages.filter((week) => !NOT_SEEN_YET.includes(week.slug)).map(title);
+  const open = pages.filter((week) => !['dinner-tonight', 'potatoes-usa'].includes(week.slug)).slice(0, 4).map(title);   // open or not, a group's week isn't on it
   const want = {
     '/weeks': ['Free weeks of dinners, each on one grocery list.', open, open.join(' ')],
     ...Object.fromEntries(pages.map((week) => {
@@ -192,7 +192,7 @@ test('each page\'s picture: its title over the first of its list, in the site\'s
     assert.equal(words, `${over} ${rows.join(' ')}`, address);
     assert.equal(alt, `Parakeet. ${over} ${said}`, address);
     for (const { name } of groupsOnHome(home)) assert.ok(!`${words} ${alt}`.includes(name.split(',')[0]), `${address}: ${name}`);
-    for (const color of drawing.match(/#[0-9A-F]{6}|rgba\([^)]+\)/g)) assert.ok(tokens.includes(color), `${address}: ${color}`);
+    for (const color of drawing.match(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\([^)]+\)/gi)) assert.ok(tokens.includes(color), `${address}: ${color}`);
     assert.match(file, new RegExp(`^share-${address.split('/').pop()}-[0-9a-f]{8}\\.png$`));
   }
   const changed = structuredClone(data);

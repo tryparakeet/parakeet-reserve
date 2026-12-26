@@ -1,7 +1,7 @@
 // The square code on a free week's printed sheet, drawn here so the page needs no library and no outside service. It's a QR
-// code of version 5 at level L (ISO/IEC 18004): 37 squares a side, for an address of up to 106 letters, and it still reads with
-// a tenth of it gone. All the weeks' addresses fit that one size, which keeps this short. tests/e2e/weeks.spec.mjs reads each
-// code back from the printed page, with a reader that isn't ours.
+// code of version 5 at level L (ISO/IEC 18004): 37 squares a side, for an address of up to 106 letters, and it still reads with a
+// small spot on it, about a twenty-fifth of the code. All the weeks' addresses fit that one size, which keeps this short.
+// tests/e2e/weeks.spec.mjs reads each code back from the printed page, with a reader that isn't ours.
 
 const SIDE = 37;
 const WORDS = 108;

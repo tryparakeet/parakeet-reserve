@@ -39,9 +39,9 @@ const PAGES = [
   { file: 'weeks/seven-dinners.html', canonical: `${ORIGIN}/weeks/seven-dinners` },
   { file: 'weeks/no-meat.html', canonical: `${ORIGIN}/weeks/no-meat` },
   { file: 'weeks/vegan.html', canonical: `${ORIGIN}/weeks/vegan` },
-  { file: 'weeks/lent.html', canonical: `${ORIGIN}/weeks/lent` },
   { file: 'weeks/dinner-tonight.html', canonical: `${ORIGIN}/weeks/dinner-tonight` },
   { file: 'weeks/potatoes-usa.html', canonical: `${ORIGIN}/weeks/potatoes-usa` },
+  { file: 'weeks/lent.html', canonical: `${ORIGIN}/weeks/lent` },
   { file: 'about.html', canonical: `${ORIGIN}/about` }
 ].map((page) => ({ ...page, hidden: NOT_SEEN_YET.some((week) => page.file === `weeks/${week}.html`) }));
 const IN_SEARCH = PAGES.filter((p) => !p.hidden);

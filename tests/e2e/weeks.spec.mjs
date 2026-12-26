@@ -294,18 +294,21 @@ async function pasted(context) {
   return words;
 }
 
-test('"Send this list", under Print, opens the phone\'s own share sheet with the list, and closing the sheet changes nothing', async ({ page }) => {
+test('"Send this list", under Print, opens the phone\'s own share sheet with the list, and neither closing the sheet nor a second tap while it opens changes anything', async ({ page }) => {
   await page.addInitScript(() => {
     window.sheets = [];
-    navigator.share = (words) => { window.sheets.push(words); return Promise.reject(new DOMException('', 'AbortError')); };
+    navigator.share = (words) => new Promise((_, reject) => { reject(new DOMException('', window.sheets.push(words) === 1 ? 'AbortError' : 'InvalidStateError')); });
   });
   for (const week of weeks) {
     await page.goto(`/weeks/${week.slug}`);
     const button = page.getByRole('button', { name: 'Send this list', exact: true });
-    await button.click();
-    await frames(page);
-    expect(await page.evaluate(() => window.sheets), week.slug).toEqual([{ text: await listOf(page, week) }]);
-    await expect(button).toBeVisible();
+    const sent = { text: await listOf(page, week) };
+    for (const sheets of [[sent], [sent, sent]]) {
+      await button.click();
+      await frames(page);
+      expect(await page.evaluate(() => window.sheets), week.slug).toEqual(sheets);
+      await expect(button).toBeVisible();
+    }
     const { top, height } = await bbox(button);
     expect(height).toBeGreaterThanOrEqual(44);
     expect(top).toBeGreaterThanOrEqual((await bbox(page.locator('[data-print]'))).bottom);
@@ -440,6 +443,12 @@ test.describe('printed', () => {
       await page.setViewportSize({ width: 720, height: 914 });
       await frames(page);
       await expect(code).toHaveText('Scan for the recipes.');
+      const white = await code.locator('svg').evaluate((svg) => {
+        const { x, y, width: wide, height: high } = svg.querySelector('path').getBBox();
+        const { width: all, height: tall } = svg.viewBox.baseVal;
+        return [x, y, all - x - wide, tall - y - high];
+      });
+      expect(white, 'four squares of white on each side').toEqual([4, 4, 4, 4]);
       const { width, height, right } = await bbox(code.locator('svg'));
       expect([width, height].map((side) => (side / 96).toFixed(1)), '0.8 inch each way, with its white margin').toEqual(['0.8', '0.8']);
       expect(right, 'at the sheet\'s right').toBe((await bbox(page.locator('main'))).right);
