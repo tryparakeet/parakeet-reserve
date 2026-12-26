@@ -3,7 +3,7 @@
 // run in Chrome, where the free weeks printed on one sheet while an iPhone took two (parakeet-app's docs/SITE-24-THE-FREE-WEEKS.md).
 //
 //   swiftc -O scripts/print-in-webkit.swift -o /tmp/print-in-webkit
-//   /tmp/print-in-webkit https://tryparakeet.app/weeks/lent /tmp/lent.pdf        an iPhone's paper
+//   /tmp/print-in-webkit https://tryparakeet.app/weeks/lent /tmp/lent.pdf        an iPhone's window and paper
 //   /tmp/print-in-webkit https://tryparakeet.app/weeks/lent /tmp/lent.pdf mac    Safari's on a Mac, with half-inch margins
 //
 // It says how many sheets the page took. Open the PDF to look at them.
@@ -12,16 +12,25 @@ import AppKit
 import PDFKit
 import WebKit
 
+/// The window counts too: on paper WebKit still goes by the rules a page has for its width.
+struct Place {
+  let window: NSRect
+  /// In points. The iPhone's own margins stand around the page's half an inch.
+  let side: Double, ends: Double
+  static let iphone = Place(window: NSRect(x: 0, y: 0, width: 393, height: 852), side: 54, ends: 76)
+  static let mac = Place(window: NSRect(x: 0, y: 0, width: 1280, height: 800), side: 36, ends: 36)
+}
+
 final class Printer: NSObject, WKNavigationDelegate {
-  // A page prints the same from a small window and a wide one, so any will do.
-  let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 393, height: 852))
+  let web: WKWebView
   let window: NSWindow
   let out: URL
-  let margins: (side: Double, ends: Double)
+  let place: Place
 
-  init(page: URL, out: URL, margins: (side: Double, ends: Double)) {
+  init(page: URL, out: URL, place: Place) {
     self.out = out
-    self.margins = margins
+    self.place = place
+    web = WKWebView(frame: place.window)
     window = NSWindow(contentRect: web.frame, styleMask: [.borderless], backing: .buffered, defer: false)
     super.init()
     window.contentView = web
@@ -44,10 +53,10 @@ final class Printer: NSObject, WKNavigationDelegate {
   func printPage() {
     let info = NSPrintInfo()
     info.paperSize = NSSize(width: 612, height: 792)
-    info.leftMargin = margins.side
-    info.rightMargin = margins.side
-    info.topMargin = margins.ends
-    info.bottomMargin = margins.ends
+    info.leftMargin = place.side
+    info.rightMargin = place.side
+    info.topMargin = place.ends
+    info.bottomMargin = place.ends
     info.isHorizontallyCentered = false
     info.isVerticallyCentered = false
     info.jobDisposition = .save
@@ -76,9 +85,7 @@ guard args.count > 2, let page = URL(string: args[1]) else {
 }
 
 NSApplication.shared.setActivationPolicy(.prohibited)
-// In points. The iPhone's own margins stand around the page's half an inch.
-let margins = args.count > 3 && args[3] == "mac" ? (side: 36.0, ends: 36.0) : (side: 54.0, ends: 76.0)
-let printer = Printer(page: page, out: URL(fileURLWithPath: args[2]), margins: margins)
+let printer = Printer(page: page, out: URL(fileURLWithPath: args[2]), place: args.count > 3 && args[3] == "mac" ? .mac : .iphone)
 DispatchQueue.main.asyncAfter(deadline: .now() + 60) {
   print("The page took too long to open.")
   exit(1)

@@ -269,7 +269,7 @@ test.describe('printed', () => {
       const turned = await page.locator('.food-pack').evaluateAll((packs) => packs.filter((pack) => pack.getClientRects().length > 1).map((pack) => pack.textContent));
       expect(turned, 'no pack is cut in two').toEqual([]);
 
-      // WebKit prints CSS columns as one, so none are used, and it lays a page out 630 wide on an iPhone unless a box asks for more.
+      // WebKit prints CSS columns as one, so none are used, and on an iPhone it lays a page out 630 wide unless a box asks for more.
       const columns = await page.evaluate(() => [...document.querySelectorAll('.page *')].filter((el) => getComputedStyle(el).columnCount !== 'auto').map((el) => el.className));
       expect(columns, 'no CSS columns').toEqual([]);
       if (week.dinners) {
@@ -280,8 +280,20 @@ test.describe('printed', () => {
         expect([two.top, two.left > one.left], 'the list\'s halves stand side by side').toEqual([one.top, true]);
         expect(Math.abs(one.bottom - two.bottom), 'and end within three lines of each other').toBeLessThanOrEqual(60);
       }
-      await page.setViewportSize({ width: 630, height: 800 });
-      expect(await bbox(page.locator('main')), 'it asks for the whole sheet\'s width').toMatchObject({ width: 720, bottom });
+
+      // Nor does the window's width change the sheet, which WebKit goes by on paper too: a computer's rules stay on its screen.
+      const sheet = () => page.evaluate(() => {
+        const edge = document.querySelector('.page').getBoundingClientRect().left;
+        return [...document.querySelectorAll('.page *')].filter((el) => el.getClientRects().length > 0).map((el) => {
+          const { left, top, width, height } = el.getBoundingClientRect();
+          return `${el.tagName} ${el.className}: ${[left - edge, top + scrollY, width, height].map(Math.round).join(' ')}`;
+        });
+      });
+      const paper = await sheet();
+      for (const width of [630, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        expect(await sheet(), `the same sheet from a window ${width} wide`).toEqual(paper);
+      }
 
       const dinners = week.dinners ?? week.nights;
       const foods = (week.nights ?? [week]).flatMap((one) => one.list.flatMap((section) => section.foods));

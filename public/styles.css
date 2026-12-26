@@ -2518,7 +2518,7 @@ div.week-foods { margin-top: 12px; }
   .weeks .week-address { display: block; margin-top: 6px; }
 
   .weeks .top,
-  .weeks .footer,
+  body.weeks .footer,   /* over the wide window's own rule, which WebKit still goes by on paper */
   .weeks .week-top .btn,
   .weeks .week-nights .week-groceries,
   .weeks .week-counted,
