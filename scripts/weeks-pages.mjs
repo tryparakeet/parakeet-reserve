@@ -141,6 +141,27 @@ const food = ({ name, pack, says }) =>
 
 const groceries = (n) => `${n} ${n === 1 ? 'grocery' : 'groceries'}`;
 
+/**
+ * A list in two halves, which stand side by side on paper. CSS columns part it by themselves on a computer's screen, but WebKit,
+ * in Safari and in every browser on an iPhone, prints them as one. It parts where the taller half is shortest, by what each food
+ * takes on paper: its line, one more for every 48 letters of its note, and its section's name over the first. A section that
+ * goes on in the second half has two foods or more in each.
+ */
+function inHalves(list) {
+  const rows = list.flatMap(({ section, foods }) => foods.map((one, i) => ({
+    section, food: one, before: i, left: foods.length - i, height: 20 + 16 * Math.ceil((one.says?.length ?? 0) / 48) + (i === 0 ? 26 : 0),
+  })));
+  const height = (part) => part.reduce((sum, row) => sum + row.height, 0);
+  const taller = (at) => Math.max(height(rows.slice(0, at)), height(rows.slice(at)));
+  const [place] = rows.map((_, at) => at)
+    .filter((at) => at > 0 && (rows[at].before === 0 || (rows[at].before > 1 && rows[at].left > 1)))
+    .sort((a, b) => taller(a) - taller(b));
+  return [rows.slice(0, place), rows.slice(place)].map((half) => list.flatMap(({ section }) => {
+    const here = half.filter((row) => row.section === section);
+    return here.length === 0 ? [] : [{ section, foods: here.map((row) => row.food), begins: here[0].before === 0, goesOn: here.at(-1).left > 1 }];
+  }));
+}
+
 /** One list for the whole week: the dinners, then the foods by the app's sections, then what the number leaves out. */
 const weekBody = (week) => lines([
   '  <div class="week">',
@@ -154,13 +175,17 @@ const weekBody = (week) => lines([
   '    <section class="week-tile">',
   `      <h2>${groceries(week.groceries)}</h2>`,
   '      <div class="week-foods">',
-  ...week.list.map(({ section, foods }) => lines([
-    '        <section>',
-    `          <h3 class="label">${html(section)}</h3>`,
-    '          <ul>',
-    ...foods.map((f) => `            ${food(f)}`),
-    '          </ul>',
-    '        </section>',
+  ...inHalves(week.list).map((half) => lines([
+    '        <div class="week-half">',
+    ...half.map(({ section, foods, begins, goesOn }) => lines([
+      '          <section>',
+      begins && `            <h3 class="label">${html(section)}</h3>`,
+      `            <ul${goesOn ? ' class="goes-on"' : ''}>`,
+      ...foods.map((f) => `              ${food(f)}`),
+      '            </ul>',
+      '          </section>',
+    ])),
+    '        </div>',
   ])),
   '      </div>',
   '    </section>',

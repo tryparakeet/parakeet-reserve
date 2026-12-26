@@ -1452,8 +1452,10 @@ body.legal .footer {
    whole. The box stands level with the name's first line, however large the text, and its edge is ink-48, the lightest
    that still shows (3:1 on white). */
 div.week-foods { margin-top: 12px; }
-.week-foods section + section { margin-top: 20px; }
-.week-foods li:not(:last-child) { border-bottom: 1px solid var(--ink-10); }
+.week-foods .label { margin-top: 20px; }
+.week-half:first-child > :first-child > .label { margin-top: 0; }
+.week-foods li:not(:last-child),
+.week-foods .goes-on li { border-bottom: 1px solid var(--ink-10); }   /* a section's list that goes on in the other half */
 
 .food {
   display: flex;
@@ -2188,8 +2190,8 @@ div.week-foods { margin-top: 12px; }
   }
 
   .week-foods .label,
-  .week-foods li:first-child,
-  .week-foods li:nth-last-child(2) { break-after: avoid; }
+  .week-foods .label + ul > :first-child,
+  .week-foods ul:not(.goes-on) > :nth-last-child(2) { break-after: avoid; }
   .week-foods li { break-inside: avoid; }
 
   .week-made {
@@ -2347,12 +2349,14 @@ div.week-foods { margin-top: 12px; }
 
 /* ---------- A free week on paper: one sheet of US Letter (SITE-24) ----------
    The title and its line, the dinners' names in the order to cook them, the list with its boxes, what you may have, the
-   line on allergies, whose the recipes are and the page's address. The list takes two even columns: a section may go on in
-   the second, two foods or more on each side. Lent's dates stand two by two, each over its own list. All ink on
-   white, since browsers leave out backgrounds: a ticked box prints its check in ink. Each food takes a line with its pack,
-   and a week's notes, which name their dinners, one under it; Lent's short ones stay beside theirs.
-   Inside its margins, Chrome and Firefox lay the sheet out 720 px wide and 960 tall, Safari 675 by 900. At both widths
-   every sheet ends 48 px or more above that, half an inch for a printer's own margins. */
+   line on allergies, whose the recipes are and the page's address. The list's two halves stand side by side; the page has them
+   in its markup (scripts/weeks-pages.mjs), since WebKit prints CSS columns as one. Lent's dates stand two by two, each over its
+   own list. All ink on white, since browsers leave out backgrounds: a ticked box prints its check in ink. Each food takes a
+   line with its pack, and a week's notes, which name their dinners, one under it; Lent's short ones stay beside theirs.
+   The sheet is 720 px wide in every browser. Half-inch margins leave Chrome and Firefox that much. Safari, and every browser on
+   an iPhone, would lay it out narrower and print it larger, but they shrink a page to its widest box, so the page asks for its
+   720. An iPhone adds margins of its own, which leave 914 px of height where the others have 960. Every sheet ends 48 px or
+   more above the 914, for a printer's own margins. */
 @media print {
   @page { size: letter portrait; margin: 0.5in; }
 
@@ -2368,7 +2372,7 @@ div.week-foods { margin-top: 12px; }
   html:has(.weeks) { background: var(--white); }
   .weeks { background: var(--white); }
 
-  .weeks .page { max-width: none; padding: 0; }
+  .weeks .page { width: 720px; max-width: none; padding: 0; }
 
   .weeks .week,
   .weeks .week-top,
@@ -2419,10 +2423,10 @@ div.week-foods { margin-top: 12px; }
   }
 
   .weeks .week .week-foods {
-    display: block;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 24px;
     margin: 0;
-    columns: 2;
-    column-gap: 24px;
   }
 
   /* A dinner's name and what's under it on the screen run on in a line, one dinner under another, since their order counts */
@@ -2445,10 +2449,8 @@ div.week-foods { margin-top: 12px; }
 
   .weeks .week-rows p { display: inline; margin-right: 6px; }
 
-  .weeks .week-foods section + section { margin-top: 10px; }
-  .weeks .week-foods h3,
-  .weeks .week-foods li:first-child,
-  .weeks .week-foods li:nth-last-child(2) { break-after: avoid; }
+  .weeks .week-foods .label { margin-top: 10px; }
+  .weeks .week-half > :first-child > .label { margin-top: 0; }
   .weeks .week-foods li { border: 0; break-inside: avoid; }
 
   .weeks .food {

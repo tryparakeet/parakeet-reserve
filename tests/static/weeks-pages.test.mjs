@@ -122,6 +122,23 @@ test('a dinner the pick keeps though the app adds a note to it: its line, held w
   for (const [name, check] of Object.entries(NOTED_HERE)) assert.ok(SAYS_MORE[name].endsWith(`, and ${check}.`), name);
 });
 
+test('a list stands in two halves, for paper: each food once and in its order, each section named once, over its first food', () => {
+  for (const { slug, list, html } of pages.filter((week) => week.list)) {
+    const halves = html.split('<div class="week-half">').slice(1);
+    assert.equal(halves.length, 2, slug);
+    const parts = halves.flatMap((half) => half.split('<section>').slice(1).map((part, i) => ({
+      first: i === 0, name: /^\s*<h3 class="label">([^<]+)<\/h3>/.exec(part)?.[1], foods: boxes(part), goesOn: part.includes('<ul class="goes-on">'),
+    })));
+    assert.deepEqual(parts.flatMap((part) => part.foods), list.flatMap((section) => section.foods.map((food) => food.name.replace(/&/g, '&amp;'))), slug);
+    assert.deepEqual(parts.map((part) => part.name).filter(Boolean), list.map((section) => section.section), slug);
+    parts.forEach((part, i) => {
+      assert.equal(part.goesOn, parts[i + 1]?.name === undefined && i + 1 < parts.length, `${slug}: ${part.name}'s list says when it goes on`);
+      if (part.name === undefined || part.goesOn) assert.ok(part.foods.length > 1, `${slug}: no food of a parted section stands alone`);
+      if (part.name === undefined) assert.ok(part.first && i > 0, `${slug}: only the second half's first list has no name`);
+    });
+  }
+});
+
 // ——— The numbers ———
 
 test('every number on a page is the length of the list under it, a box beside each food', () => {

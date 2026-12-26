@@ -6,8 +6,8 @@
 // - a week's dinners stand one under another, in the order to cook them, at every width and on paper;
 // - on a computer a list takes two even columns, and no section leaves one food alone in either;
 // - with the script off each page is whole, less Print, which shows only where the browser can print;
-// - each week prints on one sheet of US Letter, at Chrome's width and at Safari's: the list with its boxes, the dinners' names
-//   and the page's address;
+// - each week prints on one sheet of US Letter, an iPhone's too: the list in two halves with its boxes, the dinners' names and
+//   the page's address;
 // - at the foot, Apple's badge on an iPhone and a computer, and the Android list on an Android phone;
 // - on About, the link to the Android list opens the email step on every device, and its App Store links are counted;
 // - the page behind the email step holds still, and the footer's links stand three over two, or five in a line.
@@ -161,11 +161,12 @@ for (const width of [900, 1200, 1280, 1600]) {
         await page.goto(`/weeks/${slug}`);
         const sections = await page.evaluate(() => {
           const at = (el) => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), bottom: r.bottom }; };
-          return [...document.querySelectorAll('.week-foods section')].map((section) => ({
-            title: section.querySelector('.label').textContent,
-            label: at(section.querySelector('.label')).left,
-            foods: [...section.querySelectorAll('li')].map(at)
-          }));
+          const found = [];
+          for (const el of document.querySelectorAll('.week-foods .label, .week-foods li')) {
+            if (el.matches('.label')) found.push({ title: el.textContent, label: at(el).left, foods: [] });
+            else found.at(-1).foods.push(at(el));
+          }
+          return found;
         });
         const columns = new Map();
         for (const { left, bottom } of sections.flatMap((section) => section.foods)) columns.set(left, Math.max(bottom, columns.get(left) ?? 0));
@@ -255,19 +256,32 @@ test.describe('printed', () => {
       expect(pdf.match(/\/Type\s*\/Page\b/g), 'one sheet').toHaveLength(1);
       expect(/\/MediaBox\s*\[([^\]]+)\]/.exec(pdf)[1].trim().split(/\s+/).map(Number), 'of US Letter').toEqual([0, 0, 612, 792]);
 
-      // Inside half-inch margins Chrome and Firefox lay it out 720 by 960, Safari 675 by 900. Half an inch stays free under
-      // it at both, since a printer may keep larger margins and another font may take a line more.
+      // An iPhone's sheet is the shortest, 720 by 914 (measured Dec 25, 2026, on one with no printer chosen; scripts/print-in-webkit.swift
+      // prints it on a Mac). Half an inch stays free under it, since a printer may keep larger margins and another font may take
+      // a line more.
       await page.emulateMedia({ media: 'print' });
-      for (const [width, height] of [[720, 960], [675, 900]]) {
-        await page.setViewportSize({ width, height });
-        await frames(page);
-        await fits(page, `${path} on paper, ${width} wide`);
-        if (week.dinners) await inOneColumn(page, `${path} on paper, ${width} wide`);
-        const { bottom } = await bbox(page.locator('main'));
-        expect(bottom, `${width} wide: it ends half an inch or more above the sheet's end`).toBeLessThanOrEqual(height - 48);
-        const turned = await page.locator('.food-pack').evaluateAll((packs) => packs.filter((pack) => pack.getClientRects().length > 1).map((pack) => pack.textContent));
-        expect(turned, `${width} wide: no pack is cut in two`).toEqual([]);
+      await page.setViewportSize({ width: 720, height: 914 });
+      await frames(page);
+      await fits(page, `${path} on paper`);
+      if (week.dinners) await inOneColumn(page, `${path} on paper`);
+      const { bottom } = await bbox(page.locator('main'));
+      expect(bottom, 'it ends half an inch or more above the sheet\'s end').toBeLessThanOrEqual(914 - 48);
+      const turned = await page.locator('.food-pack').evaluateAll((packs) => packs.filter((pack) => pack.getClientRects().length > 1).map((pack) => pack.textContent));
+      expect(turned, 'no pack is cut in two').toEqual([]);
+
+      // WebKit prints CSS columns as one, so none are used, and it lays a page out 630 wide on an iPhone unless a box asks for more.
+      const columns = await page.evaluate(() => [...document.querySelectorAll('.page *')].filter((el) => getComputedStyle(el).columnCount !== 'auto').map((el) => el.className));
+      expect(columns, 'no CSS columns').toEqual([]);
+      if (week.dinners) {
+        const [one, two] = await page.locator('.week-half').evaluateAll((halves) => halves.map((half) => {
+          const { left, top } = half.getBoundingClientRect();
+          return { left, top, bottom: half.lastElementChild.getBoundingClientRect().bottom };
+        }));
+        expect([two.top, two.left > one.left], 'the list\'s halves stand side by side').toEqual([one.top, true]);
+        expect(Math.abs(one.bottom - two.bottom), 'and end within three lines of each other').toBeLessThanOrEqual(60);
       }
+      await page.setViewportSize({ width: 630, height: 800 });
+      expect(await bbox(page.locator('main')), 'it asks for the whole sheet\'s width').toMatchObject({ width: 720, bottom });
 
       const dinners = week.dinners ?? week.nights;
       const foods = (week.nights ?? [week]).flatMap((one) => one.list.flatMap((section) => section.foods));
