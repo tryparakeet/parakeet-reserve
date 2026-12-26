@@ -242,15 +242,31 @@ test('Print shows on each week and asks the browser to print once; /weeks and Ab
   }
 });
 
+test('the buttons\' room is kept from the start, so nothing under them moves when they show', async ({ page }) => {
+  for (const width of [320, 393, 900]) {
+    await page.setViewportSize({ width, height: 700 });
+    const tops = () => page.locator('.week-tile').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top + scrollY)));
+    await page.route('**/weeks.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+    await page.goto('/weeks/lent');
+    await expect(page.locator('.week-do button:visible')).toHaveCount(0);
+    const before = await tops();
+    await page.unroute('**/weeks.js');
+    await page.reload();
+    await expect(page.locator('.week-do button:visible')).toHaveCount(2);
+    expect(await tops(), `${width} wide`).toEqual(before);
+  }
+});
+
 for (const [name, userAgent] of [['TikTok', REAL_UAS.tiktok_ios], ['TikTok on Android', REAL_UAS.tiktok_android], ['Instagram', REAL_UAS.instagram_ios], ['Facebook', REAL_UAS.facebook_ios]]) {
   test.describe(`inside ${name}, whose browser can't print`, () => {
     test.use({ userAgent });
 
-    test('there is no Print button, and no "Send this list"', async ({ page }) => {
+    test('there is no Print button, no "Send this list", and no room left empty for them', async ({ page }) => {
       await page.goto('/weeks/lent');
       await expect(page.locator('h1')).toBeVisible();
       await expect(page.locator('.week-do button')).toHaveCount(2);
       await expect(page.locator('.week-do button:visible')).toHaveCount(0);
+      expect(await page.locator('.week-do').evaluate((el) => el.getBoundingClientRect().height)).toBe(0);
     });
   });
 }
@@ -460,6 +476,8 @@ for (const w of [{ name: 'an iPhone at 393x852', width: 393, height: 852, use: I
           .map((el) => `${el.tagName} ${el.className} ${el.textContent.trim().slice(0, 40)}`));
         expect(hidden, `${path}: nothing else is hidden`).toEqual([]);
         await expect(page.locator('.week-do button:visible'), `${path}: neither button`).toHaveCount(0);
+        const room = await page.evaluate(() => document.querySelector('.week-do')?.getBoundingClientRect().height ?? 0);
+        expect(room, `${path}: no room left empty for them`).toBe(0);
         await expect(page.locator('.badge:visible'), `${path}: Apple's badge`).toHaveCount(path === '/about' ? 0 : 1);
       }
       await page.goto('/weeks/vegan');

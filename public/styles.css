@@ -1385,10 +1385,16 @@ body.legal .footer {
   text-wrap: pretty;
 }
 
-/* Print, and "Send this list" under it: weeks.js shows each where it works */
+/* Print, and "Send this list" under it: weeks.js shows each where it works. Their room is kept until it has, so nothing under
+   them moves when they show. */
 .week-do .btn { margin-top: 20px; }
 .week-do .alt { margin: 4px auto 0; }
-.week-do [hidden] { display: none; }
+.week-do [hidden] { visibility: hidden; }
+.week-do[hidden] { display: none; }
+
+@media (scripting: none) {
+  .week-do [hidden] { display: none; }
+}
 
 .week-tile {
   margin: 16px 12px 0;

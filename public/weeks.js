@@ -1,12 +1,16 @@
 // The two buttons at the top of a free week. Each shows only where it works: neither with the script off, and neither inside
-// TikTok, Instagram or Facebook, whose own browsers do nothing when a page asks to print.
+// TikTok, Instagram or Facebook, whose own browsers do nothing when a page asks to print. The page keeps their room until this
+// has run, so it's given back where they don't show.
 //
 // "Send this list" opens the phone's own share sheet with the list in words, the way the app writes one it shares. A browser that
 // can't share says "Copy this list", and copies it.
 (function () {
   'use strict';
 
-  if (/BytedanceWebview|musical_ly|TikTok|Instagram|FBAN|FBAV|FB_IAB|FBIOS|FB4A/i.test(navigator.userAgent)) return;
+  if (/BytedanceWebview|musical_ly|TikTok|Instagram|FBAN|FBAV|FB_IAB|FBIOS|FB4A/i.test(navigator.userAgent)) {
+    document.querySelector('.week-do').hidden = true;
+    return;
+  }
 
   var print = document.querySelector('[data-print]');
   var send = document.querySelector('[data-send]');
@@ -14,6 +18,8 @@
   if (window.print) {
     print.hidden = false;
     print.addEventListener('click', function () { window.print(); });
+  } else {
+    print.remove();
   }
 
   var wordsOf = function (el) { return el.textContent.replace(/\s+/g, ' ').trim(); };
