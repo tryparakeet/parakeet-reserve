@@ -68,7 +68,8 @@ const WEEKS = {
   },
   lent: {
     title: () => 'Dinners with no meat, for Ash Wednesday and the Fridays of Lent',
-    sentence: ({ people }) => `Some have fish or shrimp. Each has its own short list, for ${people} people.`,
+    // The words of docs/SITE-26.
+    sentence: ({ people }) => `One has fish. Each has its own short list, for ${people} people.`,
     lookedThrough: () => 'dinners with no meat',
     among: 'a base like rice or pasta',
   },

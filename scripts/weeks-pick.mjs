@@ -18,7 +18,7 @@ import { inARow } from './page-frame.mjs';
 import { appLoader } from './weeks-app.mjs';
 import { groupsOnHome } from './weeks-groups.mjs';
 import { NOTED_HERE } from './weeks-pages.mjs';
-import { fewestFoods, freshFirst } from './weeks-search.mjs';
+import { fewestFoods, freshFirst, ordersOf } from './weeks-search.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PEOPLE = 4;
@@ -323,22 +323,27 @@ function weekPage({ slug, from, anyBase }, dinners, app) {
   return { slug, lookedThrough: pool.length, ...listWords(recipes, app), dinners: week.map((d) => dinnerWords(d, app)), search: { recipes, over, sets: sets.length } };
 }
 
-/** Eight dinners for eight dates, each with a list of its own: the eight shortest that keep the same rules. */
+/**
+ * Eight dinners for eight dates, each with a list of its own: the eight shortest that keep the same rules, with no shrimp, and
+ * fish on one date at most. Good Friday gets the plainest of them (parakeet-app's docs/SITE-26).
+ */
 function lentPage(dinners, app) {
-  const pool = dinners.filter(NO_MEAT);
+  const pool = dinners.filter(NO_MEAT).filter(({ recipe }) => !foodsOf(recipe, app).some((food) => /shrimp/i.test(food.name)));
   const ownList = (recipe) => counted(app.lines([recipe]));
+  const limits = (recipe) => [...limitsOf(recipe, app), ...(recipe.diet === 'pescatarian' ? [['fish', 1]] : [])];
   // Each food goes by its dinner's name too, so no two dinners share one, and the search keeps the eight lists' sum low.
-  const { sets } = fewestFoods(pool.map((d) => ({ ...d, foods: ownList(d.recipe).map((line) => `${d.id} ${line.ingredientId}`), limits: limitsOf(d.recipe, app) })), LENT.length);
+  const { sets } = fewestFoods(pool.map((d) => ({ ...d, foods: ownList(d.recipe).map((line) => `${d.id} ${line.ingredientId}`), limits: limits(d.recipe) })), LENT.length);
+  if (sets.length === 0) throw new Error('No eight dinners keep Lent\'s rules: no meat or shrimp, fish on one date at most, and two at most on one base.');
   const { set, over } = best(sets, (dinnersOfSet) => dinnersOfSet.reduce((sum, d) => sum + leftOver(app.lines([d.recipe])), 0));
-  // The shortest list first, but not the same base on two dates in a row, nor fish.
-  const isFish = (recipe) => recipe.diet === 'pescatarian';
   const left = [...set].sort((a, b) => a.foods.length - b.foods.length || byMinutes(a, b));
-  const order = [];
-  while (left.length > 0) {
-    const last = order.at(-1)?.recipe;
-    const next = left.findIndex(({ recipe }) => !last || (recipe.base !== last.base && !(isFish(recipe) && isFish(last))));
-    order.push(...left.splice(Math.max(next, 0), 1));
-  }
+  // The plainest is the shortest list with no fish, eggs or dairy either.
+  const plainest = left.findIndex(({ recipe }) => recipe.diet === 'vegan');
+  if (plainest < 0) throw new Error('Each of Lent\'s eight has fish, eggs or dairy, so none is plain enough for Good Friday.');
+  const goodFriday = left.splice(plainest, 1);
+  // Before it the shortest list comes first, but not the same base on two dates in a row, Good Friday's own among them. Two at
+  // most share a base, so there's always such an order.
+  const apart = (order) => order.every(({ recipe }, i) => recipe.base === 'none' || recipe.base !== order[i + 1]?.recipe.base);
+  const order = [...ordersOf(left)].map((before) => [...before, ...goodFriday]).find(apart);
   const nights = order.map((d, i) => ({ date: LENT[i], ...dinnerWords(d, app), ...listWords([d.recipe], app) }));
   return { slug: 'lent', lookedThrough: pool.length, nights, search: { recipes: order.map((d) => d.recipe), over, sets: sets.length } };
 }

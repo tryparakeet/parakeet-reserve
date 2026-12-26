@@ -1,7 +1,7 @@
 // The free weeks as they ship (parakeet-app's docs/SITE-24-THE-FREE-WEEKS.md): public/weeks.html and public/weeks/*.html are
-// what scripts/make-pages.mjs makes from data/weeks.json, word for word the brief's §4 around the data's names; each number
-// is its list's length; each dinner's link belongs to the group beside it; and nothing §3 keeps off them is there.
-// weeks-data.test.mjs holds the data file itself, seo.test.mjs what search engines read.
+// what scripts/make-pages.mjs makes from data/weeks.json, word for word the brief's §4 around the data's names, with Lent's
+// sentence from docs/SITE-26; each number is its list's length; each dinner's link belongs to the group beside it; and nothing
+// §3 keeps off them is there. weeks-data.test.mjs holds the data file itself, seo.test.mjs what search engines read.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,7 +39,7 @@ const THE_WORDS = {
   'seven-dinners': ({ N }) => [`Seven dinners on ${N} groceries.`, 'A week for four people. The dinners share what you buy, so the list stays short.'],
   'no-meat': ({ N }) => ['Seven dinners with no meat or fish.', `A week for four people, on ${N} groceries.`],
   vegan: ({ N }) => ['Seven vegan dinners.', `A week for four people, on ${N} groceries.`],
-  lent: () => ['Dinners with no meat, for Ash Wednesday and the Fridays of Lent.', 'Some have fish or shrimp. Each has its own short list, for four people.'],
+  lent: () => ['Dinners with no meat, for Ash Wednesday and the Fridays of Lent.', 'One has fish. Each has its own short list, for four people.'],
   'dinner-tonight': () => ['A week of dinners from Dinner Tonight, on one grocery list.', 'For four people. Every name opens the recipe on Dinner Tonight’s own site.'],
   'potatoes-usa': () => ['A week of dinners from Potatoes USA, on one grocery list.', 'For four people. Every name opens the recipe on Potatoes USA’s own site.'],
 };
@@ -109,13 +109,12 @@ test('/weeks: its title and sentence, then the open weeks, a line each, by the t
   assert.deepEqual(each(/<a href="(\/weeks\/[^"]+)">/g, mainOf(allWeeks)), open.map((week) => `/weeks/${week.slug}`));
 });
 
-test('Lent\'s "fish or shrimp" is true of its lists: every dinner there that isn\'t vegetarian buys one of them, and both are bought', () => {
-  const foods = pages.find((week) => week.slug === 'lent').nights
-    .filter((night) => !['vegetarian', 'vegan'].includes(night.diet))
-    .map((night) => night.list.flatMap((s) => s.foods.map((f) => f.name)).filter((name) => /\b(tilapia|catfish|cod|salmon|tuna|shrimp)\b/i.test(name)));
-  for (const names of foods) assert.equal(names.length, 1, `one of them in each: ${names.join(', ')}`);
-  const shrimp = foods.flat().filter((name) => /shrimp/i.test(name)).length;
-  assert.ok(shrimp > 0 && shrimp < foods.length, `${foods.flat().join(', ')}: fish and shrimp both`);
+test('Lent\'s "One has fish" is true of its lists: one dinner there buys a fish, and it\'s the one that isn\'t vegetarian', () => {
+  const { nights } = pages.find((week) => week.slug === 'lent');
+  const buysFish = (night) => night.list.some((s) => s.foods.some((f) => /\b(tilapia|catfish|cod|salmon|tuna)\b/i.test(f.name)));
+  const withFish = nights.filter(buysFish).map((night) => night.name);
+  assert.equal(withFish.length, 1, withFish.join(', '));
+  assert.deepEqual(nights.filter((night) => !['vegetarian', 'vegan'].includes(night.diet)).map((night) => night.name), withFish);
 });
 
 test('a dinner the pick keeps though the app adds a note to it: its line, held word for word above, ends with what to check', () => {

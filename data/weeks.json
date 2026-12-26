@@ -1379,7 +1379,7 @@
     },
     {
       "slug": "lent",
-      "lookedThrough": 17,
+      "lookedThrough": 16,
       "nights": [
         {
           "date": "2027-02-10",
@@ -1558,30 +1558,30 @@
         },
         {
           "date": "2027-02-26",
-          "name": "Split Pea and Kale Soup",
-          "url": "https://usapulses.org/recipe/wprm-split-pea-and-kale-soup/",
-          "group": "USA Pulses",
-          "time": "40 min",
+          "name": "Red Beans and Rice",
+          "url": "https://www.nhlbi.nih.gov/health/heart-healthy-living/healthy-foods/healthy-eating-recipes/red-beans-and-rice",
+          "group": "NHLBI",
+          "time": "30 min",
           "feeds": 4,
           "servingsEach": 1,
-          "minutes": 40,
+          "minutes": 30,
           "slowCooker": false,
-          "base": "none",
+          "base": "rice",
           "meats": [],
           "diet": "vegan",
-          "groceries": 5,
+          "groceries": 6,
           "list": [
             {
               "section": "Produce",
               "foods": [
                 {
-                  "name": "Carrots",
-                  "pack": "2 lb bag",
+                  "name": "Garlic",
+                  "pack": "1 head",
                   "says": null
                 },
                 {
-                  "name": "Kale",
-                  "pack": "10 oz bag",
+                  "name": "Green bell pepper",
+                  "pack": "2 green bell peppers",
                   "says": null
                 },
                 {
@@ -1595,22 +1595,27 @@
               "section": "Pantry",
               "foods": [
                 {
-                  "name": "Split peas",
-                  "pack": "16 oz bag",
+                  "name": "Instant brown rice",
+                  "pack": "14 oz box",
                   "says": null
+                },
+                {
+                  "name": "Red kidney beans",
+                  "pack": "2 packs, 15 oz each",
+                  "says": "The recipe says low sodium."
                 },
                 {
                   "name": "Vegetable broth",
                   "pack": "32 fl oz carton",
-                  "says": null
+                  "says": "The recipe says low sodium."
                 }
               ]
             }
           ],
           "mayHave": [
-            "Black pepper",
-            "olive oil",
-            "salt"
+            "Dried oregano",
+            "ground cumin",
+            "olive oil"
           ]
         },
         {
@@ -1673,68 +1678,6 @@
         },
         {
           "date": "2027-03-12",
-          "name": "Red Beans and Rice",
-          "url": "https://www.nhlbi.nih.gov/health/heart-healthy-living/healthy-foods/healthy-eating-recipes/red-beans-and-rice",
-          "group": "NHLBI",
-          "time": "30 min",
-          "feeds": 4,
-          "servingsEach": 1,
-          "minutes": 30,
-          "slowCooker": false,
-          "base": "rice",
-          "meats": [],
-          "diet": "vegan",
-          "groceries": 6,
-          "list": [
-            {
-              "section": "Produce",
-              "foods": [
-                {
-                  "name": "Garlic",
-                  "pack": "1 head",
-                  "says": null
-                },
-                {
-                  "name": "Green bell pepper",
-                  "pack": "2 green bell peppers",
-                  "says": null
-                },
-                {
-                  "name": "Onion",
-                  "pack": "3 lb bag",
-                  "says": null
-                }
-              ]
-            },
-            {
-              "section": "Pantry",
-              "foods": [
-                {
-                  "name": "Instant brown rice",
-                  "pack": "14 oz box",
-                  "says": null
-                },
-                {
-                  "name": "Red kidney beans",
-                  "pack": "2 packs, 15 oz each",
-                  "says": "The recipe says low sodium."
-                },
-                {
-                  "name": "Vegetable broth",
-                  "pack": "32 fl oz carton",
-                  "says": "The recipe says low sodium."
-                }
-              ]
-            }
-          ],
-          "mayHave": [
-            "Dried oregano",
-            "ground cumin",
-            "olive oil"
-          ]
-        },
-        {
-          "date": "2027-03-19",
           "name": "Bean & Cheese Enchiladas",
           "url": "https://beaninstitute.com/recipes/bean-cheese-enchiladas",
           "group": "Bean Institute",
@@ -1808,9 +1751,9 @@
           ]
         },
         {
-          "date": "2027-03-26",
-          "name": "Chili Spiked Shrimp with Pesto Marinated Potatoes",
-          "url": "https://potatogoodness.com/recipes/chili-spiked-shrimp-with-pesto-marinated-potatoes/",
+          "date": "2027-03-19",
+          "name": "Moroccan Curried Chickpeas Over Coconut Milk Mashed Potatoes",
+          "url": "https://potatogoodness.com/recipes/moroccan-curried-chickpeas-over-coconut-milk-mashed-potatoes/",
           "group": "Potatoes USA",
           "time": "35 min",
           "feeds": 4,
@@ -1819,15 +1762,15 @@
           "slowCooker": false,
           "base": "potatoes",
           "meats": [],
-          "diet": "pescatarian",
-          "groceries": 7,
+          "diet": "vegan",
+          "groceries": 8,
           "list": [
             {
               "section": "Produce",
               "foods": [
                 {
-                  "name": "Fresh basil",
-                  "pack": "0.75 oz clamshell",
+                  "name": "Fresh cilantro",
+                  "pack": "1 bunch",
                   "says": null
                 },
                 {
@@ -1836,8 +1779,8 @@
                   "says": null
                 },
                 {
-                  "name": "Lemon",
-                  "pack": "1 lemon",
+                  "name": "Onion",
+                  "pack": "3 lb bag",
                   "says": null
                 },
                 {
@@ -1851,35 +1794,89 @@
               "section": "Pantry",
               "foods": [
                 {
-                  "name": "Basil pesto",
-                  "pack": "6.7 oz jar",
+                  "name": "Chickpeas",
+                  "pack": "15 oz can",
                   "says": null
-                }
-              ]
-            },
-            {
-              "section": "Dairy and eggs",
-              "foods": [
+                },
                 {
-                  "name": "Grated Parmesan cheese",
-                  "pack": "8 oz canister",
+                  "name": "Coconut milk",
+                  "pack": "13.5 fl oz can",
                   "says": null
-                }
-              ]
-            },
-            {
-              "section": "Frozen",
-              "foods": [
+                },
                 {
-                  "name": "Peeled, deveined shrimp",
-                  "pack": "2 lb bag",
+                  "name": "Tomato sauce",
+                  "pack": "15 oz can",
+                  "says": null
+                },
+                {
+                  "name": "Vegetable broth",
+                  "pack": "32 fl oz carton",
                   "says": null
                 }
               ]
             }
           ],
           "mayHave": [
-            "Crushed red pepper",
+            "Black pepper",
+            "garam masala",
+            "ground cinnamon",
+            "olive oil",
+            "salt"
+          ]
+        },
+        {
+          "date": "2027-03-26",
+          "name": "Split Pea and Kale Soup",
+          "url": "https://usapulses.org/recipe/wprm-split-pea-and-kale-soup/",
+          "group": "USA Pulses",
+          "time": "40 min",
+          "feeds": 4,
+          "servingsEach": 1,
+          "minutes": 40,
+          "slowCooker": false,
+          "base": "none",
+          "meats": [],
+          "diet": "vegan",
+          "groceries": 5,
+          "list": [
+            {
+              "section": "Produce",
+              "foods": [
+                {
+                  "name": "Carrots",
+                  "pack": "2 lb bag",
+                  "says": null
+                },
+                {
+                  "name": "Kale",
+                  "pack": "10 oz bag",
+                  "says": null
+                },
+                {
+                  "name": "Onion",
+                  "pack": "3 lb bag",
+                  "says": null
+                }
+              ]
+            },
+            {
+              "section": "Pantry",
+              "foods": [
+                {
+                  "name": "Split peas",
+                  "pack": "16 oz bag",
+                  "says": null
+                },
+                {
+                  "name": "Vegetable broth",
+                  "pack": "32 fl oz carton",
+                  "says": null
+                }
+              ]
+            }
+          ],
+          "mayHave": [
+            "Black pepper",
             "olive oil",
             "salt"
           ]
