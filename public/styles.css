@@ -1525,16 +1525,11 @@ div.week-foods { margin-top: 12px; }
   color: var(--ink-70);
 }
 
-.food-says {
-  flex: none;
-  width: 100%;
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--ink-62);
-  text-wrap: pretty;
-}
+/* The kind to look for, then the pack. Where a line has no room for both, the pack starts the next one, whole. */
+.food-pack > span { display: inline-block; }
 
-.food input:checked ~ * {
+.food input:checked ~ *,
+.food input:checked ~ * > span {
   color: var(--ink-62);
   text-decoration: line-through;
 }
@@ -2382,8 +2377,8 @@ div.week-foods { margin-top: 12px; }
    line on allergies, whose the recipes are and the page's address. The list's two halves stand side by side; the page has them
    in its markup (scripts/weeks-pages.mjs), since WebKit prints CSS columns as one. Lent's dates run down the two sides, four on
    each, over their own lists. All ink on white, since browsers leave out backgrounds: a ticked box prints its check in ink.
-   Each food takes a line with its pack, and a week's notes, which name their dinners, go under it; Lent's short ones stay beside
-   theirs where there's room.
+   Each food takes a line with its pack, and the kind to look for before the pack. Where there's no room for the two beside a
+   food's name, they go under it together.
    The sheet is 720 px wide in every browser. Half-inch margins leave Chrome and Firefox that much. Safari, and every browser on
    an iPhone, would lay it out narrower and print it larger, but they shrink a page to its widest box, so the page asks for its
    720. An iPhone adds margins of its own, which leave 914 px of height where the others have 960. Every sheet ends 48 px or
@@ -2496,10 +2491,8 @@ div.week-foods { margin-top: 12px; }
 
   .weeks .food > span { margin-right: 4px; }
   .weeks .food-name { font-weight: 600; }
-  .weeks .food-pack,
-  .weeks .food-says { font-size: 13px; line-height: 16px; }
-  .weeks .food-pack { white-space: nowrap; }
-  .weeks .food-says { display: block; text-indent: 0; }
+  .weeks .food-pack { font-size: 13px; line-height: 16px; white-space: nowrap; }
+  .weeks .food-pack > span { display: inline; }   /* a block would begin with the row's own indent */
 
   .weeks .food input {
     width: 14px;
@@ -2527,9 +2520,7 @@ div.week-foods { margin-top: 12px; }
   .weeks .week-nights .food { padding-block: 0; font-size: 13px; line-height: 15px; }
   .weeks .week-nights .food input { width: 12px; height: 12px; margin-right: 10px; }
   .weeks .week-nights .food input:checked::after { left: 3px; height: 7px; }
-  .weeks .week-nights .food-pack,
-  .weeks .week-nights .food-says { line-height: 15px; }
-  .weeks .week-nights .food-says { display: inline; white-space: nowrap; }
+  .weeks .week-nights .food-pack { line-height: 15px; }
 
   .weeks .week-have { margin-top: 10px; }
 

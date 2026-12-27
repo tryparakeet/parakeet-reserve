@@ -3,6 +3,7 @@
 //   sideways, no words are drawn over others, and each box is beside its food;
 // - a food's name stays on one line wherever its row has the room, and its whole row is its box's target, 44 px or more; a
 //   dinner's whole row is its link;
+// - the kind of a food to look for stands before its pack, on one line where both fit; where they don't, the pack starts the next;
 // - a week's dinners stand one under another, in the order to cook them, at every width and on paper; Lent's dates stand one
 //   under another on a phone, two by two on a computer, and four down each side of the paper;
 // - on a computer a list takes two even columns, and no section leaves one food alone in either;
@@ -23,10 +24,13 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test, expect, ROOT, APP_STORE, bbox, frames, sheetSettled, sideways, stopAppStore, waitForRows } from './fixtures.mjs';
 import { REAL_UAS, COMPUTER_UAS, PINTEREST_UAS } from '../fixtures/user-agents.mjs';
+import { capital } from '../../scripts/page-frame.mjs';
 
 const weeks = JSON.parse(readFileSync(join(ROOT, 'data', 'weeks.json'), 'utf8')).pages;
 const WEEKS = weeks.map((week) => `/weeks/${week.slug}`);
 const PAGES = ['/weeks', ...WEEKS, '/about'];
+/** A food's words on the page: "Diced tomatoes Low sodium, 2 packs, 14.5 oz each". */
+const rowOf = ({ name, pack, says }) => `${name} ${says ? `${capital(says)}, ` : ''}${pack}`;
 
 /** jsQR, which knows nothing of scripts/scan-code.mjs. */
 const READER = createRequire(import.meta.url).resolve('jsqr');
@@ -138,14 +142,23 @@ for (const w of WINDOWS) {
           const words = document.createRange();
           words.selectNodeContents(name);
           name.style.whiteSpace = 'nowrap';
-          const roomFor = r.right - box.right - 12 - words.getBoundingClientRect().width;
+          const room = r.right - box.right - 12;
+          const roomFor = room - words.getBoundingClientRect().width;
           name.style.whiteSpace = '';
-          return { name: name.textContent, height: r.height, box: [box.width, box.height], broken: lines > 1.5 && roomFor > 0 };
+          const both = row.querySelector('.food-pack');
+          const at = () => [...both.children].map((el) => el.getBoundingClientRect());
+          both.style.whiteSpace = 'nowrap';
+          const wide = both.children.length > 0 && at()[1].right - at()[0].left;
+          both.style.whiteSpace = '';
+          const [kind, pack] = at();
+          const placed = !kind ? '' : pack.top === kind.top ? 'beside' : pack.left === kind.left && pack.top >= kind.bottom - 1 ? 'under' : 'elsewhere';
+          return { name: name.textContent, height: r.height, box: [box.width, box.height], broken: lines > 1.5 && roomFor > 0, placed, due: !kind ? '' : wide > room ? 'under' : 'beside' };
         }));
         for (const row of rows) {
           expect(row.height, `${path}: a food's row is a target`).toBeGreaterThanOrEqual(44);
           expect(row.box, `${path}: its box keeps its size`).toEqual([22, 22]);
           expect(row.broken, `${path}: "${row.name}" turns only where its row is too short for it`).toBe(false);
+          expect(row.placed, `${path}: "${row.name}": its pack beside the kind to look for, or under it where the row is too short for both`).toBe(row.due);
         }
       }
     });
@@ -219,12 +232,13 @@ for (const width of [900, 1200, 1280, 1600]) {
 
 test('a tap anywhere on a food\'s row ticks its box and strikes its words, and another takes the tick off', async ({ page }) => {
   await page.goto('/weeks/seven-dinners');
-  const row = page.locator('.food').nth(2);
-  const at = await bbox(row);
-  for (const ticked of [true, false]) {
-    await row.click({ position: { x: at.width - 6, y: 6 } });
-    await expect(row.locator('input')).toBeChecked({ checked: ticked });
-    await expect(row.locator('.food-name')).toHaveCSS('text-decoration-line', ticked ? 'line-through' : 'none');
+  for (const row of [page.locator('.food').nth(2), page.locator('.food', { has: page.locator('.food-pack > span') }).first()]) {
+    const at = await bbox(row);
+    for (const ticked of [true, false]) {
+      await row.click({ position: { x: at.width - 6, y: 6 } });
+      await expect(row.locator('input')).toBeChecked({ checked: ticked });
+      for (const words of await row.locator('span').all()) await expect(words).toHaveCSS('text-decoration-line', ticked ? 'line-through' : 'none');
+    }
   }
   await expect(page.locator('.food input:checked')).toHaveCount(0);
 });
@@ -243,8 +257,8 @@ test('a dinner\'s whole row is its link, one tab stop, and a food is named by it
   await page.getByRole('link', { name: dinners[0].name, exact: true }).focus();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: dinners[1].name, exact: true })).toBeFocused();
-  const [first] = list[0].foods;
-  await expect(page.getByRole('checkbox', { name: `${first.name} ${first.pack}`, exact: true })).toHaveCount(1);
+  const foods = list.flatMap((section) => section.foods);
+  for (const food of [foods[0], foods.find((one) => one.says)]) await expect(page.getByRole('checkbox', { name: rowOf(food), exact: true })).toHaveCount(1);
 });
 
 // ——— Print ———
@@ -318,12 +332,15 @@ for (const [name, userAgent] of [
 
 // ——— Send this list ———
 
-/** What the open week sends: its title, its groceries by section with their packs, or Lent's dates with their dinners, and its address. */
+/**
+ * What the open week sends: its title, its groceries by section with their packs ("Diced tomatoes, low sodium, 2 packs, 14.5 oz
+ * each"), or Lent's dates with their dinners, and its address.
+ */
 async function listOf(page, week) {
   const dates = await page.locator('.week-nights h2').allTextContents();
   return [
     (await page.title()).replace(' — Parakeet', ''),
-    ...(week.list ?? []).flatMap(({ section, foods }) => ['', section, ...foods.map(({ name, pack }) => `${name}, ${pack}`)]),
+    ...(week.list ?? []).flatMap(({ section, foods }) => ['', section, ...foods.map(({ name, pack, says }) => [name, says, pack].filter(Boolean).join(', '))]),
     ...(week.nights ?? []).flatMap((night, i) => [...(i === 0 ? [''] : []), `${dates[i]}: ${night.name}`]),
     '',
     `https://tryparakeet.app/weeks/${week.slug}?utm_source=sent&utm_campaign=${week.slug}`,
@@ -429,7 +446,7 @@ test.describe('printed', () => {
       const { bottom } = await bbox(page.locator('main'));
       expect(bottom, 'it ends half an inch or more above the sheet\'s end').toBeLessThanOrEqual(914 - 48);
       const turned = await page.locator('.food-pack').evaluateAll((packs) => packs.filter((pack) => pack.getClientRects().length > 1).map((pack) => pack.textContent));
-      expect(turned, 'no pack is cut in two').toEqual([]);
+      expect(turned, 'no pack is cut in two, or from the kind before it').toEqual([]);
 
       // WebKit prints CSS columns as one, so none are used, and on an iPhone it lays a page out 630 wide unless a box asks for more.
       const columns = await page.evaluate(() => [...document.querySelectorAll('.page *')].filter((el) => getComputedStyle(el).columnCount !== 'auto').map((el) => el.className));
@@ -468,13 +485,13 @@ test.describe('printed', () => {
         const seen = (sel) => [...document.querySelectorAll(sel)].filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible');
         return {
           dinners: seen('.week-rows a').map((el) => el.textContent),
-          foods: seen('.food').filter((el) => el.querySelector('input').getClientRects().length > 0).map((el) => el.querySelector('.food-name').textContent),
+          foods: seen('.food').filter((el) => el.querySelector('input').getClientRects().length > 0).map((el) => el.innerText.replace(/\s+/g, ' ').trim()),
           rest: seen('.top, .footer, button, .badge, .sheet-root, .week-counted, .week-opens').map((el) => el.className),
           words: document.querySelector('main').innerText.replace(/\s+/g, ' ')
         };
       });
       expect(shown.dinners).toEqual(dinners.map((d) => d.name));
-      expect(shown.foods).toEqual(foods.map((f) => f.name));
+      expect(shown.foods).toEqual(foods.map(rowOf));
       expect(shown.rest, 'and nothing of the screen\'s own').toEqual([]);
       for (const words of [
         'Is somebody allergic? Read each recipe and each label yourself. This page can’t know your brands.',

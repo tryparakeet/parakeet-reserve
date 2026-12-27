@@ -273,8 +273,8 @@ function dinnerWords({ recipe, group }, app) {
 /** A section's foods by name without its case, as the app has them: a row with another name than the app's goes by its own. */
 const byName = (a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
 
-/** A food's name on these recipes' list, and the small line under it. */
-const asPrinted = (line, recipes) => asked(line.name, usesOf(line.ingredientId, recipes), recipes.length === 1);
+/** A food's name on these recipes' list, and the kind to look for. */
+const asPrinted = (line, recipes) => asked(line.name, usesOf(line.ingredientId, recipes));
 
 /** The list a page prints: the app's sections and words, whole packs, and apart from them what the number doesn't count. */
 function listWords(recipes, app) {

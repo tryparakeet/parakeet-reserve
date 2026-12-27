@@ -27,14 +27,16 @@
 
   var wordsOf = function (el) { return el.textContent.replace(/\s+/g, ' ').trim(); };
 
-  // The title, each section with its foods and their packs, or Lent's dates with their dinners, and the page's address
+  // The title, each section with its foods and their packs ("Diced tomatoes, low sodium, 2 packs, 14.5 oz each"), or Lent's dates
+  // with their dinners, and the page's address
   function listInWords() {
     var lines = [wordsOf(document.querySelector('h1')).replace(/\.$/, '')];
     document.querySelectorAll('.week .week-foods section').forEach(function (section) {
       var name = section.querySelector('h3');   // a section that goes on in the list's second half has none there
       if (name) lines.push('', wordsOf(name));
       section.querySelectorAll('.food').forEach(function (food) {
-        lines.push(wordsOf(food.querySelector('.food-name')) + ', ' + wordsOf(food.querySelector('.food-pack')));
+        var pack = wordsOf(food.querySelector('.food-pack'));
+        lines.push(wordsOf(food.querySelector('.food-name')) + ', ' + pack.charAt(0).toLowerCase() + pack.slice(1));
       });
     });
     document.querySelectorAll('.week-nights .week-tile').forEach(function (night, i) {

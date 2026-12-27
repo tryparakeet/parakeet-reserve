@@ -147,18 +147,22 @@ const dinner = ({ much, ...d }) => lines([
   much && `        <p>${much}</p>`,
 ]);
 
-const food = ({ name, pack, says }) =>
-  `<li><label class="food"><input type="checkbox"><span class="food-name">${html(name)}</span> <span class="food-pack">${html(pack)}</span>${says ? ` <span class="food-says">${html(says)}</span>` : ''}</label></li>`;
+/** A food, with its box: its name, then its pack, after the kind to look for where there's one: "Low sodium, 2 packs, 14.5 oz each". */
+const food = ({ name, pack, says }) => {
+  const words = says ? `<span>${html(capital(says))},</span> <span>${html(pack)}</span>` : html(pack);
+  return `<li><label class="food"><input type="checkbox"><span class="food-name">${html(name)}</span> <span class="food-pack">${words}</span></label></li>`;
+};
 
 /**
  * A list in two halves, which stand side by side on paper. CSS columns part it by themselves on a computer's screen, but WebKit,
  * in Safari and in every browser on an iPhone, prints them as one. It parts where the taller half is shortest, by what each food
- * takes on paper: its line, one more for every 48 letters of its note, and its section's name over the first. A section that
+ * takes on paper: a line, or two where its words have more than 45 letters, and its section's name over the first. A section that
  * goes on in the second half has two foods or more in each.
  */
 function inHalves(list) {
+  const letters = ({ name, pack, says }) => [name, says, pack].join(' ').length;
   const rows = list.flatMap(({ section, foods }) => foods.map((one, i) => ({
-    section, food: one, before: i, left: foods.length - i, height: 20 + 16 * Math.ceil((one.says?.length ?? 0) / 48) + (i === 0 ? 26 : 0),
+    section, food: one, before: i, left: foods.length - i, height: (letters(one) > 45 ? 38 : 20) + (i === 0 ? 26 : 0),
   })));
   const height = (part) => part.reduce((sum, row) => sum + row.height, 0);
   const taller = (at) => Math.max(height(rows.slice(0, at)), height(rows.slice(at)));
