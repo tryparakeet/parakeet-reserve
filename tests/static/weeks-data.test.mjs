@@ -63,24 +63,23 @@ test('a dinner and a food carry these fields and no others', () => {
   for (const food of allLists.flatMap(foodsOf)) assert.deepEqual(Object.keys(food), ['name', 'pack', 'says'], food.name);
 });
 
-test('a food\'s note says which kind to look for, never an amount, and on a week\'s list it names the dinners it\'s for', () => {
-  const KIND = '(?:\\d+(?:%| percent) )?[a-z][a-z ]*';   // "low sodium", "96% lean"
-  for (const night of lent.nights) {
-    for (const food of foodsOf(night)) if (food.says !== null) assert.match(food.says, new RegExp(`^Look for ${KIND}\\.$`), `${night.name}: ${food.name}`);
+// It stands before the food's pack, "Low sodium, 2 packs, 14.5 oz each" (docs/UI-81, part 2), so it's the kind alone.
+test('the kind to look for is a few small words: no sentence, no amount and no dinner\'s name', () => {
+  for (const lists of [weeks, lent.nights]) {
+    const asked = lists.flatMap(foodsOf).filter((food) => food.says !== null);
+    assert.ok(asked.length > 0);
+    for (const { name, says } of asked) assert.match(says, /^(?:\d+(?:%| percent) )?[a-z]+(?: [a-z]+)*$/, name);   // "low sodium", "96% lean"
   }
-  for (const week of weeks) {
-    const names = week.dinners.map((d) => d.name).sort((a, b) => b.length - a.length);
-    const theirs = `(?:${names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`;
-    const inARow = `For (${theirs}(?:, ${theirs})*)(,?) and (${theirs}), look for`;
-    const note = `(?:For ${theirs}, look for|${inARow}) ${KIND}\\.`;
-    for (const food of foodsOf(week)) {
-      if (food.says === null) continue;
-      assert.match(food.says, new RegExp(`^${note}(?: ${note})*$`), `${week.slug}: ${food.name}`);
-      // "For Lentil Soup, and Red Beans and Rice, look for low sodium.": a comma before the last where a name has an "and" of its own.
-      for (const [, others, comma, last] of food.says.matchAll(new RegExp(inARow, 'g'))) assert.equal(comma, `${others}, ${last}`.includes(' and ') ? ',' : '', `${week.slug}: ${food.says}`);
-    }
+});
+
+test('where two dinners of a week ask for different kinds of a food, the list has the one that covers both', () => {
+  const has = (week, name) => week.dinners.some((d) => d.name === name);
+  const lowSodium = weeks.filter((week) => has(week, 'Mediterranean Potato Soup'));
+  const both = lowSodium.filter((week) => has(week, 'Chicken Veggie Risotto'));   // which asks for reduced fat and unsalted
+  assert.ok(both.length > 0 && lowSodium.length > both.length);
+  for (const week of lowSodium) {
+    assert.equal(foodsOf(week).find((food) => food.name === 'Chicken broth').says, both.includes(week) ? 'reduced fat and unsalted' : 'low sodium', week.slug);
   }
-  assert.ok(weeks.flatMap(foodsOf).some((food) => food.says) && lent.nights.flatMap(foodsOf).some((food) => food.says));
 });
 
 // docs/SITE-27: the two weeks with Oodles of Noodles said "All-purpose flour" over a line that asked for whole wheat.

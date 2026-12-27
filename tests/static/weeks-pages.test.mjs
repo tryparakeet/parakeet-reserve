@@ -1,12 +1,12 @@
 // The free weeks as they ship (parakeet-app's docs/SITE-24-THE-FREE-WEEKS.md): public/weeks.html and public/weeks/*.html are
-// what scripts/make-pages.mjs makes from data/weeks.json, word for word the brief's §4 around the data's names, as docs/SITE-26
-// and docs/SITE-27 say it now; each number is its list's length; each dinner's link belongs to the group beside it; and nothing
-// §3 keeps off them is there. weeks-data.test.mjs holds the data file itself, seo.test.mjs what search engines read.
+// what scripts/make-pages.mjs makes from data/weeks.json, word for word the brief's §4 around the data's names, as docs/SITE-26,
+// docs/SITE-27 and docs/UI-81 say it now; each number is its list's length; each dinner's link belongs to the group beside it;
+// and nothing §3 keeps off them is there. weeks-data.test.mjs holds the data file itself, seo.test.mjs what search engines read.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { piecesOf } from '../../scripts/page-frame.mjs';
+import { capital, piecesOf } from '../../scripts/page-frame.mjs';
 import { groupsOnHome, inSentence } from '../../scripts/weeks-groups.mjs';
 import { NOTED_HERE, NOT_SEEN_YET, weeksPages, weeksPictures } from '../../scripts/weeks-pages.mjs';
 
@@ -80,7 +80,8 @@ const SAYS_MORE = { 'Sheet Pan Roasted Turkey and Herbed Potatoes': 'It serves e
 /** What stands beside a dinner: "From" and its group, which one of them has "the" before. */
 const from = (group) => (group === 'Bean Institute' ? 'From the Bean Institute' : `From ${group}`);
 const dinnerWords = (d) => [d.name, from(d.group), d.time, SAYS_MORE[d.name] ?? HOW_MUCH[d.servingsEach][d.feeds * d.servingsEach]].filter((words) => words !== '');
-const foodWords = (f) => [f.name, f.pack, f.says].filter(Boolean);
+/** A food's row: its name and its pack, after the kind to look for where there's one: "Low sodium, 2 packs, 14.5 oz each". */
+const foodWords = (f) => [f.name, f.says ? `${capital(f.says)}, ${f.pack}` : f.pack];
 
 test('each week, word for word: its title and sentence, its dinners, its list, what you may have, how it was counted, allergies, and the foot', () => {
   for (const week of pages) {
