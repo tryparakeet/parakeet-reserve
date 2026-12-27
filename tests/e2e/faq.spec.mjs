@@ -17,10 +17,10 @@ import { REAL_UAS, COMPUTER_UAS } from '../fixtures/user-agents.mjs';
 const MAC = { isMobile: false, hasTouch: false, userAgent: COMPUTER_UAS.safari_mac };
 
 const IPHONE = [
-  ['What does it cost?', 'Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. Billing is through Apple.'],
+  ['What does it cost?', 'Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. You need one of the two to use the app. Billing is through Apple.'],
   ['How do I cancel?', 'Cancel in your iPhone’s Settings, at least a day before your free week ends. The app reminds you 2 days before, if you turn on its reminders.'],
   ['Does it fit my family?', 'You pick your budget, how many people and which nights. You can keep every dinner kid-friendly, and make some nights vegetarian.'],
-  ['Can it skip foods I don’t eat?', 'Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and every dinner fits them. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer. Brands may differ, so still read the labels.'],
+  ['Can it skip foods I don’t eat?', 'Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and we leave out the dinners that don’t fit. Brands may differ, so still read the labels. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer.'],
   ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home. We plan to have next week’s dinners use up what’s left.'],
   ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners. Your iPhone schedules them itself.'],
   ['Do I need an account?', 'No. There’s nothing to sign up for. Your notes, your lists and the prices you type stay on your phone.'],
@@ -29,7 +29,7 @@ const IPHONE = [
 ];
 const ANDROID = [
   ['Does it fit my family?', 'You pick your budget, how many people and which nights. You can keep every dinner kid-friendly, and make some nights vegetarian.'],
-  ['Can it skip foods I don’t eat?', 'Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and every dinner fits them. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer. Brands may differ, so still read the labels.'],
+  ['Can it skip foods I don’t eat?', 'Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and we leave out the dinners that don’t fit. Brands may differ, so still read the labels. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer.'],
   ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home. We plan to have next week’s dinners use up what’s left.'],
   ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners. Your iPhone schedules them itself.'],
   ['Do I need an account?', 'No. There’s nothing to sign up for. Your notes, your lists and the prices you type stay on your phone.'],

@@ -1,7 +1,7 @@
 // About's words (parakeet-app, docs/SITE-24-THE-FREE-WEEKS.md, §5 and "The report, read"): each fact under a question a person
-// asks, with the answer in the first sentence under it. Its fourteen lines are the brief's, as they stand there; the rest is
-// what the home, Terms and Support say. The stores and the groups are the home's own, and the number of dinners is
-// data/weeks.json's.
+// asks, with the answer in the first sentence under it. Its fourteen lines are the brief's, as they stand there or as
+// docs/SITE-27 says them now; the rest is what the home, Terms and Support say. The stores and the groups are the home's own,
+// and the number of dinners is data/weeks.json's.
 
 import { groupsOnHome } from './weeks-groups.mjs';
 import { html, inARow, lines, monthDay, page } from './page-frame.mjs';
@@ -29,11 +29,11 @@ const questions = ({ live, home }) => [
     'Parakeet isn’t on Android yet.',
     { piece: '<button class="alt" type="button" data-tap="android">Email me when it’s on Android</button>' }],
   ['What does it cost?',
-    'Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. Parakeet needs a plan. Billing is through Apple.'],
+    'Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. You need one of the two to use the app. Billing is through Apple.'],
   ['Can it plan around my grocery budget?',
     'You set what you want to spend for the week, from $40 to $200, or ask for the cheapest week.'],
   ['How many people does it plan for?',
-    'It plans dinners for one to six people, on the nights you pick, from one to seven a week. It plans dinners, not breakfast or lunch.'],
+    'It plans dinners for one to six people, on one to seven nights a week. It plans dinners, not breakfast or lunch.'],
   ['Does it have my store?',
     `Parakeet estimates prices at ${inARow(storesOnHome(home))}. It isn’t connected to any store, and it isn’t affiliated with or endorsed by any of them.`],
   ['Can it order my groceries?',
@@ -45,7 +45,7 @@ const questions = ({ live, home }) => [
   ['How does the grocery list work?',
     'Your list counts whole packs, the way the store sells them, and adds up the total before you shop. Totals don’t include tax.'],
   ['Does it help me waste less food?',
-    'The dinners share ingredients, so one pack feeds more than one dinner. My Kitchen shows what’s left after you cook and how long each food keeps. It doesn’t plan next week from what’s left.'],
+    'The dinners share ingredients, so one pack goes into more than one dinner. If half a bag of spinach is left over, the app shows the day it’s good until. It doesn’t plan next week around that spinach yet.'],
   ['Can it plan around a diet or an allergy?',
     'A week can be vegetarian, vegan or pescatarian. Pick an allergy, and dinners with that food are left out. Brands may differ, so still read the labels.',
     // The app knows these and no others, and says the rest itself, on its allergy question.
@@ -61,7 +61,7 @@ const questions = ({ live, home }) => [
   ['Is it a chatbot?',
     'There’s no chatbot in Parakeet. The app works out your week on your iPhone, from recipes their publishers wrote.'],
   ['Does it have an account, ads or tracking?',
-    'There’s no account and no sign-in, there are no ads, and nothing is used to track you. Your notes, your lists and the prices you type stay on your iPhone. The app counts what people do in it, with no name, and <a href="/privacy">our privacy page</a> says what it counts.'],
+    'There’s no account and no sign-in, there are no ads, and nothing is used to track you. Your notes, your lists and the prices you type stay on your iPhone. The app does count what people do in it, like how many weeks of dinners get planned, but never with a name. <a href="/privacy">Our privacy page</a> says what it counts.'],
   ['Who makes Parakeet?',
     'Parakeet is made by Umytjan Baynazarov.'],
 ];

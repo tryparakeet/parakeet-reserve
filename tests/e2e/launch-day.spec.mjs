@@ -33,7 +33,7 @@ const MAC = { isMobile: false, hasTouch: false, deviceScaleFactor: 1, userAgent:
 
 // §2's questions on an iPhone and a computer, in order, with their answers
 const QUESTIONS = [
-  ['What does it cost?', 'Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. Billing is through Apple.'],
+  ['What does it cost?', 'Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. You need one of the two to use the app. Billing is through Apple.'],
   ['How do I cancel?', 'Cancel in your iPhone’s Settings, at least a day before your free week ends. The app reminds you 2 days before, if you turn on its reminders.'],
   ['Does it fit my family?', null],
   ['Can it skip foods I don’t eat?', null],
@@ -319,7 +319,7 @@ for (const v of VISITORS) {
       await expect(page.locator('#step-3')).toBeHidden();
       await expect(page.locator('#email')).toBeFocused();
       await expect(page.locator('#sheet-panel')).toHaveAttribute('aria-labelledby', 'sheet-title-2');
-      await expect(page.locator('#sheet-title-2')).toHaveText('Where should we send it?');
+      await expect(page.locator('#sheet-title-2')).toHaveText('Where should we email you?');
       await expect(page.locator('#email-form button[type="submit"]')).toHaveAccessibleName('Send');
       await expect(page.getByText(SMALL, { exact: true })).toBeVisible();
       expect(await page.locator('#sheet .plan, #sheet #hold, #sheet [data-tap]').count(), 'no plan step in the sheet').toBe(0);

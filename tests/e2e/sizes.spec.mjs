@@ -947,7 +947,7 @@ for (const w of FOOT_WINDOWS) {
         });
         expect(got.height, `${path}: the address's target is 44 tall`).toBe('44px');
         expect(got.offset, `${path}: from 8 px under its last line`).toBe('-8px');
-        expect(got.links.map((l) => l.name)).toEqual(['Privacy', 'Terms', 'Support', 'Free weeks of dinners', 'About']);
+        expect(got.links.map((l) => l.name)).toEqual(['Privacy', 'Terms', 'Support', 'Print a week of dinners', 'About']);
         for (const l of got.links) {
           expect(l.height, `${path}: the ${l.name} link's target is 44 tall`).toBeCloseTo(44, 1);
           const across = l.left < got.target.right - 0.5 && l.right > got.target.left + 0.5;

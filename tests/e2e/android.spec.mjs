@@ -1,7 +1,7 @@
 // SITE-03 §4's browser runs on the new page (SITE-04 §6.2, §6.6 and §6.8 #9): an Android phone, in Chrome
 // and in TikTok's in-app browser, at 412 x 915 (AN1-412) and 360 x 800. §1's words show: the bar's ink
 // button "Email me when it’s on Android" (data-tap="android") and the iPhone-only line, with no line
-// under a badge. The button opens the sheet straight on its email step (the title "Where should we send it?", the
+// under a badge. The button opens the sheet straight on its email step (the title "Where should we email you?", the
 // button "Send", Android's small line), Tab and Shift+Tab keep the focus in it; a bad address shakes and
 // stores nothing, a good one is sent with plan android and shows the done line with the address. No
 // reserve, plan, App Store or seen row is ever stored, and the summary counts the tap and the email apart from the
@@ -134,7 +134,7 @@ for (const browser of BROWSERS) {
         await expect(page.locator('#step-3')).toBeHidden();
         await expect(page.locator('#email')).toBeFocused();
         await expect(page.locator('#sheet-panel')).toHaveAttribute('aria-labelledby', 'sheet-title-2');
-        await expect(page.getByRole('heading', { name: 'Where should we send it?' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Where should we email you?' })).toBeVisible();
         const send = page.locator('#email-form button[type="submit"]');
         await expect(send).toHaveAccessibleName('Send');
         await expect(page.getByText(SMALL, { exact: true })).toBeVisible();
