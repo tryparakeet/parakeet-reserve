@@ -202,12 +202,15 @@ const weekBody = (week) => lines([
   '  </section>',
 ]);
 
-/** A list for each date, as short as they are: in the app's order, with no section over two or three foods. */
-const nightsBody = ({ nights }) => lines([
-  '  <div class="week-nights">',
-  ...nights.map((night) => lines([
+/**
+ * A list for each date, as short as they are: in the app's order, with no section over two or three foods. The dates stand in two
+ * halves, one down each side of the paper, so a short list leaves no gap beside a long one. A screen takes no notice of the halves.
+ */
+function nightsBody({ nights }) {
+  const dates = nights.map((night) => night.date);
+  const tile = (night) => lines([
     '    <section class="week-tile">',
-    `      <h2><time datetime="${night.date}">${dayWords(night.date, nights.map((n) => n.date))}</time></h2>`,
+    `      <h2><time datetime="${night.date}">${dayWords(night.date, dates)}</time></h2>`,
     `      <div class="week-rows"><div>${dinner(night).replace(/\n {8}/g, '\n        ')}</div></div>`,
     `      <h3 class="label week-groceries">${groceries(night.groceries)}</h3>`,
     '      <ul class="week-foods">',
@@ -216,9 +219,14 @@ const nightsBody = ({ nights }) => lines([
     night.mayHave.length > 0 && '      <h3 class="label">You may have these</h3>',
     night.mayHave.length > 0 && `      <p class="week-have">${html(night.mayHave.join(', '))}</p>`,
     '    </section>',
-  ])),
-  '  </div>',
-]);
+  ]);
+  const half = nights.length / 2;
+  return lines([
+    '  <div class="week-nights">',
+    ...[nights.slice(0, half), nights.slice(half)].flatMap((side) => ['    <div class="week-side">', ...side.map(tile), '    </div>']),
+    '  </div>',
+  ]);
+}
 
 /** "Made by Parakeet", with Apple's badge, or Android's button on an Android phone. Nothing asks anyone else for an address. */
 const madeBy = (pieces, belong) => lines([

@@ -1531,7 +1531,9 @@ div.week-foods { margin-top: 12px; }
   text-decoration: line-through;
 }
 
-/* A dinner of Lent has a tile of its own: its date, its short list with no sections, and what you may have in a line */
+/* A dinner of Lent has a tile of its own: its date, its short list with no sections, and what you may have in a line.
+   The dates' two halves are for the paper alone. */
+.week-side { display: contents; }
 .week-nights .label { margin-top: 20px; }
 
 .week-nights .week-have {
@@ -2370,8 +2372,8 @@ div.week-foods { margin-top: 12px; }
 /* ---------- A free week on paper: one sheet of US Letter (SITE-24) ----------
    The title and its line, the dinners' names in the order to cook them, the list with its boxes, what you may have, the
    line on allergies, whose the recipes are and the page's address. The list's two halves stand side by side; the page has them
-   in its markup (scripts/weeks-pages.mjs), since WebKit prints CSS columns as one. Lent's dates stand two by two, each over its
-   own list. All ink on white, since browsers leave out backgrounds: a ticked box prints its check in ink. Each food takes a
+   in its markup (scripts/weeks-pages.mjs), since WebKit prints CSS columns as one. Lent's dates run down the two sides, four on
+   each, over their own lists. All ink on white, since browsers leave out backgrounds: a ticked box prints its check in ink. Each food takes a
    line with its pack, and a week's notes, which name their dinners, one under it; Lent's short ones stay beside theirs.
    The sheet is 720 px wide in every browser. Half-inch margins leave Chrome and Firefox that much. Safari, and every browser on
    an iPhone, would lay it out narrower and print it larger, but they shrink a page to its widest box, so the page asks for its
@@ -2439,8 +2441,10 @@ div.week-foods { margin-top: 12px; }
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0 24px;
-    margin: 0;
+    margin: 0 0 14px;   /* the code's white margin begins under the right side's last line */
   }
+
+  .weeks .week-side { display: block; }
 
   .weeks .week .week-foods {
     display: grid;

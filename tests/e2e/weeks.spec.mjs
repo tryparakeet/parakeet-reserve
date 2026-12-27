@@ -3,7 +3,8 @@
 //   sideways, no words are drawn over others, and each box is beside its food;
 // - a food's name stays on one line wherever its row has the room, and its whole row is its box's target, 44 px or more; a
 //   dinner's whole row is its link;
-// - a week's dinners stand one under another, in the order to cook them, at every width and on paper;
+// - a week's dinners stand one under another, in the order to cook them, at every width and on paper; Lent's dates stand one
+//   under another on a phone, two by two on a computer, and four down each side of the paper;
 // - on a computer a list takes two even columns, and no section leaves one food alone in either;
 // - "Send this list" hands the phone's share sheet the title, the list with its packs and the page's address, and a browser that
 //   can't share copies the same words;
@@ -83,6 +84,21 @@ async function inOneColumn(page, path) {
   [over, ...at.slice(0, -1)].forEach((before, i) => expect(at[i].top, `${path}: dinner ${i + 1} is under what's before it`).toBeGreaterThanOrEqual(before.bottom - 1));
 }
 
+/** The side each of Lent's dates stands on, first to last: L or R, each under the one before it there, and how far apart they are. */
+async function sidesOf(page) {
+  const at = await page.locator('.week-nights .week-tile').evaluateAll((tiles) => tiles.map((tile) => {
+    const { left, top, bottom } = tile.getBoundingClientRect();
+    return { left, top, bottom };
+  }));
+  const first = Math.min(...at.map((date) => date.left));
+  const sides = [at.filter((date) => date.left === first), at.filter((date) => date.left > first)];
+  return {
+    order: at.map((date) => (date.left === first ? 'L' : 'R')).join(''),
+    apart: sides.flatMap((side) => side.slice(1).map((date, i) => date.top - side[i].bottom)),
+    tops: sides.flatMap((side) => side.slice(0, 1).map((date) => date.top)),
+  };
+}
+
 // ——— Every width ———
 
 const WINDOWS = [
@@ -109,6 +125,11 @@ for (const w of WINDOWS) {
         await page.goto(path);
         await fits(page, path);
         if (weeks.some((week) => week.dinners && path === `/weeks/${week.slug}`)) await inOneColumn(page, path);
+        if (weeks.some((week) => week.nights && path === `/weeks/${week.slug}`)) {
+          const { order, apart } = await sidesOf(page);
+          expect(order, `${path}: its dates, in their order`).toBe(w.width < 900 ? 'LLLLLLLL' : 'LRLRLRLR');
+          expect(Math.min(...apart), `${path}: each under the one before it`).toBeGreaterThanOrEqual(16);
+        }
         const rows = await page.evaluate(() => [...document.querySelectorAll('.food')].map((row) => {
           const r = row.getBoundingClientRect();
           const box = row.querySelector('input').getBoundingClientRect();
@@ -420,6 +441,11 @@ test.describe('printed', () => {
         }));
         expect([two.top, two.left > one.left], 'the list\'s halves stand side by side').toEqual([one.top, true]);
         expect(Math.abs(one.bottom - two.bottom), 'and end within three lines of each other').toBeLessThanOrEqual(60);
+      } else {
+        const { order, apart, tops } = await sidesOf(page);
+        expect(order, 'the dates run down the left side, then down the right').toBe('LLLLRRRR');
+        expect(tops[0], 'both from the same line').toBe(tops[1]);
+        expect([Math.min(...apart), Math.max(...apart)], 'and no list leaves a gap under it').toEqual([4, 4]);
       }
 
       // Nor does the window's width change the sheet, which WebKit goes by on paper too: a computer's rules stay on its screen.
@@ -505,6 +531,7 @@ for (const w of [{ name: 'an iPhone at 393x852', width: 393, height: 852, use: I
         await fits(page, path);
         const hidden = await page.evaluate(() => [...document.querySelectorAll('main *, .footer *')]
           .filter((el) => el instanceof HTMLElement && !el.closest('.for-android, .week-code, .week-address, .week-do'))
+          .filter((el) => getComputedStyle(el).display !== 'contents')   // Lent's two halves, which have a box on paper alone
           .filter((el) => el.getClientRects().length === 0 || getComputedStyle(el).visibility !== 'visible' || getComputedStyle(el).opacity !== '1')
           .map((el) => `${el.tagName} ${el.className} ${el.textContent.trim().slice(0, 40)}`));
         expect(hidden, `${path}: nothing else is hidden`).toEqual([]);
