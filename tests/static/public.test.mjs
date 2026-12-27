@@ -731,6 +731,7 @@ test('about.html: word for word, each fact under a person\'s question with its a
   for (const [tag, words] of rest) tag === 'h2' ? questions.push([words]) : questions.at(-1).push(words);
   assert.deepEqual(questions, ABOUT);
   assert.equal(plain(main[1]), [...blocks.map(([, words]) => words), `This page last changed on ${day[2]}.`].join(' '), 'and nothing else in the main');
+  assert.equal(/<meta name="description" content="([^"]*)">/.exec(about)[1], ABOUT[0][1].replace(': Budget Meal Planner', ''), 'its description is its first answer');
   for (const [question] of ABOUT) assert.match(question, /^[A-Z][^?]*\?$/, 'a question, by its mark');
   assert.ok(about === aboutPage(DATA, index, piecesOf(index), day[1]), 'public/about.html: run node scripts/make-pages.mjs again');
   legalHeader(about, 'about', { emailStep: true });

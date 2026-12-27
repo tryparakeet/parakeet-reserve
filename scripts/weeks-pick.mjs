@@ -16,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appLoader } from './weeks-app.mjs';
 import { groupsOnHome } from './weeks-groups.mjs';
-import { asked } from './weeks-kinds.mjs';
+import { asked, usesOf } from './weeks-kinds.mjs';
 import { NOTED_HERE } from './weeks-pages.mjs';
 import { fewestFoods, freshFirst, ordersOf } from './weeks-search.mjs';
 
@@ -273,6 +273,9 @@ function dinnerWords({ recipe, group }, app) {
 /** A section's foods by name without its case, as the app has them: a row with another name than the app's goes by its own. */
 const byName = (a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
 
+/** A food's name on these recipes' list, and the small line under it. */
+const asPrinted = (line, recipes) => asked(line.name, usesOf(line.ingredientId, recipes), recipes.length === 1);
+
 /** The list a page prints: the app's sections and words, whole packs, and apart from them what the number doesn't count. */
 function listWords(recipes, app) {
   const lines = app.lines(recipes);
@@ -284,10 +287,8 @@ function listWords(recipes, app) {
     if (has(leftOut.join(' '), 'pepper')) have.add('Black pepper');
     if (has([...leftOut, ...steps].join(' '), 'spray|sprayed with oil')) have.add('Cooking spray');
   }
-  const uses = (id) => recipes.flatMap(({ title, ingredients }) =>
-    ingredients.filter((one) => one.ingredientId === id).map((one) => ({ title, kind: one.says ?? null })));
   const words = (line) => {
-    const { name, says } = asked(line.name, uses(line.ingredientId), recipes.length === 1);
+    const { name, says } = asPrinted(line, recipes);
     return { name, pack: app.packWords(line), says };
   };
   // One dinner's few stand in a line, so all but the first go as they do in a sentence: "Black pepper, olive oil, salt".
@@ -354,7 +355,7 @@ function show({ slug, lookedThrough, search, ...page }, app) {
     console.log('\n  The list:');
     for (const line of app.lines(recipes)) {
       const [used, bought] = [line.amount, line.packs * line.pack.size].map((amount) => Number(amount.toFixed(2)));
-      console.log(`      ${mayHave(line.ingredient) ? '(may have) ' : ''}${line.name}: ${app.packWords(line)}. Uses ${used} of ${bought} ${line.ingredient.unit}`);
+      console.log(`      ${mayHave(line.ingredient) ? '(may have) ' : ''}${asPrinted(line, recipes).name}: ${app.packWords(line)}. Uses ${used} of ${bought} ${line.ingredient.unit}`);
     }
   }
 }

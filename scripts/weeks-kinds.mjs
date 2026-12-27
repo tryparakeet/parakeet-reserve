@@ -14,10 +14,17 @@ const dinnersInARow = (titles) =>
   (titles.length > 1 && titles.some((title) => title.includes(' and ')) ? `${titles.slice(0, -1).join(', ')}, and ${titles.at(-1)}` : inARow(titles));
 
 /**
- * A food's name on a list and the small line under it, null where there's nothing to say. `uses` is each line of the list's
- * recipes that uses the food, `{ title, kind }`, with a null kind where it asks for none. One dinner's own list (`alone`) says "The recipe
- * asks for low fat."; on a week's, where that could be any of seven, the line names the ones that ask. Where every recipe asks
- * for one kind and the food's name denies it, the row has the kind's name and no line: "Whole wheat flour".
+ * Each line of these recipes that uses a food, as `{ title, kind }`. Where it asks for no kind, `kind` is null: that dinner
+ * needs the food its name says.
+ */
+export const usesOf = (id, recipes) => recipes.flatMap(({ title, ingredients }) =>
+  ingredients.filter((line) => line.ingredientId === id).map((line) => ({ title, kind: line.says ?? null })));
+
+/**
+ * A food's name on a list and the small line under it, null where there's nothing to say, from its `uses` in the list's
+ * recipes. One dinner's own list (`alone`) says "The recipe asks for low fat."; on a week's, where that could be any of seven,
+ * the line names the ones that ask. Where every recipe asks for one kind and the food's name denies it, the row has the kind's
+ * name and no line: "Whole wheat flour".
  */
 export function asked(name, uses, alone) {
   const kinds = new Map();

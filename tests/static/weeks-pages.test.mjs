@@ -19,6 +19,8 @@ const decode = (s) => s.replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(
 /** What a person reads: no tags, one space between words. */
 const textOf = (html) => decode(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 const mainOf = (html) => /<main>([\s\S]*?)<\/main>/.exec(html)[1];
+/** The description search engines show. seo.test.mjs holds the link preview's to the same words. */
+const descriptionOf = (html) => decode(/<meta name="description" content="([^"]*)">/.exec(html)[1]);
 const each = (re, s) => [...s.matchAll(re)].map((m) => m[1]);
 /** Each list as its page shows it: the number over it and the names beside its boxes. */
 const listsOf = (html) => each(/<h[23][^>]*>(\d+) groceries<\/h[23]>/g, html).map(Number);
@@ -61,6 +63,10 @@ const ANDROID = 'Email me when it’s on Android';
 /** Over a week's dinners. */
 const IN_ORDER = 'Cook them in this order, starting the day you shop. That way you cook the fresh food first.';
 const MAY_HAVE = 'You may already have these';
+/** The end of every description. */
+const NO_SIGN_UP = 'Print it. There’s nothing to sign up for.';
+/** Under /weeks' title, and its description. */
+const ALL_WEEKS = `The recipes come from a university, farm groups and U.S. agencies. You get one list for the whole week. ${NO_SIGN_UP}`;
 const DATES = ['Ash Wednesday, February 10, 2027', 'Friday, February 12', 'Friday, February 19', 'Friday, February 26', 'Friday, March 5', 'Friday, March 12', 'Friday, March 19', 'Good Friday, March 26'];
 
 /** By how many servings a recipe's page says it makes, and how many of them each person gets: what to make of it for four. */
@@ -103,6 +109,7 @@ test('each week, word for word: its title and sentence, its dinners, its list, w
       `Made by Parakeet, an iPhone app. Every recipe is linked at tryparakeet.app/weeks/${slug}.`,
       'Scan for the recipes.',
     ].join(' '), slug);
+    assert.equal(descriptionOf(week.html), `${THE_WORDS[slug]({ N })[1]} ${NO_SIGN_UP}`, `${slug}: its description`);
   }
 });
 
@@ -111,11 +118,12 @@ test('/weeks: its title and sentence, then the open weeks, a line each, by the t
   for (const slug of ['seven-dinners', 'no-meat', 'vegan', 'lent']) assert.ok(open.some((week) => week.slug === slug), slug);
   assert.equal(textOf(mainOf(allWeeks)), [
     'Print a week of dinners and its grocery list for free.',
-    'The recipes come from a university, farm groups and U.S. agencies. You get one list for the whole week. Print it. There’s nothing to sign up for.',
+    ALL_WEEKS,
     ...open.flatMap(({ slug, groceries: N }) => THE_WORDS[slug]({ N })).map((words) => words.replace(/ Every name opens .*/, '')),   // that part is for the week's own page
     MADE_BY,
     ANDROID,
   ].join(' '));
+  assert.equal(descriptionOf(allWeeks), ALL_WEEKS);
   assert.deepEqual(each(/<a href="(\/weeks\/[^"]+)">/g, mainOf(allWeeks)), open.map((week) => `/weeks/${week.slug}`));
 });
 

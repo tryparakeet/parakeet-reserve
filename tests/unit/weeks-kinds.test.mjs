@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { asked } from '../../scripts/weeks-kinds.mjs';
+import { asked, usesOf } from '../../scripts/weeks-kinds.mjs';
 
 const uses = (...each) => each.map(([title, kind = null]) => ({ title, kind }));
 
@@ -39,4 +39,15 @@ test('all-purpose flour is whole wheat flour, with no line, where every dinner t
   for (const name of ['Penne pasta', 'Egg noodles', 'Flour tortillas']) {
     assert.deepEqual(asked(name, uses(['Oodles of Noodles', 'whole wheat']), false), { name, says: 'The Oodles of Noodles recipe asks for whole wheat.' });
   }
+});
+
+// Without the stew, the list would say whole wheat flour, which is the wrong bag for it.
+test('a dinner that asks for no kind counts among a food\'s uses, so its own flour stays on the list', () => {
+  const recipes = [
+    { title: 'Oodles of Noodles', ingredients: [{ ingredientId: 'garlic' }, { ingredientId: 'flour', says: 'whole wheat' }] },
+    { title: 'Witches Brew Spud Stew', ingredients: [{ ingredientId: 'flour' }] },
+    { title: 'Lentil Soup', ingredients: [{ ingredientId: 'garlic' }] },
+  ];
+  assert.deepEqual(usesOf('flour', recipes), [{ title: 'Oodles of Noodles', kind: 'whole wheat' }, { title: 'Witches Brew Spud Stew', kind: null }]);
+  assert.deepEqual(asked('All-purpose flour', usesOf('flour', recipes), false), { name: 'All-purpose flour', says: 'The Oodles of Noodles recipe asks for whole wheat.' });
 });

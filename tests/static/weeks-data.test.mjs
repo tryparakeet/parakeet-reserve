@@ -64,7 +64,7 @@ test('a dinner and a food carry these fields and no others', () => {
 });
 
 test('a food\'s note is the kind a recipe asks for, never an amount, and on a week\'s list it names the dinners that ask for it', () => {
-  const KIND = '[a-z][a-z ]*';
+  const KIND = '(?:\\d+(?:%| percent) )?[a-z][a-z ]*';   // "low sodium", "96% lean"
   for (const night of lent.nights) {
     for (const food of foodsOf(night)) if (food.says !== null) assert.match(food.says, new RegExp(`^The recipe asks for ${KIND}\\.$`), `${night.name}: ${food.name}`);
   }
