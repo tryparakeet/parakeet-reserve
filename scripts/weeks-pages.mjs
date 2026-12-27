@@ -16,6 +16,8 @@ export const NOT_SEEN_YET = ['dinner-tonight', 'potatoes-usa'];
 
 // ——— The words —————————————————————————————————————————————————————————————————————————————————————————————————————————
 
+/** How many foods a list has, in its title and over it. */
+const toBuy = (n) => `${n} ${n === 1 ? 'thing' : 'things'} to buy`;
 const inWords = (n) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n];
 /** A title whose names stay whole where its lines turn. */
 const titleHtml = (title) => html(title).replace(/\b(?:Ash Wednesday|Dinner Tonight|Potatoes USA)\b/g, (name) => name.replace(' ', '&nbsp;'));
@@ -24,7 +26,7 @@ const NO_SIGN_UP = 'Print it. There’s nothing to sign up for.';
 const ALLERGIES = 'Is somebody allergic? Read each recipe and each label yourself. This page can’t know your brands.';
 const MADE_BY = 'Made by Parakeet, an iPhone app that plans dinners like these for your store and your budget, and adds up the total before you shop.';
 /** Over a week's dinners, on the screen and on paper: fish, meat and greens can't wait a week. */
-const IN_ORDER = 'Cook them in this order, starting the day you shop. That way you cook the fresh food first.';
+const IN_ORDER = 'Cook them in this order, starting the day you shop. That way the fresh food is less likely to go bad.';
 const MAY_HAVE = 'You may already have these';
 /** Ours: the printed page's foot, since that sentence is about an app nobody can tap on paper. */
 const PRINTED = 'Made by Parakeet, an iPhone app. Every recipe is linked at tryparakeet.app';
@@ -34,7 +36,7 @@ const BELONG = 'The recipes belong to the groups named beside them. None of them
 
 const ALL_WEEKS = {
   title: 'Print a week of dinners and its grocery list for free',
-  sentence: `The recipes come from a university, farm groups and U.S. agencies. You get one list for the whole week. ${NO_SIGN_UP}`,
+  sentence: `The recipes come from a university, farm groups and U.S. agencies. You get the grocery list too. ${NO_SIGN_UP}`,
 };
 
 /** A group's own week: its name as people say it, less what the site adds after it ("Dinner Tonight, Texas A&M AgriLife"). */
@@ -53,20 +55,20 @@ const ofOneGroup = (among) => ({
  */
 const WEEKS = {
   'seven-dinners': {
-    title: ({ dinners, groceries }) => `${capital(dinners)} dinners, ${groceries} things to buy`,
+    title: ({ dinners, groceries }) => `${capital(dinners)} dinners, ${toBuy(groceries)}`,
     sentence: ({ people }) => `A week for ${people} people. The same groceries go into more than one dinner, so the list stays short.`,
     lookedThrough: () => 'dinners',
     among: 'meat, rice or pasta',
   },
   'no-meat': {
     title: ({ dinners }) => `${capital(dinners)} dinners with no meat or fish`,
-    sentence: ({ people, groceries }) => `A week for ${people} people, with ${groceries} things to buy.`,
+    sentence: ({ people, groceries }) => `A week for ${people} people, with ${toBuy(groceries)}.`,
     lookedThrough: () => 'dinners with no meat or fish',
     among: 'rice or pasta',
   },
   vegan: {
     title: ({ dinners }) => `${capital(dinners)} vegan dinners`,
-    sentence: ({ people, groceries }) => `A week for ${people} people, with ${groceries} things to buy.`,
+    sentence: ({ people, groceries }) => `A week for ${people} people, with ${toBuy(groceries)}.`,
     lookedThrough: () => 'vegan dinners',
     among: 'rice or pasta',
   },
@@ -92,7 +94,7 @@ function counted({ lookedThrough, groceries, nights }, words, facts) {
       ? 'Salt, pepper, oil and spices aren’t on the lists. They’re named under each one, so you can see if you have them.'
       : `Salt, pepper, oil and spices aren’t in the ${groceries}. They’re listed under it, so you can see if you have them.`,
     `You won’t get the same ${words.among} more than twice${nights ? '' : ' in the week'}.`,
-    facts.estimated && 'Where a time says “of cooking”, it leaves out the chopping. The recipe doesn’t give a time, so we added up the minutes in its steps.',
+    facts.estimated && 'Where a time says “of cooking”, it leaves out the chopping. The recipe doesn’t give a time, so we estimated it from its steps.',
   ].filter(Boolean).join(' ');
 }
 
@@ -148,17 +150,15 @@ const dinner = ({ much, ...d }) => lines([
 const food = ({ name, pack, says }) =>
   `<li><label class="food"><input type="checkbox"><span class="food-name">${html(name)}</span> <span class="food-pack">${html(pack)}</span>${says ? ` <span class="food-says">${html(says)}</span>` : ''}</label></li>`;
 
-const groceries = (n) => `${n} ${n === 1 ? 'grocery' : 'groceries'}`;
-
 /**
  * A list in two halves, which stand side by side on paper. CSS columns part it by themselves on a computer's screen, but WebKit,
  * in Safari and in every browser on an iPhone, prints them as one. It parts where the taller half is shortest, by what each food
- * takes on paper: its line, one more for every 52 letters of its note, and its section's name over the first. A section that
+ * takes on paper: its line, one more for every 48 letters of its note, and its section's name over the first. A section that
  * goes on in the second half has two foods or more in each.
  */
 function inHalves(list) {
   const rows = list.flatMap(({ section, foods }) => foods.map((one, i) => ({
-    section, food: one, before: i, left: foods.length - i, height: 20 + 16 * Math.ceil((one.says?.length ?? 0) / 52) + (i === 0 ? 26 : 0),
+    section, food: one, before: i, left: foods.length - i, height: 20 + 16 * Math.ceil((one.says?.length ?? 0) / 48) + (i === 0 ? 26 : 0),
   })));
   const height = (part) => part.reduce((sum, row) => sum + row.height, 0);
   const taller = (at) => Math.max(height(rows.slice(0, at)), height(rows.slice(at)));
@@ -182,7 +182,7 @@ const weekBody = (week) => lines([
   '      </ol>',
   '    </section>',
   '    <section class="week-tile">',
-  `      <h2>${groceries(week.groceries)}</h2>`,
+  `      <h2>${toBuy(week.groceries)}</h2>`,
   '      <div class="week-foods">',
   ...inHalves(week.list).map((half) => lines([
     '        <div class="week-half">',
@@ -215,7 +215,7 @@ function nightsBody({ nights }) {
     '    <section class="week-tile">',
     `      <h2><time datetime="${night.date}">${dayWords(night.date, dates)}</time></h2>`,
     `      <div class="week-rows"><div>${dinner(night).replace(/\n {8}/g, '\n        ')}</div></div>`,
-    `      <h3 class="label week-groceries">${groceries(night.groceries)}</h3>`,
+    `      <h3 class="label week-groceries">${toBuy(night.groceries)}</h3>`,
     '      <ul class="week-foods">',
     ...night.list.flatMap(({ foods }) => foods.map((f) => `        ${food(f)}`)),
     '      </ul>',

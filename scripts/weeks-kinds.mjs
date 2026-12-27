@@ -22,9 +22,9 @@ export const usesOf = (id, recipes) => recipes.flatMap(({ title, ingredients }) 
 
 /**
  * A food's name on a list and the small line under it, null where there's nothing to say, from its `uses` in the list's
- * recipes. One dinner's own list (`alone`) says "The recipe asks for low fat."; on a week's, where that could be any of seven,
- * the line names the ones that ask. Where every recipe asks for one kind and the food's name denies it, the row has the kind's
- * name and no line: "Whole wheat flour".
+ * recipes. The line says which kind to look for: "Look for low fat." on one dinner's own list (`alone`), and on a week's, where
+ * it could be for any of seven, "For Lentil Soup, look for low sodium." Where every recipe asks for one kind and the food's name
+ * denies it, the row has the kind's name and no line: "Whole wheat flour".
  */
 export function asked(name, uses, alone) {
   const kinds = new Map();
@@ -33,10 +33,6 @@ export function asked(name, uses, alone) {
   const denying = kinds.size === 1 && Object.keys(DENIES).find((word) => name.startsWith(`${word} `) && DENIES[word].includes(first));
   if (denying) return { name: name.replace(denying, capital(first)), says: null };
   kinds.delete(null);
-  const says = [...kinds].map(([kind, titles]) => {
-    if (alone) return `The recipe asks for ${kind}.`;
-    const [one, ...more] = titles;
-    return more.length === 0 ? `The ${one} recipe asks for ${kind}.` : `The recipes for ${dinnersInARow([one, ...more])} ask for ${kind}.`;
-  });
+  const says = [...kinds].map(([kind, titles]) => (alone ? `Look for ${kind}.` : `For ${dinnersInARow([...titles])}, look for ${kind}.`));
   return { name, says: says.join(' ') || null };
 }

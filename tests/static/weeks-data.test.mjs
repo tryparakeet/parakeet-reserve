@@ -63,20 +63,20 @@ test('a dinner and a food carry these fields and no others', () => {
   for (const food of allLists.flatMap(foodsOf)) assert.deepEqual(Object.keys(food), ['name', 'pack', 'says'], food.name);
 });
 
-test('a food\'s note is the kind a recipe asks for, never an amount, and on a week\'s list it names the dinners that ask for it', () => {
+test('a food\'s note says which kind to look for, never an amount, and on a week\'s list it names the dinners it\'s for', () => {
   const KIND = '(?:\\d+(?:%| percent) )?[a-z][a-z ]*';   // "low sodium", "96% lean"
   for (const night of lent.nights) {
-    for (const food of foodsOf(night)) if (food.says !== null) assert.match(food.says, new RegExp(`^The recipe asks for ${KIND}\\.$`), `${night.name}: ${food.name}`);
+    for (const food of foodsOf(night)) if (food.says !== null) assert.match(food.says, new RegExp(`^Look for ${KIND}\\.$`), `${night.name}: ${food.name}`);
   }
   for (const week of weeks) {
     const names = week.dinners.map((d) => d.name).sort((a, b) => b.length - a.length);
     const theirs = `(?:${names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`;
-    const inARow = `The recipes for (${theirs}(?:, ${theirs})*)(,?) and (${theirs}) ask`;
-    const note = `(?:The ${theirs} recipe asks|${inARow}) for ${KIND}\\.`;
+    const inARow = `For (${theirs}(?:, ${theirs})*)(,?) and (${theirs}), look for`;
+    const note = `(?:For ${theirs}, look for|${inARow}) ${KIND}\\.`;
     for (const food of foodsOf(week)) {
       if (food.says === null) continue;
       assert.match(food.says, new RegExp(`^${note}(?: ${note})*$`), `${week.slug}: ${food.name}`);
-      // "The recipes for Lentil Soup, and Red Beans and Rice ask for low sodium.": a comma before the last where a name has an "and" of its own.
+      // "For Lentil Soup, and Red Beans and Rice, look for low sodium.": a comma before the last where a name has an "and" of its own.
       for (const [, others, comma, last] of food.says.matchAll(new RegExp(inARow, 'g'))) assert.equal(comma, `${others}, ${last}`.includes(' and ') ? ',' : '', `${week.slug}: ${food.says}`);
     }
   }

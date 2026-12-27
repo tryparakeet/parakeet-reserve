@@ -23,7 +23,8 @@ const mainOf = (html) => /<main>([\s\S]*?)<\/main>/.exec(html)[1];
 const descriptionOf = (html) => decode(/<meta name="description" content="([^"]*)">/.exec(html)[1]);
 const each = (re, s) => [...s.matchAll(re)].map((m) => m[1]);
 /** Each list as its page shows it: the number over it and the names beside its boxes. */
-const listsOf = (html) => each(/<h[23][^>]*>(\d+) groceries<\/h[23]>/g, html).map(Number);
+const OVER_A_LIST = /<h[23][^>]*>(\d+) things to buy<\/h[23]>/g;
+const listsOf = (html) => each(OVER_A_LIST, html).map(Number);
 const boxes = (html) => each(/<label class="food"><input type="checkbox"><span class="food-name">([^<]+)<\/span>/g, html);
 
 const pages = data.pages.map((week) => ({ ...week, file: `public/weeks/${week.slug}.html`, html: read(`public/weeks/${week.slug}.html`) }));
@@ -61,12 +62,12 @@ const KEPT_APART = {
 const MADE_BY = 'Made by Parakeet, an iPhone app that plans dinners like these for your store and your budget, and adds up the total before you shop.';
 const ANDROID = 'Email me when it’s on Android';
 /** Over a week's dinners. */
-const IN_ORDER = 'Cook them in this order, starting the day you shop. That way you cook the fresh food first.';
+const IN_ORDER = 'Cook them in this order, starting the day you shop. That way the fresh food is less likely to go bad.';
 const MAY_HAVE = 'You may already have these';
 /** The end of every description. */
 const NO_SIGN_UP = 'Print it. There’s nothing to sign up for.';
 /** Under /weeks' title, and its description. */
-const ALL_WEEKS = `The recipes come from a university, farm groups and U.S. agencies. You get one list for the whole week. ${NO_SIGN_UP}`;
+const ALL_WEEKS = `The recipes come from a university, farm groups and U.S. agencies. You get the grocery list too. ${NO_SIGN_UP}`;
 const DATES = ['Ash Wednesday, February 10, 2027', 'Friday, February 12', 'Friday, February 19', 'Friday, February 26', 'Friday, March 5', 'Friday, March 12', 'Friday, March 19', 'Good Friday, March 26'];
 
 /** By how many servings a recipe's page says it makes, and how many of them each person gets: what to make of it for four. */
@@ -86,10 +87,10 @@ test('each week, word for word: its title and sentence, its dinners, its list, w
     const { slug, lookedThrough: M, groceries: N, nights } = week;
     const body = nights
       ? nights.flatMap((night, i) => [
-        DATES[i], ...dinnerWords(night), `${night.groceries} groceries`, ...night.list.flatMap((s) => s.foods.flatMap(foodWords)),
+        DATES[i], ...dinnerWords(night), `${night.groceries} things to buy`, ...night.list.flatMap((s) => s.foods.flatMap(foodWords)),
         ...(night.mayHave.length > 0 ? [MAY_HAVE, night.mayHave.join(', ')] : []),
       ])
-      : ['Dinners', IN_ORDER, ...week.dinners.flatMap(dinnerWords), `${N} groceries`, ...week.list.flatMap((s) => [s.section, ...s.foods.flatMap(foodWords)]), MAY_HAVE, ...week.mayHave];
+      : ['Dinners', IN_ORDER, ...week.dinners.flatMap(dinnerWords), `${N} things to buy`, ...week.list.flatMap((s) => [s.section, ...s.foods.flatMap(foodWords)]), MAY_HAVE, ...week.mayHave];
     assert.equal(textOf(mainOf(week.html)), [
       ...THE_WORDS[slug]({ N }),
       'Print Send this list',
@@ -100,7 +101,7 @@ test('each week, word for word: its title and sentence, its dinners, its list, w
         ? 'Salt, pepper, oil and spices aren’t on the lists. They’re named under each one, so you can see if you have them.'
         : `Salt, pepper, oil and spices aren’t in the ${N}. They’re listed under it, so you can see if you have them.`,
       KEPT_APART[slug],
-      ...((nights ?? week.dinners).some((d) => /of cooking$/.test(d.time)) ? ['Where a time says “of cooking”, it leaves out the chopping. The recipe doesn’t give a time, so we added up the minutes in its steps.'] : []),
+      ...((nights ?? week.dinners).some((d) => /of cooking$/.test(d.time)) ? ['Where a time says “of cooking”, it leaves out the chopping. The recipe doesn’t give a time, so we estimated it from its steps.'] : []),
       'Allergies',
       'Is somebody allergic? Read each recipe and each label yourself. This page can’t know your brands.',
       MADE_BY,
@@ -187,7 +188,7 @@ test('every number on a page is the length of the list under it, a box beside ea
       assert.equal(boxes(tile).length, nights ? nights[i].groceries : groceries, slug);
     });
     // Wherever else the number stands: the title, the sentence, the note on how it was counted, and what a search shows.
-    const said = [...`${/<title>[^<]*<\/title>/.exec(html)[0]} ${/<meta name="description" content="[^"]*">/.exec(html)[0]} ${textOf(mainOf(html))}`.matchAll(/\b(\d+) things to buy|\bin the (\d+)\./g)].map((m) => Number(m[1] ?? m[2]));
+    const said = [...`${/<title>[^<]*<\/title>/.exec(html)[0]} ${/<meta name="description" content="[^"]*">/.exec(html)[0]} ${textOf(mainOf(html).replace(OVER_A_LIST, ''))}`.matchAll(/\b(\d+) things to buy|\bin the (\d+)\./g)].map((m) => Number(m[1] ?? m[2]));
     for (const n of said) assert.equal(n, boxes(html).length, slug);
     if (!nights) assert.ok(said.length >= (['dinner-tonight', 'potatoes-usa'].includes(slug) ? 1 : 3), slug);
   }
