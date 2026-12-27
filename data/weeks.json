@@ -9,6 +9,11 @@
     "version": "1.1.1",
     "commit": "dd5c681b1990bddf993defc190567b55095795ac",
     "dinners": 164,
+    "some": [
+      "Chicken Fajitas",
+      "Skillet Lasagna",
+      "Spinach Quesadillas"
+    ],
     "allergies": [
       "dairy",
       "eggs",

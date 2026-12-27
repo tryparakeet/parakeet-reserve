@@ -27,11 +27,12 @@ test('it says which commit of the app\'s repo it was made from', () => {
   assert.equal(data.people, 4);
 });
 
-test('it says how many dinners the version on the App Store has, which allergies it knows, and which commit that is, for /about', () => {
-  assert.deepEqual(Object.keys(data.live), ['version', 'commit', 'dinners', 'allergies']);
+test('it says how many dinners the version on the App Store has, three of them by name, which allergies it knows, and which commit that is, for /about', () => {
+  assert.deepEqual(Object.keys(data.live), ['version', 'commit', 'dinners', 'some', 'allergies']);
   assert.match(data.live.version, /^\d+\.\d+\.\d+$/);
   assert.match(data.live.commit, /^[0-9a-f]{40}$/);
   assert.ok(Number.isInteger(data.live.dinners) && data.live.dinners > 0);
+  assert.deepEqual(data.live.some, ['Chicken Fajitas', 'Skillet Lasagna', 'Spinach Quesadillas']);
   assert.deepEqual(data.live.allergies, ['dairy', 'eggs', 'gluten', 'peanuts', 'tree nuts', 'soy', 'sesame', 'shellfish', 'fish']);
 });
 

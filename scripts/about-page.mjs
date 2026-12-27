@@ -1,7 +1,7 @@
 // About's words (parakeet-app, docs/SITE-24-THE-FREE-WEEKS.md, §5 and "The report, read"): each fact under a question a person
 // asks, with the answer in the first sentence under it. Its fourteen lines are the brief's, as they stand there or as
 // docs/SITE-27 says them now; the rest is what the home, Terms and Support say. The stores and the groups are the home's own,
-// and the number of dinners is data/weeks.json's.
+// and the number of dinners and the three it names are data/weeks.json's.
 
 import { groupsOnHome } from './weeks-groups.mjs';
 import { html, inARow, lines, monthDay, page } from './page-frame.mjs';
@@ -51,7 +51,7 @@ const questions = ({ live, home }) => [
     // The app knows these and no others, and says the rest itself, on its allergy question.
     `The allergies you can pick are ${inARow(live.allergies)}. Allergic to something else? We can’t leave it out, so read each recipe’s ingredients and swap any dinner that has it.`],
   ['How many dinners does it have?',
-    `Parakeet has ${live.dinners} dinners. Each recipe shows who published it.`],
+    `Parakeet has ${live.dinners} dinners. Some of them are ${inARow(live.some)}. Each recipe shows who published it.`],
   ['Where do the recipes come from?',
     // Some, since the site doesn't name every group in the app. What the home says of the ones it names, that they said yes to
     // sharing their recipes, is said there of those alone, so it isn't said here of them all.

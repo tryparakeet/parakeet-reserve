@@ -82,7 +82,7 @@ Visits go once they are 90 days old, as the privacy page says (SITE-22 §3). `ev
 
 ## The free weeks and About
 
-`/weeks`, the six weeks under it and `/about` (parakeet-app's `docs/SITE-24-THE-FREE-WEEKS.md`) are made by scripts. Every dinner, food and number on the weeks, and About's number of dinners and its allergies, come from `data/weeks.json`, which names the commit of parakeet-app it was made from. The words are in `scripts/weeks-pages.mjs` and `scripts/about-page.mjs`: change them there, never in `public/`.
+`/weeks`, the six weeks under it and `/about` (parakeet-app's `docs/SITE-24-THE-FREE-WEEKS.md`) are made by scripts. Every dinner, food and number on the weeks, and About's number of dinners, the three it names and its allergies, come from `data/weeks.json`, which names the commit of parakeet-app it was made from. The words are in `scripts/weeks-pages.mjs` and `scripts/about-page.mjs`: change them there, never in `public/`.
 
 ```sh
 node scripts/weeks-pick.mjs ../parakeet-app   # picks the dinners and counts the groceries with the app's own code, from its branch january, into data/weeks.json
@@ -101,7 +101,7 @@ node scripts/weeks-links.mjs                  # opens each dinner's link once an
 - A link to `/weeks` or to a week shows a picture of its own where it's sent: the title and the first of the list, from the same data (`weeksPictures` in `weeks-pages.mjs`). `/media` is kept for a year, so a picture's name ends with a mark of what's on it. A changed title or list makes `make-pages.mjs` name a new picture, and a static test fails until `make-pictures.mjs` has drawn it and taken the old one away. It needs a browser, as the e2e does.
 - `node scripts/weeks-pick.mjs ../parakeet-app --show` writes nothing. It prints what each dinner's page prints and what the list buys, to shop it as a person would, and why each of the other dinners can't be picked.
 - The day at About's foot changes by itself when the page's words do.
-- When a version of the app with other dinners or allergies goes live, put its commit in `LIVE` in `weeks-pick.mjs` and run `weeks-pick.mjs` and `make-pages.mjs`: About says its own. To leave the weeks as they are, name the commit in `data/weeks.json` after `../parakeet-app`.
+- When a version of the app with other dinners or allergies goes live, put its commit in `LIVE` in `weeks-pick.mjs` and run `weeks-pick.mjs` and `make-pages.mjs`: About says its own. The three dinners About names are `SOME` there, and the script stops where that version doesn't have one. To leave the weeks as they are, name the commit in `data/weeks.json` after `../parakeet-app`.
 - Dinner Tonight's week and Potatoes USA's are out of `/weeks`, the sitemap and search until each group has seen its own. Once one has, take it off `NOT_SEEN_YET` in `weeks-pages.mjs` and in `tests/static/seo.test.mjs`, add its address to `public/sitemap.xml`, above Lent's, and run `make-pages.mjs`.
 
 From January's version on, a list or a recipe somebody shares from the app ends with `/from`: a forward to the home, counted under the source `share`. What it opens can change in `netlify.toml` with no new version of the app.

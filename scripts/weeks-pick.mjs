@@ -27,6 +27,8 @@ const PEOPLE = 4;
  * which allergies it knows. When a version with others goes live, put its commit here and run this again.
  */
 const LIVE = 'dd5c681b1990bddf993defc190567b55095795ac';
+/** Three of its dinners, for /about to name (docs/SITE-27). A version without one of them stops the script. */
+const SOME = ['Chicken Fajitas', 'Skillet Lasagna', 'Spinach Quesadillas'];
 
 // ——— Which dinners may be picked ———————————————————————————————————————————————————————————————————————————————————————
 
@@ -357,14 +359,18 @@ function show({ slug, lookedThrough, search, ...page }, app) {
   }
 }
 
-/** The version people have today: its number of dinners, and the allergies it can leave out, by its own names. */
+/** The version people have today: its number of dinners, three of them by name, and the allergies it can leave out, by its own names. */
 function liveVersion(repo) {
   const file = (name) => git(repo, 'show', `${LIVE}:${name}`).toString();
   const allergens = /^export const ALLERGENS = \[([^\]]*)\]/m.exec(file('src/state/setupModel.ts'))[1];
+  const titles = JSON.parse(file('src/data/recipes.json')).map((recipe) => recipe.title);
+  const gone = SOME.filter((name) => !titles.includes(name));
+  if (gone.length > 0) throw new Error(`The live version has no ${gone.join(' and no ')}, which /about names. Pick others in SOME.`);
   return {
     version: JSON.parse(file('app.json')).expo.version,
     commit: LIVE,
-    dinners: JSON.parse(file('src/data/recipes.json')).length,
+    dinners: titles.length,
+    some: SOME,
     allergies: [...allergens.matchAll(/name: '([^']+)'/g)].map(([, name]) => name.toLowerCase()),
   };
 }

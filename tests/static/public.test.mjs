@@ -342,7 +342,7 @@ test('Apple\'s badge: its file byte for byte, sized only through its height, nev
 
 test('index.html answer line: the two passing answers are aria-hidden, the last is the readable text', () => {
   const lines = [...index.matchAll(/<p class="answer-line [^"]*"([^>]*)>([^<]*)<\/p>/g)];
-  assert.deepEqual(lines.map((m) => m[2]), ['This week’s dinners, priced at your store.', 'Groceries add up. We’ll do the adding.', 'Know what dinner costs before you shop.']);
+  assert.deepEqual(lines.map((m) => m[2]), ['You pick the budget. We pick the dinners.', 'Groceries add up. We’ll do the adding.', 'Know what dinner costs before you shop.']);
   assert.match(lines[0][1], /aria-hidden="true"/);
   assert.match(lines[1][1], /aria-hidden="true"/);
   assert.doesNotMatch(lines[2][1], /aria-hidden/);
@@ -361,7 +361,7 @@ test('index.html copy, verbatim', () => {
   const strings = [
     'Parakeet',
     'What’s for dinner this week?',
-    'This week’s dinners, priced at your store.',
+    'You pick the budget. We pick the dinners.',
     'Groceries add up. We’ll do the adding.',
     'Know what dinner costs before you shop.',
     'Get it for iPhone',
@@ -374,7 +374,7 @@ test('index.html copy, verbatim', () => {
     'Don’t want one? Swap it for another dinner, and see your new total.',
     'Type the price of an item, and your list remembers it for that store.',
     'If half a bag of spinach is left over, it shows the day it’s good until.',
-    'When you get home, the list says what to put in the freezer. Swipe a food away when it’s gone. We plan to have next week’s dinners use up what’s left.',
+    'When you get home, the list says what to put in the freezer. Swipe a food away when it’s gone.',
     'Mark what’s already in your kitchen, and it stays off your lists.',
     'Stores Walmart Kroger Target Aldi H-E-B Sprouts Whole Foods Trader Joe’s Meijer Wegmans Hy-Vee Albertsons',
     'Prices',
@@ -430,7 +430,7 @@ test('index.html copy, verbatim', () => {
   assert.match(index, /<div class="story-step story-step-sub"><p class="story-line">We plan the dinners\.<\/p><p class="story-sub">Don’t want one\? Swap it for another dinner, and see your new total\.<\/p><\/div>/, 'the swap sentence, under its line in its step');
   assert.equal(count(/class="story-sub"/g, index), 1, 'one sentence under a story line');
   // SITE-06: What's left, a white tile with a phone, right after the price and before the stores (A2-393, A2-1440)
-  assert.match(index, /<div class="tile-yours" data-reveal="rise">[\s\S]*?<\/div>\s*<\/div>\s*<section class="tile-left" aria-label="What’s left" data-reveal="rise">\s*<h2 class="left-title">If half a bag of spinach is left over, it shows the day it’s good until\.<\/h2>\s*<p class="left-more">When you get home, the list says what to put in the freezer\. Swipe a food away when it’s gone\. We plan to have next week’s dinners use up what’s left\.<\/p>\s*<div class="phone" role="img" aria-label="Parakeet on an iPhone: what’s left in your kitchen\.">[\s\S]*?<\/div>\s*<p class="left-tick">Mark what’s already in your kitchen, and it stays off your lists\.<\/p>\s*<\/section>\s*<div class="stores" data-reveal>/, 'What\'s left: the headline, the grey sentence, the phone, then the tick line; after the price, before the stores');
+  assert.match(index, /<div class="tile-yours" data-reveal="rise">[\s\S]*?<\/div>\s*<\/div>\s*<section class="tile-left" aria-label="What’s left" data-reveal="rise">\s*<h2 class="left-title">If half a bag of spinach is left over, it shows the day it’s good until\.<\/h2>\s*<p class="left-more">When you get home, the list says what to put in the freezer\. Swipe a food away when it’s gone\.<\/p>\s*<div class="phone" role="img" aria-label="Parakeet on an iPhone: what’s left in your kitchen\.">[\s\S]*?<\/div>\s*<p class="left-tick">Mark what’s already in your kitchen, and it stays off your lists\.<\/p>\s*<\/section>\s*<div class="stores" data-reveal>/, 'What\'s left: the headline, the grey sentence, the phone, then the tick line; after the price, before the stores');
   // SITE-06: under the questions' tile, the support line, its link to the support page
   assert.match(index, /<\/section>\s*<p class="faq-more">Didn’t find your answer\? Visit our <a href="\/support">support page<\/a>\.<\/p>\s*<\/main>/, 'the support line, under the questions and before the footer');
   assert.match(index, /<p class="android-line for-android">Parakeet is iPhone only for now\. We plan to bring it to Android\. Leave your email and you’ll get 2 free weeks when it’s there\.<\/p>/, 'Android\'s line, under the answer line, with its two free weeks (SITE-16 §2b)');
@@ -710,7 +710,7 @@ const ABOUT = [
   ['Does it help me waste less food?', 'The dinners share ingredients, so one pack goes into more than one dinner. If half a bag of spinach is left over, the app shows the day it’s good until. It doesn’t plan next week around that spinach yet.'],   // 8
   ['Can it plan around a diet or an allergy?', 'A week can be vegetarian, vegan or pescatarian. Pick an allergy, and dinners with that food are left out. Brands may differ, so still read the labels.',   // 9
     'The allergies you can pick are dairy, eggs, gluten, peanuts, tree nuts, soy, sesame, shellfish and fish. Allergic to something else? We can’t leave it out, so read each recipe’s ingredients and swap any dinner that has it.'],
-  ['How many dinners does it have?', `Parakeet has ${DATA.live.dinners} dinners. Each recipe shows who published it.`],   // 10
+  ['How many dinners does it have?', `Parakeet has ${DATA.live.dinners} dinners. Some of them are Chicken Fajitas, Skillet Lasagna and Spinach Quesadillas. Each recipe shows who published it.`],   // 10
   ['Where do the recipes come from?', 'The recipes come from food and health groups. Most link to the original. None will be made by AI. These are some of the groups.', ...SOURCES.map(([name]) => name), 'Being listed here doesn’t mean a group endorses, recommends or approves of Parakeet.'],
   ['Is it a chatbot?', 'There’s no chatbot in Parakeet. The app works out your week on your iPhone, from recipes their publishers wrote.'],   // 11
   ['Does it have an account, ads or tracking?', 'There’s no account and no sign-in, there are no ads, and nothing is used to track you. Your notes, your lists and the prices you type stay on your iPhone. The app does count what people do in it, like how many weeks of dinners get planned, but never with a name. Our privacy page says what it counts.'],
@@ -1029,8 +1029,8 @@ const FAQ_IPHONE = [
   ['How do I cancel?', 'Cancel in your iPhone’s Settings, at least a day before your free week ends. The app reminds you 2 days before, if you turn on its reminders.'],
   ['Does it fit my family?', 'You pick your budget, how many people and which nights. You can keep every dinner kid-friendly, and make some nights vegetarian.'],
   ['Can it skip foods I don’t eat?', 'Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and we leave out the dinners that don’t fit. Brands may differ, so still read the labels. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer.'],
-  ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home. We plan to have next week’s dinners use up what’s left.'],
-  ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners. Your iPhone schedules them itself.'],
+  ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home.'],
+  ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners.'],
   ['Do I need an account?', 'No. There’s nothing to sign up for. Your notes, your lists and the prices you type stay on your phone.'],
   ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Android” and we’ll tell you when it’s there, with 2 free weeks.'],
   ['What do you do with my email?', 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never share or sell it, and we delete it 90 days after it’s on Android.']
