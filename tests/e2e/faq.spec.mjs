@@ -8,6 +8,7 @@
 //   header, with the script on or off; a phone's header has no FAQ;
 // - the boards' numbers at 393 and 375 (a phone), 1024 and 1440 (a computer), and half way at 1232;
 // - the support line under the tile (DESIGN.md §4; SITE-06 §3), on an iPhone, an Android phone and a computer;
+// - no answer ends on one word, on a phone or a computer (parakeet-app's docs/SITE-27);
 // - at 320 wide and at 200% zoom, with every question open, nothing is cut off, drawn over or scrolls
 //   sideways.
 
@@ -17,21 +18,21 @@ import { REAL_UAS, COMPUTER_UAS } from '../fixtures/user-agents.mjs';
 const MAC = { isMobile: false, hasTouch: false, userAgent: COMPUTER_UAS.safari_mac };
 
 const IPHONE = [
-  ['What does it cost?', 'Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. Billing is through Apple.'],
+  ['What does it cost?', 'Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. You need one of the two to use the app. Billing is through Apple.'],
   ['How do I cancel?', 'Cancel in your iPhone’s Settings, at least a day before your free week ends. The app reminds you 2 days before, if you turn on its reminders.'],
   ['Does it fit my family?', 'You pick your budget, how many people and which nights. You can keep every dinner kid-friendly, and make some nights vegetarian.'],
-  ['Can it skip foods I don’t eat?', 'Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and every dinner fits them. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer. Brands may differ, so still read the labels.'],
-  ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home. We plan to have next week’s dinners use up what’s left.'],
-  ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners. Your iPhone schedules them itself.'],
+  ['Can it skip foods I don’t eat?', 'Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and we leave out the dinners that don’t fit. Brands may differ, so still read the labels. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer.'],
+  ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home.'],
+  ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners.'],
   ['Do I need an account?', 'No. There’s nothing to sign up for. Your notes, your lists and the prices you type stay on your phone.'],
   ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Android” and we’ll tell you when it’s there, with 2 free weeks.'],
   ['What do you do with my email?', 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never share or sell it, and we delete it 90 days after it’s on Android.']
 ];
 const ANDROID = [
   ['Does it fit my family?', 'You pick your budget, how many people and which nights. You can keep every dinner kid-friendly, and make some nights vegetarian.'],
-  ['Can it skip foods I don’t eat?', 'Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and every dinner fits them. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer. Brands may differ, so still read the labels.'],
-  ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home. We plan to have next week’s dinners use up what’s left.'],
-  ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners. Your iPhone schedules them itself.'],
+  ['Can it skip foods I don’t eat?', 'Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and we leave out the dinners that don’t fit. Brands may differ, so still read the labels. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer.'],
+  ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home.'],
+  ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners.'],
   ['Do I need an account?', 'No. There’s nothing to sign up for. Your notes, your lists and the prices you type stay on your phone.'],
   ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Email me when it’s on Android” and we’ll tell you when it’s there, with 2 free weeks.'],
   ['What do you do with my email?', 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never share or sell it, and we delete it 90 days after it’s on Android.']
@@ -364,6 +365,42 @@ for (const n of MORE) {
       await page.locator('.faq-more a').click();
       await expect(page).toHaveURL(/\/support$/);
       await expect(page.locator('h1')).toHaveText('Support');
+    });
+  });
+}
+
+/* ---------- no answer ends on one word ---------- */
+
+for (const w of [
+  { name: 'an iPhone', use: { viewport: { width: 393, height: 852 }, userAgent: REAL_UAS.safari_ios }, widths: [320, 335, 360, 375, 390, 393, 402, 430, 440], list: IPHONE },
+  { name: 'an Android phone', use: { viewport: { width: 412, height: 915 }, userAgent: REAL_UAS.chrome_android }, widths: [320, 360, 384, 393, 412, 480], list: ANDROID },
+  { name: 'a computer', use: { viewport: { width: 1280, height: 800 }, ...MAC }, widths: [900, 1024, 1152, 1280, 1366, 1440, 1512, 1920], list: IPHONE }
+]) {
+  test.describe(w.name, () => {
+    test.use(w.use);
+
+    test(`no answer ends on one word, from ${w.widths[0]} to ${w.widths.at(-1)} wide`, async ({ page }) => {
+      await load(page);
+      await page.evaluate(() => { for (const d of document.querySelectorAll('.faq details')) d.open = true; });
+      for (const width of w.widths) {
+        await page.setViewportSize({ width, height: w.use.viewport.height });
+        await frames(page);
+        const ends = await page.evaluate(() => [...document.querySelectorAll('.faq details p')].filter((p) => p.checkVisibility()).map((p) => {
+          const words = [];
+          const texts = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+          while (texts.nextNode()) {
+            for (const { 0: word, index } of texts.currentNode.data.matchAll(/\S+/g)) {
+              const range = document.createRange();
+              range.setStart(texts.currentNode, index);
+              range.setEnd(texts.currentNode, index + word.length);
+              words.push({ word, top: Math.round(range.getBoundingClientRect().top) });
+            }
+          }
+          return words.filter(({ top }) => top === words.at(-1).top).map(({ word }) => word);
+        }));
+        expect(ends).toHaveLength(w.list.length);
+        expect(ends.filter((words) => words.length < 2), `${width} wide`).toEqual([]);
+      }
     });
   });
 }

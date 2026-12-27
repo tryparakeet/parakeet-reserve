@@ -1,13 +1,13 @@
 // The free weeks as they ship (parakeet-app's docs/SITE-24-THE-FREE-WEEKS.md): public/weeks.html and public/weeks/*.html are
-// what scripts/make-pages.mjs makes from data/weeks.json, word for word the brief's §4 around the data's names, with Lent's
-// sentence from docs/SITE-26; each number is its list's length; each dinner's link belongs to the group beside it; and nothing
+// what scripts/make-pages.mjs makes from data/weeks.json, word for word the brief's §4 around the data's names, as docs/SITE-26
+// and docs/SITE-27 say it now; each number is its list's length; each dinner's link belongs to the group beside it; and nothing
 // §3 keeps off them is there. weeks-data.test.mjs holds the data file itself, seo.test.mjs what search engines read.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { piecesOf } from '../../scripts/page-frame.mjs';
-import { groupsOnHome } from '../../scripts/weeks-groups.mjs';
+import { groupsOnHome, inSentence } from '../../scripts/weeks-groups.mjs';
 import { NOTED_HERE, NOT_SEEN_YET, weeksPages, weeksPictures } from '../../scripts/weeks-pages.mjs';
 
 const at = (file) => new URL(`../../${file}`, import.meta.url);
@@ -19,9 +19,12 @@ const decode = (s) => s.replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(
 /** What a person reads: no tags, one space between words. */
 const textOf = (html) => decode(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 const mainOf = (html) => /<main>([\s\S]*?)<\/main>/.exec(html)[1];
+/** The description search engines show. seo.test.mjs holds the link preview's to the same words. */
+const descriptionOf = (html) => decode(/<meta name="description" content="([^"]*)">/.exec(html)[1]);
 const each = (re, s) => [...s.matchAll(re)].map((m) => m[1]);
 /** Each list as its page shows it: the number over it and the names beside its boxes. */
-const listsOf = (html) => each(/<h[23][^>]*>(\d+) groceries<\/h[23]>/g, html).map(Number);
+const OVER_A_LIST = /<h[23][^>]*>(\d+) things to buy<\/h[23]>/g;
+const listsOf = (html) => each(OVER_A_LIST, html).map(Number);
 const boxes = (html) => each(/<label class="food"><input type="checkbox"><span class="food-name">([^<]+)<\/span>/g, html);
 
 const pages = data.pages.map((week) => ({ ...week, file: `public/weeks/${week.slug}.html`, html: read(`public/weeks/${week.slug}.html`) }));
@@ -36,9 +39,9 @@ test('the committed pages are what scripts/make-pages.mjs makes from data/weeks.
 // ——— The words ———
 
 const THE_WORDS = {
-  'seven-dinners': ({ N }) => [`Seven dinners on ${N} groceries.`, 'A week for four people. The dinners share what you buy, so the list stays short.'],
-  'no-meat': ({ N }) => ['Seven dinners with no meat or fish.', `A week for four people, on ${N} groceries.`],
-  vegan: ({ N }) => ['Seven vegan dinners.', `A week for four people, on ${N} groceries.`],
+  'seven-dinners': ({ N }) => [`Seven dinners, ${N} things to buy.`, 'A week for four people. The same groceries go into more than one dinner, so the list stays short.'],
+  'no-meat': ({ N }) => ['Seven dinners with no meat or fish.', `A week for four people, with ${N} things to buy.`],
+  vegan: ({ N }) => ['Seven vegan dinners.', `A week for four people, with ${N} things to buy.`],
   lent: () => ['Dinners with no meat, for Ash Wednesday and the Fridays of Lent.', 'One has fish. Each has its own short list, for four people.'],
   'dinner-tonight': () => ['A week of dinners from Dinner Tonight, on one grocery list.', 'For four people. Every name opens the recipe on Dinner Tonight’s own site.'],
   'potatoes-usa': () => ['A week of dinners from Potatoes USA, on one grocery list.', 'For four people. Every name opens the recipe on Potatoes USA’s own site.'],
@@ -47,21 +50,36 @@ const LOOKED_THROUGH = {
   'seven-dinners': 'dinners', 'no-meat': 'dinners with no meat or fish', vegan: 'vegan dinners', lent: 'dinners with no meat',
   'dinner-tonight': 'dinners from Dinner Tonight', 'potatoes-usa': 'dinners from Potatoes USA',
 };
-const SHARE = { 'seven-dinners': 'a meat or a base like rice or pasta', 'dinner-tonight': 'a meat or a base like rice or pasta', 'potatoes-usa': 'a meat' };
+/** What a week keeps apart: two dinners at most on the same one. Lent's is eight dates and no week. */
+const KEPT_APART = {
+  'seven-dinners': 'You won’t get the same meat, rice or pasta more than twice in the week.',
+  'no-meat': 'You won’t get the same rice or pasta more than twice in the week.',
+  vegan: 'You won’t get the same rice or pasta more than twice in the week.',
+  lent: 'You won’t get the same rice or pasta more than twice.',
+  'dinner-tonight': 'You won’t get the same meat, rice or pasta more than twice in the week.',
+  'potatoes-usa': 'You won’t get the same meat more than twice in the week.',
+};
 const MADE_BY = 'Made by Parakeet, an iPhone app that plans dinners like these for your store and your budget, and adds up the total before you shop.';
 const ANDROID = 'Email me when it’s on Android';
-/** Ours, not the brief's: over a week's dinners. */
-const IN_ORDER = 'Cook them in this order, starting the day you shop. The fresh food waits the least that way.';
+/** Over a week's dinners. */
+const IN_ORDER = 'Cook them in this order, starting the day you shop. That way the fresh food is less likely to go bad.';
+const MAY_HAVE = 'You may already have these';
+/** The end of every description. */
+const NO_SIGN_UP = 'Print it. There’s nothing to sign up for.';
+/** Under /weeks' title, and its description. */
+const ALL_WEEKS = `The recipes come from a university, farm groups and U.S. agencies. You get the grocery list too. ${NO_SIGN_UP}`;
 const DATES = ['Ash Wednesday, February 10, 2027', 'Friday, February 12', 'Friday, February 19', 'Friday, February 26', 'Friday, March 5', 'Friday, March 12', 'Friday, March 19', 'Good Friday, March 26'];
 
 /** By how many servings a recipe's page says it makes, and how many of them each person gets: what to make of it for four. */
 const HOW_MUCH = {
   1: { 4: '', 6: 'It serves six. For four people, make two thirds.', 8: 'It serves eight. For four people, make half.' },
-  2: { 6: 'It makes six servings. For two each, make a third more.', 8: 'It makes eight servings, so two each.', 9: 'It makes nine servings, so two each.' },
+  2: { 6: 'It makes six small servings. Each person gets two, so make a third more for four people.', 8: 'It makes eight small servings. Each person gets two.', 9: 'It makes nine small servings. Each person gets two.' },
 };
 /** A line that says what to check besides, by the dinner's name. */
 const SAYS_MORE = { 'Sheet Pan Roasted Turkey and Herbed Potatoes': 'It serves eight. For four people, make half, and check that the turkey reaches 165°F before you eat it.' };
-const dinnerWords = (d) => [d.name, d.group, d.time, SAYS_MORE[d.name] ?? HOW_MUCH[d.servingsEach][d.feeds * d.servingsEach]].filter((words) => words !== '');
+/** What stands beside a dinner: "From" and its group, which one of them has "the" before. */
+const from = (group) => (group === 'Bean Institute' ? 'From the Bean Institute' : `From ${group}`);
+const dinnerWords = (d) => [d.name, from(d.group), d.time, SAYS_MORE[d.name] ?? HOW_MUCH[d.servingsEach][d.feeds * d.servingsEach]].filter((words) => words !== '');
 const foodWords = (f) => [f.name, f.pack, f.says].filter(Boolean);
 
 test('each week, word for word: its title and sentence, its dinners, its list, what you may have, how it was counted, allergies, and the foot', () => {
@@ -69,10 +87,10 @@ test('each week, word for word: its title and sentence, its dinners, its list, w
     const { slug, lookedThrough: M, groceries: N, nights } = week;
     const body = nights
       ? nights.flatMap((night, i) => [
-        DATES[i], ...dinnerWords(night), `${night.groceries} groceries`, ...night.list.flatMap((s) => s.foods.flatMap(foodWords)),
-        ...(night.mayHave.length > 0 ? ['You may have these', night.mayHave.join(', ')] : []),
+        DATES[i], ...dinnerWords(night), `${night.groceries} things to buy`, ...night.list.flatMap((s) => s.foods.flatMap(foodWords)),
+        ...(night.mayHave.length > 0 ? [MAY_HAVE, night.mayHave.join(', ')] : []),
       ])
-      : ['Dinners', IN_ORDER, ...week.dinners.flatMap(dinnerWords), `${N} groceries`, ...week.list.flatMap((s) => [s.section, ...s.foods.flatMap(foodWords)]), 'You may have these', ...week.mayHave];
+      : ['Dinners', IN_ORDER, ...week.dinners.flatMap(dinnerWords), `${N} things to buy`, ...week.list.flatMap((s) => [s.section, ...s.foods.flatMap(foodWords)]), MAY_HAVE, ...week.mayHave];
     assert.equal(textOf(mainOf(week.html)), [
       ...THE_WORDS[slug]({ N }),
       'Print Send this list',
@@ -82,9 +100,8 @@ test('each week, word for word: its title and sentence, its dinners, its list, w
       nights
         ? 'Salt, pepper, oil and spices aren’t on the lists. They’re named under each one, so you can see if you have them.'
         : `Salt, pepper, oil and spices aren’t in the ${N}. They’re listed under it, so you can see if you have them.`,
-      // From here the words are ours, not the brief's.
-      `No more than two dinners share ${SHARE[slug] ?? 'a base like rice or pasta'}.`,
-      ...((nights ?? week.dinners).some((d) => /of cooking$/.test(d.time)) ? ['Where a time says “of cooking”, the recipe gives none, so we estimated it from its steps.'] : []),
+      KEPT_APART[slug],
+      ...((nights ?? week.dinners).some((d) => /of cooking$/.test(d.time)) ? ['Where a time says “of cooking”, it leaves out the chopping. The recipe doesn’t give a time, so we estimated it from its steps.'] : []),
       'Allergies',
       'Is somebody allergic? Read each recipe and each label yourself. This page can’t know your brands.',
       MADE_BY,
@@ -93,6 +110,7 @@ test('each week, word for word: its title and sentence, its dinners, its list, w
       `Made by Parakeet, an iPhone app. Every recipe is linked at tryparakeet.app/weeks/${slug}.`,
       'Scan for the recipes.',
     ].join(' '), slug);
+    assert.equal(descriptionOf(week.html), `${THE_WORDS[slug]({ N })[1]} ${NO_SIGN_UP}`, `${slug}: its description`);
   }
 });
 
@@ -100,13 +118,33 @@ test('/weeks: its title and sentence, then the open weeks, a line each, by the t
   const open = pages.filter((week) => !NOT_SEEN_YET.includes(week.slug));
   for (const slug of ['seven-dinners', 'no-meat', 'vegan', 'lent']) assert.ok(open.some((week) => week.slug === slug), slug);
   assert.equal(textOf(mainOf(allWeeks)), [
-    'Free weeks of dinners, each on one grocery list.',
-    'Real recipes from groups you may know, and one list for the whole week. Print it. There’s nothing to sign up for.',
+    'Print a week of dinners and its grocery list for free.',
+    ALL_WEEKS,
     ...open.flatMap(({ slug, groceries: N }) => THE_WORDS[slug]({ N })).map((words) => words.replace(/ Every name opens .*/, '')),   // that part is for the week's own page
     MADE_BY,
     ANDROID,
   ].join(' '));
+  assert.equal(descriptionOf(allWeeks), ALL_WEEKS);
   assert.deepEqual(each(/<a href="(\/weeks\/[^"]+)">/g, mainOf(allWeeks)), open.map((week) => `/weeks/${week.slug}`));
+});
+
+test('"a university, farm groups and U.S. agencies" is true of the open weeks: one of the first, two or more of the others, and no group of another kind', () => {
+  const KINDS = {
+    'Dinner Tonight, Texas A&M AgriLife': 'a university',
+    NHLBI: 'a U.S. agency', 'USDA Team Nutrition': 'a U.S. agency',
+    'Potatoes USA': 'a farm group', 'USA Pulses': 'a farm group', 'Bean Institute': 'a farm group', 'Lentils.org': 'a farm group',
+  };
+  const open = pages.filter((week) => !NOT_SEEN_YET.includes(week.slug));
+  const kinds = [...new Set(open.flatMap((week) => week.dinners ?? week.nights).map((d) => d.group))].map((group) => KINDS[group] ?? group);
+  const number = (kind) => kinds.filter((one) => one === kind).length;
+  assert.deepEqual([...new Set(kinds)].sort(), ['a U.S. agency', 'a farm group', 'a university']);
+  assert.ok(number('a university') === 1 && number('a farm group') > 1 && number('a U.S. agency') > 1, kinds.join(', '));
+});
+
+test('"From" goes before a group\'s name as people say it: "the" for an institute, a board, a committee or an association, and none for the rest', () => {
+  const the = groupsOnHome(home).filter(({ name }) => inSentence(name) !== name);
+  assert.deepEqual(the.map(({ name }) => name), ['Bean Institute', 'Iowa Pork Producers Association', 'National Pork Board', 'Physicians Committee']);
+  for (const { name } of the) assert.equal(inSentence(name), `the ${name}`);
 });
 
 test('Lent\'s "One has fish" is true of its lists: one dinner there buys a fish, and it\'s the one that isn\'t vegetarian', () => {
@@ -150,7 +188,7 @@ test('every number on a page is the length of the list under it, a box beside ea
       assert.equal(boxes(tile).length, nights ? nights[i].groceries : groceries, slug);
     });
     // Wherever else the number stands: the title, the sentence, the note on how it was counted, and what a search shows.
-    const said = [...`${/<title>[^<]*<\/title>/.exec(html)[0]} ${/<meta name="description" content="[^"]*">/.exec(html)[0]} ${textOf(mainOf(html))}`.matchAll(/(?:on|in the) (\d+)(?: groceries|\.)/g)].map((m) => Number(m[1]));
+    const said = [...`${/<title>[^<]*<\/title>/.exec(html)[0]} ${/<meta name="description" content="[^"]*">/.exec(html)[0]} ${textOf(mainOf(html).replace(OVER_A_LIST, ''))}`.matchAll(/\b(\d+) things to buy|\bin the (\d+)\./g)].map((m) => Number(m[1] ?? m[2]));
     for (const n of said) assert.equal(n, boxes(html).length, slug);
     if (!nights) assert.ok(said.length >= (['dinner-tonight', 'potatoes-usa'].includes(slug) ? 1 : 3), slug);
   }
@@ -161,7 +199,7 @@ test('every number on a page is the length of the list under it, a box beside ea
 test('every dinner\'s name opens a page of the group named beside it, in a new tab', () => {
   const groups = groupsOnHome(home);
   for (const { slug, dinners, nights, html } of pages) {
-    const shown = [...html.matchAll(/<a href="([^"]+)" target="_blank" rel="noopener">([^<]+)<\/a>\s*<p>([^<]+)<\/p>/g)].map(([, url, name, group]) => ({ url: decode(url), name: decode(name), group: decode(group) }));
+    const shown = [...html.matchAll(/<a href="([^"]+)" target="_blank" rel="noopener">([^<]+)<\/a>\s*<p>From (?:the )?([^<]+)<\/p>/g)].map(([, url, name, group]) => ({ url: decode(url), name: decode(name), group: decode(group) }));
     assert.deepEqual(shown.map((d) => d.name), (dinners ?? nights).map((d) => d.name), slug);
     for (const { url, name, group } of shown) assert.equal(new URL(url).host, groups.find((g) => g.name === group)?.host, `${slug}: ${name}`);
     assert.equal(each(/<a [^>]*href="(https?:[^"]+)"/g, mainOf(html)).length, shown.length + 1, `${slug}: no other link out but the App Store's`);
@@ -175,7 +213,7 @@ test('each page\'s picture: its title over the first of its list, in the site\'s
   const title = ({ slug, groceries: N }) => THE_WORDS[slug]({ N })[0].replace(/ from [^,]+,/, '');
   const open = pages.filter((week) => !['dinner-tonight', 'potatoes-usa'].includes(week.slug)).slice(0, 4).map(title);   // open or not, a group's week isn't on it
   const want = {
-    '/weeks': ['Free weeks of dinners, each on one grocery list.', open, open.join(' ')],
+    '/weeks': ['Print a week of dinners and its grocery list for free.', open, open.join(' ')],
     ...Object.fromEntries(pages.map((week) => {
       const foods = week.list?.flatMap((s) => s.foods.map((f) => f.name));
       return [`/weeks/${week.slug}`, [title(week), ...(foods

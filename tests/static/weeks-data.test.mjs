@@ -27,11 +27,12 @@ test('it says which commit of the app\'s repo it was made from', () => {
   assert.equal(data.people, 4);
 });
 
-test('it says how many dinners the version on the App Store has, which allergies it knows, and which commit that is, for /about', () => {
-  assert.deepEqual(Object.keys(data.live), ['version', 'commit', 'dinners', 'allergies']);
+test('it says how many dinners the version on the App Store has, three of them by name, which allergies it knows, and which commit that is, for /about', () => {
+  assert.deepEqual(Object.keys(data.live), ['version', 'commit', 'dinners', 'some', 'allergies']);
   assert.match(data.live.version, /^\d+\.\d+\.\d+$/);
   assert.match(data.live.commit, /^[0-9a-f]{40}$/);
   assert.ok(Number.isInteger(data.live.dinners) && data.live.dinners > 0);
+  assert.deepEqual(data.live.some, ['Chicken Fajitas', 'Skillet Lasagna', 'Spinach Quesadillas']);
   assert.deepEqual(data.live.allergies, ['dairy', 'eggs', 'gluten', 'peanuts', 'tree nuts', 'soy', 'sesame', 'shellfish', 'fish']);
 });
 
@@ -62,24 +63,37 @@ test('a dinner and a food carry these fields and no others', () => {
   for (const food of allLists.flatMap(foodsOf)) assert.deepEqual(Object.keys(food), ['name', 'pack', 'says'], food.name);
 });
 
-test('a food\'s note is the kind a recipe asks for, never an amount, and on a week\'s list it names the dinners that say it', () => {
-  const KIND = '[a-z][a-z ]*';
+test('a food\'s note says which kind to look for, never an amount, and on a week\'s list it names the dinners it\'s for', () => {
+  const KIND = '(?:\\d+(?:%| percent) )?[a-z][a-z ]*';   // "low sodium", "96% lean"
   for (const night of lent.nights) {
-    for (const food of foodsOf(night)) if (food.says !== null) assert.match(food.says, new RegExp(`^The recipe says ${KIND}\\.$`), `${night.name}: ${food.name}`);
+    for (const food of foodsOf(night)) if (food.says !== null) assert.match(food.says, new RegExp(`^Look for ${KIND}\\.$`), `${night.name}: ${food.name}`);
   }
   for (const week of weeks) {
     const names = week.dinners.map((d) => d.name).sort((a, b) => b.length - a.length);
     const theirs = `(?:${names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`;
-    const inARow = `(${theirs}(?:, ${theirs})*)(,?) and (${theirs}) say`;
-    const note = `(?:${theirs} says|${inARow}) ${KIND}\\.`;
+    const inARow = `For (${theirs}(?:, ${theirs})*)(,?) and (${theirs}), look for`;
+    const note = `(?:For ${theirs}, look for|${inARow}) ${KIND}\\.`;
     for (const food of foodsOf(week)) {
       if (food.says === null) continue;
       assert.match(food.says, new RegExp(`^${note}(?: ${note})*$`), `${week.slug}: ${food.name}`);
-      // "Lentil Soup, and Red Beans and Rice say low sodium.": a comma before the last where a name has an "and" of its own.
+      // "For Lentil Soup, and Red Beans and Rice, look for low sodium.": a comma before the last where a name has an "and" of its own.
       for (const [, others, comma, last] of food.says.matchAll(new RegExp(inARow, 'g'))) assert.equal(comma, `${others}, ${last}`.includes(' and ') ? ',' : '', `${week.slug}: ${food.says}`);
     }
   }
   assert.ok(weeks.flatMap(foodsOf).some((food) => food.says) && lent.nights.flatMap(foodsOf).some((food) => food.says));
+});
+
+// docs/SITE-27: the two weeks with Oodles of Noodles said "All-purpose flour" over a line that asked for whole wheat.
+test('flour is whole wheat where the one dinner that uses it asks for that, and the row says it alone; every section goes from A to Z', () => {
+  const flour = (list) => foodsOf(list).filter((food) => /flour$/.test(food.name));
+  const noodles = weeks.filter((week) => week.dinners.some((d) => d.name === 'Oodles of Noodles'));
+  assert.ok(noodles.length > 0);
+  for (const week of noodles) assert.deepEqual(flour(week).map(({ name, says }) => [name, says]), [['Whole wheat flour', null]], week.slug);
+  for (const list of allLists.filter((one) => !noodles.includes(one))) for (const { name, says } of flour(list)) assert.deepEqual([name, says], ['All-purpose flour', null], list.slug ?? list.name);
+  for (const { section, foods } of allLists.flatMap((list) => list.list)) {
+    const names = foods.map((food) => food.name.toLowerCase());
+    assert.deepEqual(names, [...names].sort(), section);
+  }
 });
 
 test('salt, pepper, spices and oil are listed apart, and nothing is in both places', () => {

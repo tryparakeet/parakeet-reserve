@@ -304,7 +304,7 @@ test('the email step\'s words: its heading, the field, the Send button\'s two lo
   await waitForRows(blobs, { event: 'pageview' });
   await page.locator('.cta .alt[data-tap="android"]').click();
   await sheetSettled(page);
-  await expect(page.getByRole('heading', { name: 'Where should we send it?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where should we email you?' })).toBeVisible();
   await expect(page.locator('#email')).toHaveAttribute('placeholder', 'Your email address');
   const send = page.locator('#email-form button[type="submit"]');
   await expect(send).toHaveText('Send');
