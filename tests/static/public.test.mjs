@@ -1040,6 +1040,7 @@ const FAQ_ANDROID = {
   7: 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Email me when it’s on Android” and we’ll tell you when it’s there, with 2 free weeks.'
 };
 const FAQ_RESERVE_ONLY = [0, 1];   // the cost, cancelling: hidden on an Android phone
+const WHOLE = /<span class="whole">([^<]*)<\/span>/g;
 
 test('Recipes from (SITE-10 §2.3): after Prices and Recipes and before the questions, its label, then the twelve sources in order, each a link to its site in a new tab, with no image and no count, then the line that a name there is no endorsement (SITE-13)', () => {
   const m = /<div class="facts" data-reveal>[\s\S]*?<\/div>\s*<\/div>\s*<div class="sources" data-reveal>([\s\S]*?)<\/div>\s*<section class="faq" id="faq"/.exec(index);
@@ -1076,13 +1077,14 @@ test('index.html: the questions, word for word, between Prices and Recipes and t
     const [question, answer] = FAQ_IPHONE[i];
     assert.equal(attrs, FAQ_RESERVE_ONLY.includes(i) ? ' class="for-reserve"' : '', `${question}: ${FAQ_RESERVE_ONLY.includes(i) ? 'hidden on Android' : 'on every phone'}; it starts closed, and any number can be open (no open, no name)`);
     assert.ok(inner.includes(`<summary><span class="faq-q">${question}</span>${plus}</summary>`), `${question}: the summary holds the question and the plus, hidden from VoiceOver`);
-    const ps = [...inner.matchAll(/<p( class="[^"]+")?>([^<]*)<\/p>/g)].map((m) => [m[1] || '', m[2]]);
+    const ps = [...inner.replace(WHOLE, '$1').matchAll(/<p( class="[^"]+")?>([^<]*)<\/p>/g)].map((m) => [m[1] || '', m[2]]);
     if (i in FAQ_ANDROID) {
       assert.deepEqual(ps, [[' class="for-reserve"', answer], [' class="for-android"', FAQ_ANDROID[i]]], `${question}: the iPhone's answer, then Android's`);
     } else {
       assert.deepEqual(ps, [['', answer]], `${question}: its answer`);
     }
   });
+  assert.deepEqual([...faq.matchAll(WHOLE)].map((m) => m[1]), ['its reminders.', 'nights vegetarian.'], 'the last words that stay together, where the last is a long one');
   assert.equal(count(/<details\b/g, index), 9, 'no other details on the page');
   for (const gone of ['When does Parakeet launch?', 'Do you charge anything today?', 'What does it cost after that?']) assert.ok(!faq.includes(gone), `no longer asked: ${gone}`);
 });

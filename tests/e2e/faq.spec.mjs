@@ -8,6 +8,7 @@
 //   header, with the script on or off; a phone's header has no FAQ;
 // - the boards' numbers at 393 and 375 (a phone), 1024 and 1440 (a computer), and half way at 1232;
 // - the support line under the tile (DESIGN.md §4; SITE-06 §3), on an iPhone, an Android phone and a computer;
+// - no answer ends on one word, on a phone or a computer (parakeet-app's docs/SITE-27);
 // - at 320 wide and at 200% zoom, with every question open, nothing is cut off, drawn over or scrolls
 //   sideways.
 
@@ -364,6 +365,42 @@ for (const n of MORE) {
       await page.locator('.faq-more a').click();
       await expect(page).toHaveURL(/\/support$/);
       await expect(page.locator('h1')).toHaveText('Support');
+    });
+  });
+}
+
+/* ---------- no answer ends on one word ---------- */
+
+for (const w of [
+  { name: 'an iPhone', use: { viewport: { width: 393, height: 852 }, userAgent: REAL_UAS.safari_ios }, widths: [320, 335, 360, 375, 390, 393, 402, 430, 440], list: IPHONE },
+  { name: 'an Android phone', use: { viewport: { width: 412, height: 915 }, userAgent: REAL_UAS.chrome_android }, widths: [320, 360, 384, 393, 412, 480], list: ANDROID },
+  { name: 'a computer', use: { viewport: { width: 1280, height: 800 }, ...MAC }, widths: [900, 1024, 1152, 1280, 1366, 1440, 1512, 1920], list: IPHONE }
+]) {
+  test.describe(w.name, () => {
+    test.use(w.use);
+
+    test(`no answer ends on one word, from ${w.widths[0]} to ${w.widths.at(-1)} wide`, async ({ page }) => {
+      await load(page);
+      await page.evaluate(() => { for (const d of document.querySelectorAll('.faq details')) d.open = true; });
+      for (const width of w.widths) {
+        await page.setViewportSize({ width, height: w.use.viewport.height });
+        await frames(page);
+        const ends = await page.evaluate(() => [...document.querySelectorAll('.faq details p')].filter((p) => p.checkVisibility()).map((p) => {
+          const words = [];
+          const texts = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+          while (texts.nextNode()) {
+            for (const { 0: word, index } of texts.currentNode.data.matchAll(/\S+/g)) {
+              const range = document.createRange();
+              range.setStart(texts.currentNode, index);
+              range.setEnd(texts.currentNode, index + word.length);
+              words.push({ word, top: Math.round(range.getBoundingClientRect().top) });
+            }
+          }
+          return words.filter(({ top }) => top === words.at(-1).top).map(({ word }) => word);
+        }));
+        expect(ends).toHaveLength(w.list.length);
+        expect(ends.filter((words) => words.length < 2), `${width} wide`).toEqual([]);
+      }
     });
   });
 }

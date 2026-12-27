@@ -867,6 +867,14 @@ html.android .faq details.for-reserve + details:not(.for-reserve) { border-top: 
   font-size: 17px;
   line-height: 24px;
   color: var(--ink-70);
+  text-wrap: pretty;   /* no answer ends on one word */
+}
+
+/* On a narrow phone pretty still ends two answers on one word, "reminders." and "vegetarian.", since a word that fills a third
+   of the line is long enough for it. So their last two words stay together, but not on a page enlarged to twice its size,
+   where the two don't fit on a line. */
+@media (min-width: 320px) {
+  .faq .whole { white-space: nowrap; }
 }
 
 /* Under the questions' tile, centred on the cream (DESIGN.md §4; SITE-06 §3): one line in the answers' size
