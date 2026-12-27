@@ -14,9 +14,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inARow } from './page-frame.mjs';
 import { appLoader } from './weeks-app.mjs';
 import { groupsOnHome } from './weeks-groups.mjs';
+import { asked } from './weeks-kinds.mjs';
 import { NOTED_HERE } from './weeks-pages.mjs';
 import { fewestFoods, freshFirst, ordersOf } from './weeks-search.mjs';
 
@@ -41,7 +41,7 @@ const MOST_MINUTES = 75;
 const OUR_NOTE = /\(Parakeet.s note:/;
 
 /**
- * What a page doesn't count, and lists apart as "You may have these": salt, pepper, dried spices in a jar, and oil. A
+ * What a page doesn't count, and lists apart as "You may already have these": salt, pepper, dried spices in a jar, and oil. A
  * packet of seasoning is bought for one dinner, and vinegar isn't oil, so those count.
  */
 const mayHave = (food) =>
@@ -137,7 +137,7 @@ async function readApp(folder) {
   const { dishOf, keptForLast } = await load('engine/kinder.ts');
   const { storingRows } = await load('engine/data.ts');
   const { keepingDays, needsSomeLate, usesAsShown } = await load('engine/storing.ts');
-  const { listSections, packWords, saysWords } = await load('state/listWords.ts');
+  const { listSections, packWords } = await load('state/listWords.ts');
   const { minutesWords } = await load('state/homeWords.ts');
   const { foodInSentence } = await load('state/foodWords.ts');
   const { nightsFrom } = await load('state/setupModel.ts');
@@ -165,7 +165,7 @@ async function readApp(folder) {
   };
 
   return {
-    recipes, foods, dishOf, listSections, packWords, saysWords, minutesWords, foodInSentence, lines, spoiling,
+    recipes, foods, dishOf, listSections, packWords, minutesWords, foodInSentence, lines, spoiling,
     isLast: keptForLast({ allergies: [] }, new Map(), recipes),
     printed: new Map(recipes.map((recipe) => [recipe.id, printedOn(recipe, notes(recipe))])),
   };
@@ -268,29 +268,12 @@ function dinnerWords({ recipe, group }, app) {
   };
 }
 
-/** Dinners in a row, with a comma before the last where a name has an "and" of its own: "Red Beans and Rice, and Oodles of Noodles". */
-const dinnersInARow = (titles) =>
-  (titles.length > 1 && titles.some((title) => title.includes(' and ')) ? `${titles.slice(0, -1).join(', ')}, and ${titles.at(-1)}` : inARow(titles));
-
-/**
- * What recipes say of a food that its own name doesn't, by its id: the app's words on one dinner's list, "The recipe says low
- * sodium.", and on a week's, where that could be any of seven, the ones that say it: "Red Beans and Rice says low sodium."
- */
-function saysOf(recipes, app) {
-  return (id) => {
-    const kinds = new Map();
-    for (const { title, ingredients } of recipes) {
-      for (const line of ingredients) if (line.ingredientId === id && line.says) kinds.set(line.says, [...(kinds.get(line.says) ?? []), title]);
-    }
-    if (kinds.size === 0) return null;
-    return [...kinds].map(([kind, titles]) => (recipes.length === 1 ? app.saysWords({ kind }) : `${dinnersInARow(titles)} ${titles.length === 1 ? 'says' : 'say'} ${kind}.`)).join(' ');
-  };
-}
+/** A section's foods by name without its case, as the app has them: a row with another name than the app's goes by its own. */
+const byName = (a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
 
 /** The list a page prints: the app's sections and words, whole packs, and apart from them what the number doesn't count. */
 function listWords(recipes, app) {
   const lines = app.lines(recipes);
-  const says = saysOf(recipes, app);
   const have = new Set(lines.filter((line) => mayHave(line.ingredient)).map((line) => line.name));
   // The app's list has none of the ones a page gives no amount of ("Salt and pepper, to taste").
   for (const recipe of recipes) {
@@ -299,7 +282,12 @@ function listWords(recipes, app) {
     if (has(leftOut.join(' '), 'pepper')) have.add('Black pepper');
     if (has([...leftOut, ...steps].join(' '), 'spray|sprayed with oil')) have.add('Cooking spray');
   }
-  const words = (line) => ({ name: line.name, pack: app.packWords(line), says: says(line.ingredientId) });
+  const uses = (id) => recipes.flatMap(({ title, ingredients }) =>
+    ingredients.filter((one) => one.ingredientId === id).map((one) => ({ title, kind: one.says ?? null })));
+  const words = (line) => {
+    const { name, says } = asked(line.name, uses(line.ingredientId), recipes.length === 1);
+    return { name, pack: app.packWords(line), says };
+  };
   // One dinner's few stand in a line, so all but the first go as they do in a sentence: "Black pepper, olive oil, salt".
   const inLine = (name) => {
     const food = [...app.foods.values()].find((one) => one.name === name);
@@ -307,7 +295,7 @@ function listWords(recipes, app) {
   };
   return {
     groceries: counted(lines).length,
-    list: app.listSections(counted(lines)).map((group) => ({ section: group.section, foods: group.lines.map(words) })),
+    list: app.listSections(counted(lines)).map((group) => ({ section: group.section, foods: group.lines.map(words).sort(byName) })),
     mayHave: [...have].sort((a, b) => (a < b ? -1 : 1)).map((name, i) => (recipes.length === 1 && i > 0 ? inLine(name) : name)),
   };
 }

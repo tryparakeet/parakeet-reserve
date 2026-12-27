@@ -87,19 +87,14 @@
           "section": "Pantry",
           "foods": [
             {
-              "name": "All-purpose flour",
-              "pack": "5 lb bag",
-              "says": "Oodles of Noodles says whole wheat."
-            },
-            {
               "name": "Chicken broth",
               "pack": "2 packs, 32 fl oz each",
-              "says": "Chicken Veggie Risotto says reduced fat and unsalted. Mediterranean Potato Soup says low sodium."
+              "says": "The Chicken Veggie Risotto recipe asks for reduced fat and unsalted. The Mediterranean Potato Soup recipe asks for low sodium."
             },
             {
               "name": "Egg noodles",
               "pack": "12 oz bag",
-              "says": "Mediterranean Potato Soup says whole wheat."
+              "says": "The Mediterranean Potato Soup recipe asks for whole wheat."
             },
             {
               "name": "Instant brown rice",
@@ -109,12 +104,12 @@
             {
               "name": "Penne pasta",
               "pack": "2 packs, 16 oz each",
-              "says": "Oodles of Noodles says whole wheat."
+              "says": "The Oodles of Noodles recipe asks for whole wheat."
             },
             {
               "name": "Red kidney beans",
               "pack": "3 packs, 15 oz each",
-              "says": "Red Beans and Rice says low sodium."
+              "says": "The Red Beans and Rice recipe asks for low sodium."
             },
             {
               "name": "Split peas",
@@ -124,7 +119,12 @@
             {
               "name": "Vegetable broth",
               "pack": "2 packs, 32 fl oz each",
-              "says": "Red Beans and Rice, and Oodles of Noodles say low sodium."
+              "says": "The recipes for Red Beans and Rice, and Oodles of Noodles ask for low sodium."
+            },
+            {
+              "name": "Whole wheat flour",
+              "pack": "5 lb bag",
+              "says": null
             }
           ]
         },
@@ -144,7 +144,7 @@
             {
               "name": "Cream cheese",
               "pack": "8 oz package",
-              "says": "Pasta with Spinach Sauce says fat free."
+              "says": "The Pasta with Spinach Sauce recipe asks for fat free."
             },
             {
               "name": "Grated Parmesan cheese",
@@ -326,7 +326,7 @@
             {
               "name": "Diced tomatoes",
               "pack": "2 packs, 14.5 oz each",
-              "says": "Lentil Soup says low sodium."
+              "says": "The Lentil Soup recipe asks for low sodium."
             },
             {
               "name": "Great Northern beans",
@@ -346,12 +346,12 @@
             {
               "name": "Penne pasta",
               "pack": "2 packs, 16 oz each",
-              "says": "Cheesy Bean & Broccoli Pasta says whole wheat."
+              "says": "The Cheesy Bean & Broccoli Pasta recipe asks for whole wheat."
             },
             {
               "name": "Red kidney beans",
               "pack": "3 packs, 15 oz each",
-              "says": "Red Beans and Rice says low sodium."
+              "says": "The Red Beans and Rice recipe asks for low sodium."
             },
             {
               "name": "Salsa",
@@ -366,7 +366,7 @@
             {
               "name": "Tomato paste",
               "pack": "6 oz can",
-              "says": "Lentil Soup says unsalted."
+              "says": "The Lentil Soup recipe asks for unsalted."
             },
             {
               "name": "Tomato sauce",
@@ -376,7 +376,7 @@
             {
               "name": "Vegetable broth",
               "pack": "2 packs, 32 fl oz each",
-              "says": "Lentil Soup, and Red Beans and Rice say low sodium."
+              "says": "The recipes for Lentil Soup, and Red Beans and Rice ask for low sodium."
             }
           ]
         },
@@ -386,12 +386,12 @@
             {
               "name": "Cottage cheese",
               "pack": "16 oz tub",
-              "says": "Bean & Cheese Enchiladas says low fat."
+              "says": "The Bean & Cheese Enchiladas recipe asks for low fat."
             },
             {
               "name": "Cream cheese",
               "pack": "8 oz package",
-              "says": "Pasta with Spinach Sauce says fat free."
+              "says": "The Pasta with Spinach Sauce recipe asks for fat free."
             },
             {
               "name": "Grated Parmesan cheese",
@@ -401,7 +401,7 @@
             {
               "name": "Monterey Jack",
               "pack": "8 oz bag",
-              "says": "Spinach Quesadillas says low fat."
+              "says": "The Spinach Quesadillas recipe asks for low fat."
             },
             {
               "name": "Shredded cheddar cheese",
@@ -632,11 +632,6 @@
           "section": "Pantry",
           "foods": [
             {
-              "name": "All-purpose flour",
-              "pack": "5 lb bag",
-              "says": "Oodles of Noodles says whole wheat."
-            },
-            {
               "name": "Chickpeas",
               "pack": "15 oz can",
               "says": null
@@ -649,7 +644,7 @@
             {
               "name": "Diced tomatoes",
               "pack": "2 packs, 14.5 oz each",
-              "says": "Lentil Soup says low sodium."
+              "says": "The Lentil Soup recipe asks for low sodium."
             },
             {
               "name": "Instant brown rice",
@@ -669,12 +664,12 @@
             {
               "name": "Penne pasta",
               "pack": "2 packs, 16 oz each",
-              "says": "Southern Roasted Vegetable Pasta and Oodles of Noodles say whole wheat."
+              "says": "The recipes for Southern Roasted Vegetable Pasta and Oodles of Noodles ask for whole wheat."
             },
             {
               "name": "Red kidney beans",
               "pack": "2 packs, 15 oz each",
-              "says": "Red Beans and Rice says low sodium."
+              "says": "The Red Beans and Rice recipe asks for low sodium."
             },
             {
               "name": "Split peas",
@@ -684,7 +679,7 @@
             {
               "name": "Tomato paste",
               "pack": "6 oz can",
-              "says": "Lentil Soup says unsalted."
+              "says": "The Lentil Soup recipe asks for unsalted."
             },
             {
               "name": "Tomato sauce",
@@ -694,7 +689,12 @@
             {
               "name": "Vegetable broth",
               "pack": "4 packs, 32 fl oz each",
-              "says": "Lentil Soup, Red Beans and Rice, and Oodles of Noodles say low sodium."
+              "says": "The recipes for Lentil Soup, Red Beans and Rice, and Oodles of Noodles ask for low sodium."
+            },
+            {
+              "name": "Whole wheat flour",
+              "pack": "5 lb bag",
+              "says": null
             }
           ]
         }
@@ -906,7 +906,7 @@
             {
               "name": "Penne pasta",
               "pack": "2 packs, 16 oz each",
-              "says": "Southern Roasted Vegetable Pasta says whole wheat."
+              "says": "The Southern Roasted Vegetable Pasta recipe asks for whole wheat."
             },
             {
               "name": "Salsa",
@@ -916,7 +916,7 @@
             {
               "name": "Tomato sauce",
               "pack": "15 oz can",
-              "says": "Skillet Chops and Rice says unsalted."
+              "says": "The Skillet Chops and Rice recipe asks for unsalted."
             }
           ]
         },
@@ -946,7 +946,7 @@
             {
               "name": "Cream cheese",
               "pack": "8 oz package",
-              "says": "Pasta with Spinach Sauce says fat free."
+              "says": "The Pasta with Spinach Sauce recipe asks for fat free."
             },
             {
               "name": "Grated Parmesan cheese",
@@ -956,7 +956,7 @@
             {
               "name": "Monterey Jack",
               "pack": "8 oz bag",
-              "says": "Spinach Quesadillas says low fat."
+              "says": "The Spinach Quesadillas recipe asks for low fat."
             }
           ]
         }
@@ -1164,7 +1164,7 @@
             {
               "name": "Chicken broth",
               "pack": "2 packs, 32 fl oz each",
-              "says": "Sheet Pan Roasted Turkey and Herbed Potatoes, and Mediterranean Potato Soup say low sodium."
+              "says": "The recipes for Sheet Pan Roasted Turkey and Herbed Potatoes, and Mediterranean Potato Soup ask for low sodium."
             },
             {
               "name": "Diced tomatoes",
@@ -1174,7 +1174,7 @@
             {
               "name": "Egg noodles",
               "pack": "12 oz bag",
-              "says": "Mediterranean Potato Soup says whole wheat."
+              "says": "The Mediterranean Potato Soup recipe asks for whole wheat."
             },
             {
               "name": "Great Northern beans",
@@ -1484,7 +1484,7 @@
                 {
                   "name": "Monterey Jack",
                   "pack": "8 oz bag",
-                  "says": "The recipe says low fat."
+                  "says": "The recipe asks for low fat."
                 }
               ]
             }
@@ -1539,7 +1539,7 @@
                 {
                   "name": "Cream cheese",
                   "pack": "8 oz package",
-                  "says": "The recipe says fat free."
+                  "says": "The recipe asks for fat free."
                 },
                 {
                   "name": "Grated Parmesan cheese",
@@ -1602,12 +1602,12 @@
                 {
                   "name": "Red kidney beans",
                   "pack": "2 packs, 15 oz each",
-                  "says": "The recipe says low sodium."
+                  "says": "The recipe asks for low sodium."
                 },
                 {
                   "name": "Vegetable broth",
                   "pack": "32 fl oz carton",
-                  "says": "The recipe says low sodium."
+                  "says": "The recipe asks for low sodium."
                 }
               ]
             }
@@ -1649,7 +1649,7 @@
                 {
                   "name": "Penne pasta",
                   "pack": "16 oz box",
-                  "says": "The recipe says whole wheat."
+                  "says": "The recipe asks for whole wheat."
                 }
               ]
             },
@@ -1732,7 +1732,7 @@
                 {
                   "name": "Cottage cheese",
                   "pack": "16 oz tub",
-                  "says": "The recipe says low fat."
+                  "says": "The recipe asks for low fat."
                 },
                 {
                   "name": "Shredded cheddar cheese",

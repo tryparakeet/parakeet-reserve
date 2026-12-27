@@ -6,6 +6,7 @@ export const ORIGIN = 'https://tryparakeet.app';
 
 export const html = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const lines = (list) => list.filter(Boolean).join('\n');
+export const capital = (words) => words[0].toUpperCase() + words.slice(1);
 /** "Walmart, Kroger and Target". */
 export const inARow = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
