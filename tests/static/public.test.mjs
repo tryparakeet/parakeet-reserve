@@ -482,10 +482,10 @@ function legalHeader(html, name, { emailStep = false } = {}) {
   }
 }
 
-test('privacy.html: the cookie, the retention, never shared or sold, deletion, the address, the row contents; no launch email', () => {
+test('privacy.html: the cookie, the retention, nothing sold or shared but a tester\'s address, deletion, the address, the row contents; no launch email', () => {
   const text = textOf(privacy);
   assert.ok(text.includes('pk_v'), 'names the cookie pk_v');
-  for (const s of ['90 days', 'never shared', 'sold', 'deleted', 'support.parakeet@gmail.com']) {
+  for (const s of ['90 days', 'ever sold or shared', 'list of testers', 'deleted', 'support.parakeet@gmail.com']) {
     assert.ok(text.toLowerCase().includes(s.toLowerCase()), `privacy says: ${s}`);
   }
   for (const s of ['tapped', 'seconds on the page', 'device type', 'TikTok', 'Instagram', 'Facebook', 'video', 'email']) {
@@ -506,7 +506,7 @@ test('privacy.html: the cookie, the retention, never shared or sold, deletion, t
 // parts and before Subscriptions. SITE-11 §1 brings it to BEACON.md §3, note by note and value by value, and
 // says the counts, not the app as a whole, never carry the phone's identifiers. SITE-18 §2 names the random id App ID,
 // as the app's Settings shows it. SITE-23: the phone's own backup, and the food to use up without the app's name for it.
-const IN_THE_APP = 'The app counts what people do in it, so we can see what works and fix what doesn’t: the app opened, setup’s pages, a week built, a recipe opened, a dish looked up on its source or the web, the list opened and ticked, a price typed, a dinner marked cooked, a thumb, a swap, a dinner hidden, a list or a recipe shared and whether it was sent, the grocery day, My Kitchen opened, an item marked gone or past its date, whether reminders are allowed, the paywall, the plans, the free week or a code’s free time, a paid plan started and a restore. Each count carries the time, the app’s version, whether your phone is an iPhone or an Android, and your App ID, a random id the app makes when it’s installed. Some also carry the store chain, the first three digits of the ZIP code, the household’s size, the diet, the budget, how many nights, the week’s estimated total, which dinners were picked, the plan, the week, night, dinner or grocery item a count is about, the screen that opened the paywall or the plans, the day the grocery day moved to, how many foods it shows you to use up and, for a food marked gone, how many days it kept and had left. When you tell us your store, a food you skip or a way you cook is missing, we count the pick from our list, and for a store the first three digits of the ZIP code; nothing you type is sent. The counts never carry a name, an email, your exact location or full ZIP code, the phone’s identifiers, your notes, your own list items or the prices you type. Your notes, your lists and the prices you type stay on your phone. If your phone backs up its apps, to iCloud or to your Google account, that copy has them too. It’s yours, and we can’t see it. The counts are stored on Netlify, in the United States, and kept 2 years, then deleted.';
+const IN_THE_APP = 'The app counts what people do in it, so we can see what works and fix what doesn’t: the app opened, setup’s pages, a week built, a recipe opened, a dish looked up on its source or the web, the list opened and ticked, a price typed, a dinner marked cooked, a thumb, a swap, a dinner hidden, a list or a recipe shared and whether it was sent, the grocery day, My Kitchen opened, an item marked gone or past its date, whether reminders are allowed, the paywall, the plans, the free week or a code’s free time, a paid plan started and a restore. Each count carries the time, the app’s version, whether your phone is an iPhone or an Android, and your App ID, a random id the app makes when it’s installed. Some also carry the store chain, the first three digits of the ZIP code, the household’s size, the diet, the budget, how many nights, the week’s estimated total, which dinners were picked, the plan, the week, night, dinner or grocery item a count is about, the screen that opened the paywall or the plans, the day the grocery day moved to, how many foods the app shows you to use up and, for a food marked gone, how many days it kept and had left. When you tell us your store, a food you skip or a way you cook is missing, we count the pick from our list, and for a store the first three digits of the ZIP code; nothing you type is sent. The counts never carry a name, an email, your exact location or full ZIP code, the phone’s identifiers, your notes, your own list items or the prices you type. Your notes, your lists and the prices you type stay on your phone. If your phone backs up its apps, to iCloud or to your Google account, that copy has them too. It’s yours, and we can’t see it. The counts are stored on Netlify, in the United States, and kept 2 years, then deleted.';
 
 // The part about subscriptions (SITE-11 §1.4, the brief's words, with the page's ’): after In the app., before
 // Deletion., its last words a link to RevenueCat's own privacy policy. SITE-23: who takes the payment, and what RevenueCat's
@@ -514,8 +514,8 @@ const IN_THE_APP = 'The app counts what people do in it, so we can see what work
 const SUBSCRIPTIONS = 'On iPhone, Apple takes the payment for a plan, and on Android, Google Play does. We never see your card, your Apple Account or your Google account. To know whether you have a plan, the app uses RevenueCat, a subscription service. The app sends it nothing about you: no name, no email and no location. RevenueCat gets your purchases from Apple or Google Play under an id it makes itself. On iPhone, its code also sends the id Apple gives your iPhone for our apps, which isn’t the advertising id, and with a purchase, that the app hasn’t asked to track you, which it never does. On Android, it sends neither the advertising id nor the phone’s Android ID. RevenueCat keeps these under its data processing terms with us.';
 
 // Outside services. (SITE-12 §2, Umyt's words of Dec 16): who keeps the data for us and under what, after
-// Subscriptions. and before Deletion., with no tag inside.
-const OUTSIDE = 'Two outside services keep your data for us: Netlify, which stores the website’s counts and email addresses and the app’s counts, and RevenueCat, which keeps the purchase records. Each uses it to run its service for us, under its data processing terms with us, which protect it at least as well as this page does. Emails between you and us go through Gmail, Google’s email service, under Google’s own privacy policy.';
+// Subscriptions. and before Deletion., with no tag inside. SITE-23: and who has a tester's address.
+const OUTSIDE = 'Two outside services keep your data for us: Netlify, which stores the website’s counts and email addresses and the app’s counts, and RevenueCat, which keeps the purchase records. Each uses it to run its service for us, under its data processing terms with us, which protect it at least as well as this page does. If you test the Android app, Google Play has your address too. Emails between you and us go through Gmail, Google’s email service, under Google’s own privacy policy.';
 
 // Deletion (SITE-11 §1.5, the main session's words with Umyt's yes, Dec 16): the support address, then the App ID
 // for the app's counts (SITE-18 §2), then how to have the purchase record deleted at RevenueCat, by either store's order
@@ -570,7 +570,7 @@ test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE
     ['h2', 'Why.'],
     ['p', 'To count how many visitors from our videos go to the App Store (and before launch, how many picked a plan), to check the page works inside the apps, and to write to people who asked for Android.'],
     ['h2', 'What is not collected.'],
-    ['p', 'No name, no location, no advertising identifiers, no third-party analytics, no pixels. Nothing here is sold or shared with anyone: never shared, never sold.'],
+    ['p', 'No name, no location, no advertising identifiers, no third-party analytics, no pixels. Nothing here is ever sold or shared, with one exception: if you say yes to testing the Android app, your address goes on Google Play’s list of testers.'],
     ['h2', 'How long.'],
     ['p', 'Event rows are kept 90 days, then deleted. Only each day’s totals stay, with no id in them. An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over. If we stop planning Android, we delete these addresses.'],
     ['h2', 'Where.'],
@@ -628,7 +628,7 @@ test('terms.html: The app.\'s words link Apple\'s Licensed Application End User 
 // Apple's license; Plans. from the page's own plan paragraphs, with the app's "free week" for "free trial";
 // the prices; from launch day (SITE-16 §2, §2b) the Android list in one paragraph, with its two free weeks and
 // "This website is provided as is." at its end, and Apple's marks; and the address as a link. SITE-23: paying, canceling
-// and refunds on an iPhone and on Android, a plan for one kind of phone, and Google's marks.
+// and refunds on an iPhone and on Android, a plan for one kind of phone, the list of testers, and Google's marks.
 test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2), for an iPhone and for Android (SITE-23)', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(terms);
   assert.ok(main, 'the main');
@@ -651,7 +651,7 @@ test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2), fo
     ['h2', 'Prices in the app.'],
     ['p', 'Grocery totals in the app add up estimates of regular shelf prices, never sale prices, and any prices you type in yourself. They don’t include tax and can differ from what a store charges on the day. Parakeet isn’t affiliated with or endorsed by any store.'],
     ['h2', 'The Android list.'],
-    ['p', 'An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. Everyone on the list gets two free weeks (14 days) when Parakeet is on Android, sent with that email. Replying to that email, or writing to the address below, removes it. This website is provided as is.'],
+    ['p', 'An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over. Everyone on the list gets two free weeks (14 days) when Parakeet is on Android, sent with that email. Replying to that email, or writing to the address below, removes it. This website is provided as is.'],
     ['h2', 'Trademarks.'],
     ['p', 'Apple, the Apple logo and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc., registered in the U.S. and other countries.'],
     ['p', 'Android and Google Play are trademarks of Google LLC.'],
@@ -663,7 +663,7 @@ test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2), fo
   assert.doesNotMatch(main[1], /trial/, 'the app\'s "free week", never "free trial"');
   assert.doesNotMatch(main[1], /This page describes it before launch/, 'the old first paragraph is gone');
   assert.match(terms, /<footer class="footer">\n  <p>Parakeet is on the App Store\.<\/p>/, 'the footer\'s launch-day line (SITE-16 §2)');
-  assert.ok(textOf(privacy).includes('An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else.'), 'the same two sentences as Privacy\'s');
+  assert.ok(textOf(privacy).includes('An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over.'), 'the same four sentences as Privacy\'s (SITE-23)');
 });
 
 test('support.html: word for word (the address, seven questions and their answers, for an iPhone and for Android, SITE-23), the one link to Apple, the questions at 20/700', () => {
@@ -699,6 +699,17 @@ test('support.html: word for word (the address, seven questions and their answer
   assert.match(css, /\.legal-main h2 \+ p \{ margin-top: 6px; \}/, 'each answer sits close under its question');
   legalHeader(support, 'support');
   pageFooter(support, 'support');
+});
+
+// SITE-23: after a yes to trying it early, an address goes on Google Play's list of testers, so no page may say that nothing is
+// ever shared or sold without saying that too. One sentence is left, in the home's answer about an address, since the home
+// keeps its words here: once it has new ones, this list is empty.
+test('no page says that nothing is ever shared or sold without the testers\' exception, but for the home\'s answer about an address (SITE-23)', () => {
+  const never = /(?:\b(?:never|not|nothing|nobody|no one)\b|n’t\b)[^.?!:;]*\b(?:shared?|sharing|sell|sold)\b/i;
+  const says = textFiles.filter((f) => extname(f) === '.html').flatMap((f) => textOf(readFileSync(f, 'utf8')).split(/(?<=[.?!])\s+/)
+    .filter((sentence) => never.test(sentence) && !sentence.includes('with one exception'))
+    .map((sentence) => `${relative(PUBLIC, f)}: ${sentence}`));
+  assert.deepEqual(says, ['index.html: We never share or sell it, and we delete it 90 days after it’s on Android.']);
 });
 
 // SITE-23: how to cancel, and which kind of phone a plan works on, stand on both pages.
