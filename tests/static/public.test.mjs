@@ -510,7 +510,7 @@ const IN_THE_APP = 'The app counts what people do in it, so we can see what work
 
 // Your age group. (SITE-23): what the phone tells the app where the law makes it ask, after In the app. and before
 // Subscriptions., with no tag inside.
-const AGE_GROUP = 'Some states make every app ask the phone how old the person is. Where that’s the law, your phone tells Parakeet one of four groups: under 13, 13 to 15, 16 or 17, or 18 and over. Parakeet doesn’t keep the answer and sends it to nobody. If the answer is under 18, the app tells us nothing about how you use it.';
+const AGE_GROUP = 'Some states make every app ask the phone how old the person is. Where that’s the law, your phone tells Parakeet one of four groups: under 13, 13 to 15, 16 or 17, or 18 and over. Parakeet doesn’t keep the group and sends it to nobody. If the answer is under 18, the app tells us nothing about how you use it.';
 
 // The part about subscriptions (SITE-11 §1.4, the brief's words, with the page's ’): after Your age group., before
 // Deletion., its last words a link to RevenueCat's own privacy policy. SITE-23: who takes the payment, and what RevenueCat's
