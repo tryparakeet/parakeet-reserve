@@ -505,20 +505,22 @@ test('privacy.html: the cookie, the retention, never shared or sold, deletion, t
 // (P-393 makes each bold lead-in a heading over its part), the page's ’ for each apostrophe, after the page's own
 // parts and before Subscriptions. SITE-11 §1 brings it to BEACON.md §3, note by note and value by value, and
 // says the counts, not the app as a whole, never carry the phone's identifiers. SITE-18 §2 names the random id App ID,
-// as the app's Settings shows it.
-const IN_THE_APP = 'The app counts what people do in it, so we can see what works and fix what doesn’t: the app opened, setup’s pages, a week built, a recipe opened, a dish looked up on its source or the web, the list opened and ticked, a price typed, a dinner marked cooked, a thumb, a swap, a dinner hidden, a list or a recipe shared and whether it was sent, the grocery day, My Kitchen opened, an item marked gone or past its date, whether reminders are allowed, the paywall, the plans, the free week or a code’s free time, a paid plan started and a restore. Each count carries the time, the app’s version, whether your phone is an iPhone or an Android, and your App ID, a random id the app makes when it’s installed. Some also carry the store chain, the first three digits of the ZIP code, the household’s size, the diet, the budget, how many nights, the week’s estimated total, which dinners were picked, the plan, the week, night, dinner or grocery item a count is about, the screen that opened the paywall or the plans, the day the grocery day moved to, how many foods What’s left shows and, for a food marked gone, how many days it kept and had left. When you tell us your store, a food you skip or a way you cook is missing, we count the pick from our list, and for a store the first three digits of the ZIP code; nothing you type is sent. The counts never carry a name, an email, your exact location or full ZIP code, the phone’s identifiers, your notes, your own list items or the prices you type. Your notes, your lists and the prices you type stay on your phone. The counts are stored on Netlify, in the United States, and kept 2 years, then deleted.';
+// as the app's Settings shows it. SITE-23: the phone's own backup, and the food to use up without the app's name for it.
+const IN_THE_APP = 'The app counts what people do in it, so we can see what works and fix what doesn’t: the app opened, setup’s pages, a week built, a recipe opened, a dish looked up on its source or the web, the list opened and ticked, a price typed, a dinner marked cooked, a thumb, a swap, a dinner hidden, a list or a recipe shared and whether it was sent, the grocery day, My Kitchen opened, an item marked gone or past its date, whether reminders are allowed, the paywall, the plans, the free week or a code’s free time, a paid plan started and a restore. Each count carries the time, the app’s version, whether your phone is an iPhone or an Android, and your App ID, a random id the app makes when it’s installed. Some also carry the store chain, the first three digits of the ZIP code, the household’s size, the diet, the budget, how many nights, the week’s estimated total, which dinners were picked, the plan, the week, night, dinner or grocery item a count is about, the screen that opened the paywall or the plans, the day the grocery day moved to, how many foods it shows you to use up and, for a food marked gone, how many days it kept and had left. When you tell us your store, a food you skip or a way you cook is missing, we count the pick from our list, and for a store the first three digits of the ZIP code; nothing you type is sent. The counts never carry a name, an email, your exact location or full ZIP code, the phone’s identifiers, your notes, your own list items or the prices you type. Your notes, your lists and the prices you type stay on your phone. If your phone backs up its apps, to iCloud or to your Google account, that copy has them too. It’s yours, and we can’t see it. The counts are stored on Netlify, in the United States, and kept 2 years, then deleted.';
 
 // The part about subscriptions (SITE-11 §1.4, the brief's words, with the page's ’): after In the app., before
-// Deletion., its last words a link to RevenueCat's own privacy policy.
-const SUBSCRIPTIONS = 'Apple takes the payment for a plan, and we never see your card or your Apple Account. To know whether you have a plan, the app uses RevenueCat, a subscription service. The app sends it nothing about you: no name, no email and no location. RevenueCat gets your purchases from Apple under an id it makes itself. Its code also sends the id Apple gives your iPhone for our apps, which isn’t the advertising id, and with a purchase, that the app hasn’t asked to track you, which it never does. RevenueCat keeps these under its data processing terms with us.';
+// Deletion., its last words a link to RevenueCat's own privacy policy. SITE-23: who takes the payment, and what RevenueCat's
+// code sends, on each kind of phone.
+const SUBSCRIPTIONS = 'On iPhone, Apple takes the payment for a plan, and on Android, Google Play does. We never see your card, your Apple Account or your Google account. To know whether you have a plan, the app uses RevenueCat, a subscription service. The app sends it nothing about you: no name, no email and no location. RevenueCat gets your purchases from Apple or Google Play under an id it makes itself. On iPhone, its code also sends the id Apple gives your iPhone for our apps, which isn’t the advertising id, and with a purchase, that the app hasn’t asked to track you, which it never does. On Android, it sends neither the advertising id nor the phone’s Android ID. RevenueCat keeps these under its data processing terms with us.';
 
 // Outside services. (SITE-12 §2, Umyt's words of Dec 16): who keeps the data for us and under what, after
 // Subscriptions. and before Deletion., with no tag inside.
 const OUTSIDE = 'Two outside services keep your data for us: Netlify, which stores the website’s counts and email addresses and the app’s counts, and RevenueCat, which keeps the purchase records. Each uses it to run its service for us, under its data processing terms with us, which protect it at least as well as this page does. Emails between you and us go through Gmail, Google’s email service, under Google’s own privacy policy.';
 
 // Deletion (SITE-11 §1.5, the main session's words with Umyt's yes, Dec 16): the support address, then the App ID
-// for the app's counts (SITE-18 §2), then how to have the purchase record deleted at RevenueCat.
-const DELETION = 'Any address or id is deleted on request, at any time: support.parakeet@gmail.com. For the app’s counts, send us your App ID. It’s at the bottom of the app’s Settings, and a tap copies it. To have your purchase record deleted at RevenueCat, delete the app first, since it starts a new record whenever it opens, then send us the order ID from Apple’s receipt email. This doesn’t cancel your plan. You cancel it in your iPhone’s Settings.';
+// for the app's counts (SITE-18 §2), then how to have the purchase record deleted at RevenueCat, by either store's order
+// (SITE-23).
+const DELETION = 'Any address or id is deleted on request, at any time: support.parakeet@gmail.com. For the app’s counts, send us your App ID. It’s at the bottom of the app’s Settings, and a tap copies it. To have your purchase record deleted at RevenueCat, delete the app first, since it starts a new record whenever it opens, then send us the order ID from Apple’s receipt email, or the order number from Google Play’s, which starts with GPA. This doesn’t cancel your plan. You cancel it in your iPhone’s Settings, or in Google Play.';
 
 test('privacy.html: each part under its heading; the part about the app, word for word, after Where. and before Subscriptions.; Outside services. after Subscriptions. and before Deletion.', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
@@ -556,8 +558,8 @@ test('privacy.html: each part under its heading; the part about the app, word fo
 // data processing terms (Umyt's answer 4). SITE-17 §2: Android's button is tapped on every device, and its date. SITE-18 §2:
 // the App ID in In the app. and Deletion., and its date. SITE-20 §4: what's shared and the kind of phone, in In the app.
 // SITE-22 §6: how long the cookie stays, the screen's size, whether a program runs the browser, the totals that stay, and
-// its date, the day of the merge.
-test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, SITE-17\'s buttons, SITE-16\'s launch-day words, SITE-18\'s App ID, SITE-20\'s shares and kind of phone, and SITE-22\'s cookie, times, screen, address, totals and date', () => {
+// its date, the day of the merge. SITE-23: the list of testers, the phone's own backup, and Google Play beside Apple.
+test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, SITE-17\'s buttons, SITE-16\'s launch-day words, SITE-18\'s App ID, SITE-20\'s shares and kind of phone, SITE-22\'s cookie, times, screen, address, totals and date, and SITE-23\'s testers, backup and Google Play', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   assert.deepEqual([...main[1].matchAll(/<(h1|h2|p)(?: class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], plain(m[2])]), [
@@ -570,7 +572,7 @@ test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE
     ['h2', 'What is not collected.'],
     ['p', 'No name, no location, no advertising identifiers, no third-party analytics, no pixels. Nothing here is sold or shared with anyone: never shared, never sold.'],
     ['h2', 'How long.'],
-    ['p', 'Event rows are kept 90 days, then deleted. Only each day’s totals stay, with no id in them. An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If we stop planning Android, we delete these addresses.'],
+    ['p', 'Event rows are kept 90 days, then deleted. Only each day’s totals stay, with no id in them. An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over. If we stop planning Android, we delete these addresses.'],
     ['h2', 'Where.'],
     ['p', 'The page and its counter run on Netlify; the data is stored there, in the United States.'],
     ['h2', 'In the app.'],
@@ -581,16 +583,16 @@ test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE
     ['p', OUTSIDE],
     ['h2', 'Deletion.'],
     ['p', DELETION],
-    ['p', 'Nothing is charged on this website. Plans are bought in the app, through Apple.']
+    ['p', 'Nothing is charged on this website. Plans are bought in the app, through Apple or Google Play.']
   ]);
   assert.match(main[1], /<p>Any address or id is deleted on request, at any time: <a href="mailto:support\.parakeet@gmail\.com">support\.parakeet@gmail\.com<\/a>\. For the app’s counts, send us your App ID\. [^<]* To have your purchase record deleted at RevenueCat, [^<]*<\/p>/, 'Deletion: the address, a link, then the App ID\'s line and RevenueCat\'s with no tag');
   assert.doesNotMatch(main[1], /'/, 'no straight apostrophe: the boards\' ’');
   assert.doesNotMatch(main[1], /, and to send one email/, 'Why. in SITE-03\'s corrected wording, one "and" fewer');
 });
 
-test('terms.html: on the App Store, the plans and their prices, the Android list, Apple\'s marks, the address; no reservation', () => {
+test('terms.html: on the App Store, the plans and their prices, the Android list, the trademarks, the address; no reservation', () => {
   const text = textOf(terms);
-  for (const s of ['Parakeet is on the App Store.', '$29.99', '$9.99', 'support.parakeet@gmail.com', 'Apple', 'two free weeks (14 days)', 'App Store is a service mark of Apple Inc.']) {
+  for (const s of ['Parakeet is on the App Store.', '$29.99', '$9.99', 'support.parakeet@gmail.com', 'Apple', 'two free weeks (14 days)', 'App Store is a service mark of Apple Inc.', 'Android and Google Play are trademarks of Google LLC.']) {
     assert.ok(text.includes(s), `terms says: ${s}`);
   }
   for (const gone of ['in development', 'reserve', 'Reserving', 'launch email', 'offer code', 'one email, on launch day']) {
@@ -602,13 +604,14 @@ test('terms.html: on the App Store, the plans and their prices, the Android list
 });
 
 // Terms in six parts (SITE-12 §1.2, SITE-16 §2), each an h2 over its paragraphs, as Privacy has them: the app,
-// under Apple's standard license; the plans; the prices; the Android list; Apple's marks; the questions.
+// under Apple's standard license or Google Play's terms; the plans; the prices; the Android list; the trademarks, Apple's
+// and Google's each on its own (SITE-23); the questions.
 test('terms.html: the title, its date, then six headings in order, each over its part, and nothing else', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(terms);
   assert.ok(main, 'the main');
   const blocks = [...main[1].matchAll(/<(h1|h2|p)>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', 'h2', 'p', 'h2', 'p', 'p', 'p', 'p', 'p', 'p', 'h2', 'p', 'h2', 'p', 'h2', 'p', 'h2', 'p'], 'the title, its date, then each heading over its paragraphs');
-  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['The app.', 'Plans.', 'Prices in the app.', 'The Android list.', 'Apple’s marks.', 'Questions.']);
+  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', 'h2', 'p', 'h2', ...Array(8).fill('p'), 'h2', 'p', 'h2', 'p', 'h2', 'p', 'p', 'h2', 'p'], 'the title, its date, then each heading over its paragraphs');
+  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['The app.', 'Plans.', 'Prices in the app.', 'The Android list.', 'Trademarks.', 'Questions.']);
   assert.equal(main[1].replace(/<(h1|h2|p)>[\s\S]*?<\/\1>/g, '').trim(), '', 'nothing else in the main');
 });
 
@@ -618,36 +621,40 @@ test('terms.html: The app.\'s words link Apple\'s Licensed Application End User 
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(terms)[1];
   assert.equal(terms.split(EULA_LINK).length, 2, 'the one link to Apple\'s license, as written');
   assert.equal(count(/<a /g, main), 2, 'two links in the main: Apple\'s license and the address');
-  assert.match(main, new RegExp('<h2>The app\\.</h2>\\n  <p>These terms are for the Parakeet app on iPhone\\. Apple’s standard license for apps, its ' + EULA_LINK.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ', applies to the app, together with these terms\\.</p>'), 'the link sits on those words in The app.');
+  assert.match(main, new RegExp('<h2>The app\\.</h2>\\n  <p>These terms are for the Parakeet app on iPhone and Android\\. On iPhone, Apple’s standard license for apps, its ' + EULA_LINK.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ', applies to the app, together with these terms\\. On Android, Google Play’s own terms apply, together with these terms\\.</p>'), 'the link sits on those words in The app.');
 });
 
 // Terms, word for word (SITE-12 §1, with Umyt's answers of Dec 16): the date it was built; The app. under
 // Apple's license; Plans. from the page's own plan paragraphs, with the app's "free week" for "free trial";
 // the prices; from launch day (SITE-16 §2, §2b) the Android list in one paragraph, with its two free weeks and
-// "This website is provided as is." at its end, and Apple's marks; and the address as a link.
-test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2)', () => {
+// "This website is provided as is." at its end, and Apple's marks; and the address as a link. SITE-23: paying, canceling
+// and refunds on an iPhone and on Android, a plan for one kind of phone, and Google's marks.
+test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2), for an iPhone and for Android (SITE-23)', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(terms);
   assert.ok(main, 'the main');
-  const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
   const blocks = /<(h1|h2|p)>([\s\S]*?)<\/\1>/g;
   assert.deepEqual([...main[1].matchAll(blocks)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Terms'],
     ['p', 'Last updated: December 27, 2026.'],
     ['h2', 'The app.'],
-    ['p', 'These terms are for the Parakeet app on iPhone. Apple’s standard license for apps, its Licensed Application End User License Agreement, applies to the app, together with these terms.'],
+    ['p', 'These terms are for the Parakeet app on iPhone and Android. On iPhone, Apple’s standard license for apps, its Licensed Application End User License Agreement, applies to the app, together with these terms. On Android, Google Play’s own terms apply, together with these terms.'],
     ['h2', 'Plans.'],
-    ['p', 'You pay to use Parakeet. Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. Billing is through Apple.'],
-    ['p', 'Payment is charged to your Apple Account when you confirm the purchase. With the free week, the first charge comes when it ends, unless you cancel at least 24 hours before it ends.'],
-    ['p', 'Your subscription renews automatically at the end of each year or month, unless you cancel at least 24 hours before the period ends. The renewal is charged to your Apple Account in the 24 hours before the period ends.'],
-    ['p', 'You can cancel anytime in your iPhone’s Settings: tap your name, then Subscriptions. You keep Parakeet until the end of the period you paid for, or the end of your free week.'],
+    ['p', 'You pay to use Parakeet. Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. On iPhone you pay through Apple, and on Android you pay through Google Play.'],
+    ['p', 'On iPhone, payment is charged to your Apple Account when you confirm the purchase. With the free week, the first charge comes when it ends, unless you cancel at least 24 hours before it ends.'],
+    ['p', 'On iPhone, your subscription renews automatically at the end of each year or month, unless you cancel at least 24 hours before the period ends. The renewal is charged to your Apple Account in the 24 hours before the period ends.'],
+    ['p', 'On Android, payment is charged to your Google Play account when you confirm the purchase. With the free week, the first charge comes when it ends, unless you cancel before that. Your subscription renews automatically at the end of each year or month, unless you cancel before the period ends. Google may hold the amount on your card up to 48 hours before a renewal.'],
+    ['p', 'You can cancel anytime. On iPhone, open Settings, tap your name, then Subscriptions. On Android, open Google Play, tap your picture, then Payments & subscriptions, then Subscriptions. Deleting the app doesn’t cancel a plan. You keep Parakeet until the end of the period you paid for, or the end of your free week.'],
+    ['p', 'A plan works only on the kind of phone you bought it on. One bought on an iPhone doesn’t work on Android, and one bought on Android doesn’t work on an iPhone.'],
     ['p', 'If a plan you buy during your free week starts right away, the rest of the free week ends.'],
-    ['p', 'Refunds are handled by Apple, not by us. You can ask Apple for one at reportaproblem.apple.com.'],
+    ['p', 'On iPhone, refunds are handled by Apple, not by us. You can ask Apple for one at reportaproblem.apple.com. On Android, you can ask Google Play for a refund, or write to us.'],
     ['h2', 'Prices in the app.'],
     ['p', 'Grocery totals in the app add up estimates of regular shelf prices, never sale prices, and any prices you type in yourself. They don’t include tax and can differ from what a store charges on the day. Parakeet isn’t affiliated with or endorsed by any store.'],
     ['h2', 'The Android list.'],
     ['p', 'An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. Everyone on the list gets two free weeks (14 days) when Parakeet is on Android, sent with that email. Replying to that email, or writing to the address below, removes it. This website is provided as is.'],
-    ['h2', 'Apple’s marks.'],
+    ['h2', 'Trademarks.'],
     ['p', 'Apple, the Apple logo and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc., registered in the U.S. and other countries.'],
+    ['p', 'Android and Google Play are trademarks of Google LLC.'],
     ['h2', 'Questions.'],
     ['p', 'Write to us at support.parakeet@gmail.com.']
   ]);
@@ -659,25 +666,29 @@ test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2)', (
   assert.ok(textOf(privacy).includes('An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else.'), 'the same two sentences as Privacy\'s');
 });
 
-test('support.html: word for word (the address, five questions and their answers), the one link to Apple, the questions at 20/700', () => {
+test('support.html: word for word (the address, seven questions and their answers, for an iPhone and for Android, SITE-23), the one link to Apple, the questions at 20/700', () => {
   const main = /<main class="legal-main legal-questions">([\s\S]*?)<\/main>/.exec(support);
   assert.ok(main, 'the main');
   // inline tags (the two links) drop out without a space, so each line reads as written
-  const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
   const blocks = /<(h1|h2|p)>([\s\S]*?)<\/\1>/g;
   assert.deepEqual([...main[1].matchAll(blocks)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Support'],
     ['p', 'Write to us at support.parakeet@gmail.com with a question, a problem or an idea. We read every email.'],
     ['h2', 'How do I cancel?'],
-    ['p', 'On your iPhone, open Settings, tap your name, then Subscriptions. Tap Parakeet and cancel it there. If you don’t want to pay after your free week, cancel at least a day before it ends.'],
+    ['p', 'On iPhone, open Settings, tap your name, then Subscriptions. On Android, open Google Play, tap your picture, then Payments & subscriptions, then Subscriptions. Tap Parakeet and cancel it there. Deleting the app doesn’t cancel a plan. If you don’t want to pay after your free week, cancel at least a day before it ends.'],
     ['h2', 'Can I get a refund?'],
-    ['p', 'Apple handles every payment, so refunds come from Apple. You can ask for one at reportaproblem.apple.com.'],
-    ['h2', 'How do I get my plan back on a new iPhone?'],
-    ['p', 'Use the same Apple Account, open Parakeet and tap Restore purchases on the screen with the plans.'],
+    ['p', 'On iPhone, refunds come from Apple. You can ask for one at reportaproblem.apple.com. On Android, ask Google Play, or write to us.'],
+    ['h2', 'How do I get my plan back on a new phone?'],
+    ['p', 'Use the same Apple Account or Google account as before. Open Parakeet and tap Restore purchases on the screen with the plans.'],
+    ['h2', 'Does my plan work on both an iPhone and an Android phone?'],
+    ['p', 'No. A plan works only on the kind of phone you bought it on.'],
+    ['h2', 'Where do I type my code?'],
+    ['p', 'Open Parakeet and answer its questions. On the screen with the plans, tap View plans. Under the button there, you’ll see “Have a code?” Tap it and type your code.'],
     ['h2', 'Why is my total different at the register?'],
     ['p', 'Every price is an estimate of the regular shelf price, never a sale price, and prices don’t include tax. When you type what you paid, Parakeet remembers it for that item at that store.'],
     ['h2', 'Do I need an account?'],
-    ['p', 'No. There’s no account and no sign-in. Your notes, your lists and the prices you type stay on your iPhone.']
+    ['p', 'No. There’s no account and no sign-in. Your notes, your lists and the prices you type stay on your phone.']
   ]);
   assert.equal(main[1].replace(blocks, '').trim(), '', 'nothing else in the main');
   assert.match(main[1], /<p>Write to us at <a href="mailto:support\.parakeet@gmail\.com">support\.parakeet@gmail\.com<\/a> with /);
@@ -688,6 +699,18 @@ test('support.html: word for word (the address, five questions and their answers
   assert.match(css, /\.legal-main h2 \+ p \{ margin-top: 6px; \}/, 'each answer sits close under its question');
   legalHeader(support, 'support');
   pageFooter(support, 'support');
+});
+
+// SITE-23: how to cancel, and which kind of phone a plan works on, stand on both pages.
+test('Terms and Support: canceling on an iPhone and on Android, and a plan for one kind of phone, in the same words (SITE-23)', () => {
+  for (const words of [
+    'On iPhone, open Settings, tap your name, then Subscriptions. On Android, open Google Play, tap your picture, then Payments & subscriptions, then Subscriptions.',
+    'Deleting the app doesn’t cancel a plan.',
+    'A plan works only on the kind of phone you bought it on.'
+  ]) {
+    assert.ok(textOf(terms).includes(words), `terms: ${words}`);
+    assert.ok(textOf(support).includes(words), `support: ${words}`);
+  }
 });
 
 // About (SITE-24 §5), made by scripts/make-pages.mjs: each fact under a question a person asks, the answer in the first sentence
@@ -744,10 +767,11 @@ test('about.html: every other fact stands on another page already, and its links
   assert.equal(aboutStores.length, 12, 'the home\'s twelve stores');
   const cost = answer('What does it cost?');
   stands([cost], index, 'the plans, as the home says them');
-  // Terms has them too, and says in its own words that you pay to use the app.
-  stands(cost.match(/[^.]+(?:\.\d\d[^.]*)?\./g).map((s) => s.trim()).filter((s) => s !== 'You need one of the two to use the app.'), terms, 'the plans, as Terms says them');
+  // Terms has them too, and says in its own words that you pay to use the app, and through whom on each kind of phone: this
+  // page and the home speak of the iPhone until Android is out (SITE-23).
+  stands(cost.match(/[^.]+(?:\.\d\d[^.]*)?\./g).map((s) => s.trim()).filter((s) => !['You need one of the two to use the app.', 'Billing is through Apple.'].includes(s)), terms, 'the plans, as Terms says them');
   stands(['At some stores we read a few prices and estimate the rest. Your total at the register may come out a little different.', 'for the whole pack you’d actually buy', 'The recipes come from food and health groups', 'None will be made by AI.'], index, 'as the home says it');
-  stands(['Every price is an estimate of the regular shelf price', 'There’s no account and no sign-in', 'Your notes, your lists and the prices you type stay on your iPhone.'], support, 'as Support says it');
+  stands(['Every price is an estimate of the regular shelf price', 'There’s no account and no sign-in', 'Your notes, your lists and the prices you type stay on your phone.'], support, 'as Support says it');   // "your phone" there, for both kinds (SITE-23)
   stands(['isn’t affiliated with or endorsed by any'], terms, 'the stores, as Terms says it');
   assert.ok(index.includes(SOURCES_NOTE) && about.includes(SOURCES_NOTE.replace(' class="sources-note"', '')), 'the line under the groups, as the home has it');
   const main = /<main[\s\S]*<\/main>/.exec(about)[0];
