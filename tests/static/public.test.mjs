@@ -660,7 +660,7 @@ test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2), fo
     ['h2', 'Prices in the app.'],
     ['p', 'Grocery totals in the app add up estimates of regular shelf prices, never sale prices, and any prices you type in yourself. They don’t include tax and can differ from what a store charges on the day. Parakeet isn’t affiliated with or endorsed by any store.'],
     ['h2', 'The Android list.'],
-    ['p', 'An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over. Everyone on the list gets two free weeks (14 days) when Parakeet is on Android, sent with that email. Replying to that email, or writing to the address below, removes it. This website is provided as is.'],
+    ['p', 'An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over. Everyone on the Android list gets two free weeks (14 days) when Parakeet is on Android, sent with that email. Replying to that email, or writing to the address below, removes it. This website is provided as is.'],
     ['h2', 'Trademarks.'],
     ['p', 'Apple, the Apple logo and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc., registered in the U.S. and other countries.'],
     ['p', 'Android and Google Play are trademarks of Google LLC.'],
@@ -710,15 +710,15 @@ test('support.html: word for word (the address, seven questions and their answer
   pageFooter(support, 'support');
 });
 
-// SITE-23: after a yes to trying it early, an address goes on Google Play's list of testers, so no page may say that nothing is
-// ever shared or sold without saying that too. One sentence is left, in the home's answer about an address, since the home
-// keeps its words here: once it has new ones, this list is empty.
-test('no page says that nothing is ever shared or sold without the testers\' exception, but for the home\'s answer about an address (SITE-23)', () => {
+// SITE-23: after a yes to trying it early, an address goes on Google Play's list of testers, so a page that says nothing is
+// ever shared or sold says that too, and in the same words on each.
+test('no page says that nothing is ever shared or sold without the testers\' exception, in the same words on each (SITE-23)', () => {
+  const exception = ', with one exception: if you say yes to testing the Android app, your address goes on Google Play’s list of testers.';
   const never = /(?:\b(?:never|not|nothing|nobody|no one)\b|n’t\b)[^.?!:;]*\b(?:shared?|sharing|sell|sold)\b/i;
   const says = textFiles.filter((f) => extname(f) === '.html').flatMap((f) => textOf(readFileSync(f, 'utf8')).split(/(?<=[.?!])\s+/)
-    .filter((sentence) => never.test(sentence) && !sentence.includes('with one exception'))
+    .filter((sentence) => never.test(sentence) && !sentence.endsWith(exception))
     .map((sentence) => `${relative(PUBLIC, f)}: ${sentence}`));
-  assert.deepEqual(says, ['index.html: We never share or sell it, and we delete it 90 days after it’s on Android.']);
+  assert.deepEqual(says, []);
 });
 
 // SITE-23: how to cancel, and which kind of phone a plan works on, stand on both pages.
@@ -1068,7 +1068,7 @@ test('styles.css and app.js: only transform and opacity move (SITE-04 §6.3, DES
 // nothing that moves, and the computer header's FAQ link, which jumps at once and isn't counted.
 // The questions from launch day (SITE-16 §2, §2b): "When does Parakeet launch?" and "Do you charge anything
 // today?" went; the cost and cancelling are in the Terms' words; the email answer is Android's on every device;
-// "Is it on Android?" ends with the two free weeks.
+// "Is it on Android?" ends with the two free weeks. SITE-23: the email answer says where a tester's address goes.
 const FAQ_IPHONE = [
   ['What does it cost?', 'Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. You need one of the two to use the app. Billing is through Apple.'],
   ['How do I cancel?', 'Cancel in your iPhone’s Settings, at least a day before your free week ends. The app reminds you 2 days before, if you turn on its reminders.'],
@@ -1078,7 +1078,7 @@ const FAQ_IPHONE = [
   ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners.'],
   ['Do I need an account?', 'No. There’s nothing to sign up for. Your notes, your lists and the prices you type stay on your phone.'],
   ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Android” and we’ll tell you when it’s there, with 2 free weeks.'],
-  ['What do you do with my email?', 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never share or sell it, and we delete it 90 days after it’s on Android.']
+  ['What do you do with my email?', 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never sell or share it, with one exception: if you say yes to testing the Android app, your address goes on Google Play’s list of testers. We delete it 90 days after Parakeet is on Android.']
 ];
 const FAQ_ANDROID = {
   7: 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Email me when it’s on Android” and we’ll tell you when it’s there, with 2 free weeks.'
