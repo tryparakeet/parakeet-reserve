@@ -508,7 +508,11 @@ test('privacy.html: the cookie, the retention, nothing sold or shared but a test
 // as the app's Settings shows it. SITE-23: the phone's own backup, and the food to use up without the app's name for it.
 const IN_THE_APP = 'The app counts what people do in it, so we can see what works and fix what doesn’t: the app opened, setup’s pages, a week built, a recipe opened, a dish looked up on its source or the web, the list opened and ticked, a price typed, a dinner marked cooked, a thumb, a swap, a dinner hidden, a list or a recipe shared and whether it was sent, the grocery day, My Kitchen opened, an item marked gone or past its date, whether reminders are allowed, the paywall, the plans, the free week or a code’s free time, a paid plan started and a restore. Each count carries the time, the app’s version, whether your phone is an iPhone or an Android, and your App ID, a random id the app makes when it’s installed. Some also carry the store chain, the first three digits of the ZIP code, the household’s size, the diet, the budget, how many nights, the week’s estimated total, which dinners were picked, the plan, the week, night, dinner or grocery item a count is about, the screen that opened the paywall or the plans, the day the grocery day moved to, how many foods the app shows you to use up and, for a food marked gone, how many days it kept and had left. When you tell us your store, a food you skip or a way you cook is missing, we count the pick from our list, and for a store the first three digits of the ZIP code; nothing you type is sent. The counts never carry a name, an email, your exact location or full ZIP code, the phone’s identifiers, your notes, your own list items or the prices you type. Your notes, your lists and the prices you type stay on your phone. If your phone backs up its apps, to iCloud or to your Google account, that copy has them too. It’s yours, and we can’t see it. The counts are stored on Netlify, in the United States, and kept 2 years, then deleted.';
 
-// The part about subscriptions (SITE-11 §1.4, the brief's words, with the page's ’): after In the app., before
+// Your age group. (SITE-23): what the phone tells the app where the law makes it ask, after In the app. and before
+// Subscriptions., with no tag inside.
+const AGE_GROUP = 'Some states make every app ask the phone how old the person is. Where that’s the law, your phone tells Parakeet one of four groups: under 13, 13 to 15, 16 or 17, or 18 and over. Parakeet doesn’t keep the answer and sends it to nobody. If the answer is under 18, the app tells us nothing about how you use it.';
+
+// The part about subscriptions (SITE-11 §1.4, the brief's words, with the page's ’): after Your age group., before
 // Deletion., its last words a link to RevenueCat's own privacy policy. SITE-23: who takes the payment, and what RevenueCat's
 // code sends, on each kind of phone.
 const SUBSCRIPTIONS = 'On iPhone, Apple takes the payment for a plan, and on Android, Google Play does. We never see your card, your Apple Account or your Google account. To know whether you have a plan, the app uses RevenueCat, a subscription service. The app sends it nothing about you: no name, no email and no location. RevenueCat gets your purchases from Apple or Google Play under an id it makes itself. On iPhone, its code also sends the id Apple gives your iPhone for our apps, which isn’t the advertising id, and with a purchase, that the app hasn’t asked to track you, which it never does. On Android, it sends neither the advertising id nor the phone’s Android ID. RevenueCat keeps these under its data processing terms with us.';
@@ -522,12 +526,12 @@ const OUTSIDE = 'Two outside services keep your data for us: Netlify, which stor
 // (SITE-23).
 const DELETION = 'Any address or id is deleted on request, at any time: support.parakeet@gmail.com. For the app’s counts, send us your App ID. It’s at the bottom of the app’s Settings, and a tap copies it. To have your purchase record deleted at RevenueCat, delete the app first, since it starts a new record whenever it opens, then send us the order ID from Apple’s receipt email, or the order number from Google Play’s, which starts with GPA. This doesn’t cancel your plan. You cancel it in your iPhone’s Settings, or in Google Play.';
 
-test('privacy.html: each part under its heading; the part about the app, word for word, after Where. and before Subscriptions.; Outside services. after Subscriptions. and before Deletion.', () => {
+test('privacy.html: each part under its heading; the part about the app, word for word, after Where.; then Your age group. (SITE-23), Subscriptions., Outside services. and Deletion.', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   assert.ok(main, 'the main');
   const blocks = [...main[1].matchAll(/<(h1|h2|p)( class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1] + (m[2] || ''), m[3]]);
-  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', ...Array(9).fill(['h2', 'p']).flat(), 'p class="legal-sign-off"'], 'the title, its date, nine headings each over its part, then the closing line');
-  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['What this page collects.', 'Why.', 'What is not collected.', 'How long.', 'Where.', 'In the app.', 'Subscriptions.', 'Outside services.', 'Deletion.']);
+  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', ...Array(10).fill(['h2', 'p']).flat(), 'p class="legal-sign-off"'], 'the title, its date, ten headings each over its part, then the closing line');
+  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['What this page collects.', 'Why.', 'What is not collected.', 'How long.', 'Where.', 'In the app.', 'Your age group.', 'Subscriptions.', 'Outside services.', 'Deletion.']);
   assert.equal(main[1].replace(/<(h1|h2|p)( class="[^"]+")?>[\s\S]*?<\/\1>/g, '').trim(), '', 'nothing else in the main');
   assert.doesNotMatch(main[1], /<b>/, 'no bold lead-in left');
   const app = blocks[13][1];
@@ -537,17 +541,19 @@ test('privacy.html: each part under its heading; the part about the app, word fo
   assert.doesNotMatch(app, /'/, 'no straight apostrophe: the page uses ’');
   assert.equal(count(/In the app\./g, privacy), 1);
   assert.ok(!app.includes('It never sends'), 'the counts, not the app, never carry the phone’s identifiers');
-  assert.equal(blocks[14][1], 'Subscriptions.');
-  assert.equal(blocks[15][1].replace(/<[^>]+>/g, ''), SUBSCRIPTIONS);
-  assert.equal(blocks[15][1].replace(/<a href="https:\/\/www\.revenuecat\.com\/dpa">its data processing terms<\/a> with us\.$/, ''), SUBSCRIPTIONS.replace(/its data processing terms with us\.$/, ''), 'its words "its data processing terms", and only they, link to RevenueCat\'s Data Processing Addendum');
+  assert.equal(blocks[14][1], 'Your age group.');
+  assert.equal(blocks[15][1], AGE_GROUP);
+  assert.equal(blocks[16][1], 'Subscriptions.');
+  assert.equal(blocks[17][1].replace(/<[^>]+>/g, ''), SUBSCRIPTIONS);
+  assert.equal(blocks[17][1].replace(/<a href="https:\/\/www\.revenuecat\.com\/dpa">its data processing terms<\/a> with us\.$/, ''), SUBSCRIPTIONS.replace(/its data processing terms with us\.$/, ''), 'its words "its data processing terms", and only they, link to RevenueCat\'s Data Processing Addendum');
   assert.equal(count(/<a href="https:\/\/www\.revenuecat\.com\/dpa">/g, privacy), 1);
   assert.doesNotMatch(privacy, /revenuecat\.com\/privacy-policy|its own privacy policy/, 'the old link and its words are gone');
-  assert.equal(blocks[16][1], 'Outside services.');
-  assert.equal(blocks[17][1], OUTSIDE);
-  assert.doesNotMatch(blocks[17][1], /</, 'no tag inside');
-  assert.doesNotMatch(blocks[17][1], /\bonly\b/, 'claims nothing more than the processors\' terms promise');
+  assert.equal(blocks[18][1], 'Outside services.');
+  assert.equal(blocks[19][1], OUTSIDE);
+  assert.doesNotMatch(blocks[19][1], /</, 'no tag inside');
+  assert.doesNotMatch(blocks[19][1], /\bonly\b/, 'claims nothing more than the processors\' terms promise');
   assert.equal(count(/Outside services\./g, privacy), 1);
-  assert.equal(blocks[18][1], 'Deletion.');
+  assert.equal(blocks[20][1], 'Deletion.');
 });
 
 // Privacy, word for word: today's words with SITE-03 §2's three edits for Android (the buttons and the email in
@@ -558,8 +564,9 @@ test('privacy.html: each part under its heading; the part about the app, word fo
 // data processing terms (Umyt's answer 4). SITE-17 §2: Android's button is tapped on every device, and its date. SITE-18 §2:
 // the App ID in In the app. and Deletion., and its date. SITE-20 §4: what's shared and the kind of phone, in In the app.
 // SITE-22 §6: how long the cookie stays, the screen's size, whether a program runs the browser, the totals that stay, and
-// its date, the day of the merge. SITE-23: the list of testers, the phone's own backup, and Google Play beside Apple.
-test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, SITE-17\'s buttons, SITE-16\'s launch-day words, SITE-18\'s App ID, SITE-20\'s shares and kind of phone, SITE-22\'s cookie, times, screen, address, totals and date, and SITE-23\'s testers, backup and Google Play', () => {
+// its date, the day of the merge. SITE-23: the list of testers, the phone's own backup, the age group, and Google Play beside
+// Apple.
+test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, SITE-17\'s buttons, SITE-16\'s launch-day words, SITE-18\'s App ID, SITE-20\'s shares and kind of phone, SITE-22\'s cookie, times, screen, address, totals and date, and SITE-23\'s testers, backup, age group and Google Play', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   assert.deepEqual([...main[1].matchAll(/<(h1|h2|p)(?: class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], plain(m[2])]), [
@@ -577,6 +584,8 @@ test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE
     ['p', 'The page and its counter run on Netlify; the data is stored there, in the United States.'],
     ['h2', 'In the app.'],
     ['p', IN_THE_APP],
+    ['h2', 'Your age group.'],
+    ['p', AGE_GROUP],
     ['h2', 'Subscriptions.'],
     ['p', SUBSCRIPTIONS],
     ['h2', 'Outside services.'],
