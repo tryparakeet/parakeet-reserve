@@ -572,7 +572,7 @@ test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE
     ['h2', 'What is not collected.'],
     ['p', 'No name, no location, no advertising identifiers, no third-party analytics, no pixels. Nothing here is ever sold or shared, with one exception: if you say yes to testing the Android app, your address goes on Google Play’s list of testers.'],
     ['h2', 'How long.'],
-    ['p', 'Event rows are kept 90 days, then deleted. Only each day’s totals stay, with no id in them. An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over. If we stop planning Android, we delete these addresses.'],
+    ['p', 'Event rows are kept 90 days, then deleted. Only each day’s totals stay, with no id in them. An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also write to you about the test and add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over. If we stop planning Android, we delete these addresses.'],
     ['h2', 'Where.'],
     ['p', 'The page and its counter run on Netlify; the data is stored there, in the United States.'],
     ['h2', 'In the app.'],
@@ -651,7 +651,7 @@ test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2), fo
     ['h2', 'Prices in the app.'],
     ['p', 'Grocery totals in the app add up estimates of regular shelf prices, never sale prices, and any prices you type in yourself. They don’t include tax and can differ from what a store charges on the day. Parakeet isn’t affiliated with or endorsed by any store.'],
     ['h2', 'The Android list.'],
-    ['p', 'An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over. Everyone on the Android list gets two free weeks (14 days) when Parakeet is on Android, sent with that email. Replying to that email, or writing to the address below, removes it. This website is provided as is.'],
+    ['p', 'An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also write to you about the test and add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over. Everyone on the Android list gets two free weeks (14 days) when Parakeet is on Android, sent with that email. Replying to that email, or writing to the address below, removes it. This website is provided as is.'],
     ['h2', 'Trademarks.'],
     ['p', 'Apple, the Apple logo and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc., registered in the U.S. and other countries.'],
     ['p', 'Android and Google Play are trademarks of Google LLC.'],
@@ -663,7 +663,7 @@ test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2), fo
   assert.doesNotMatch(main[1], /trial/, 'the app\'s "free week", never "free trial"');
   assert.doesNotMatch(main[1], /This page describes it before launch/, 'the old first paragraph is gone');
   assert.match(terms, /<footer class="footer">\n  <p>Parakeet is on the App Store\.<\/p>/, 'the footer\'s launch-day line (SITE-16 §2)');
-  assert.ok(textOf(privacy).includes('An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over.'), 'the same four sentences as Privacy\'s (SITE-23)');
+  assert.ok(textOf(privacy).includes('An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also write to you about the test and add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over.'), 'the same four sentences as Privacy\'s (SITE-23)');
 });
 
 test('support.html: word for word (the address, seven questions and their answers, for an iPhone and for Android, SITE-23), the one link to Apple, the questions at 20/700', () => {
