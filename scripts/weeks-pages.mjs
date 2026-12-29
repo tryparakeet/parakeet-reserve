@@ -51,7 +51,8 @@ const ofOneGroup = (among) => ({
 
 /**
  * Each week's words: its title, its sentence, which dinners were looked through, and what the pick kept apart among them, two
- * dinners at most on the same one.
+ * dinners at most on the same one. And `tall`, for a week that has one (docs/SITE-29): the tall picture its page's head names
+ * after the wide one, with what stands on it. It's parakeet-app's own file, and its name ends with the first eight of its SHA-256.
  */
 const WEEKS = {
   'seven-dinners': {
@@ -78,6 +79,10 @@ const WEEKS = {
     sentence: ({ people }) => `One has fish. Each has its own short list, for ${people} people.`,
     lookedThrough: () => 'dinners with no meat',
     among: 'rice or pasta',
+    tall: {   // its docs/pins/lent-1-the-fridays.png
+      file: 'share-lent-tall-58705e9e.png',
+      alt: 'Dinners with no meat for the Fridays of Lent. Ash Wednesday to Good Friday. Each dinner has its own short grocery list. Four drawings: a fish with lemon, quesadillas, beans on rice and a bowl of soup. Free to print at tryparakeet.app/weeks/lent.',
+    },
   },
   'dinner-tonight': ofOneGroup('meat, rice or pasta'),
   'potatoes-usa': ofOneGroup('meat'),
@@ -317,6 +322,7 @@ function weekOf(picked, data) {
     pictured: words.pictured ?? words.title(facts),
     sentence: words.sentence(facts),
     opens: words.opens?.(facts),
+    tall: words.tall,
     counted: counted(picked, words, facts),
   };
 }
@@ -352,6 +358,7 @@ export function weeksPages(data, pieces) {
       description: [week.sentence, week.opens, NO_SIGN_UP].filter(Boolean).join(' '),
       hidden: week.hidden,
       picture: pictures[week.address],
+      tall: week.tall,
       items: week.dinners ?? week.nights,
       script: '/weeks.js',
       body: lines([

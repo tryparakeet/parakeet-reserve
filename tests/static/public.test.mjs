@@ -55,13 +55,12 @@ const EULA_LINK = '<a href="https://www.apple.com/legal/internet-services/itunes
 const REVENUECAT_LINK = '<a href="https://www.revenuecat.com/dpa">its data processing terms</a>';
 
 // The site's own address (SITE-14): what search engines read names the pages by their full URLs on
-// https://tryparakeet.app, in each page's head (the canonical, og:url, og:image and twitter:image (SITE-15), and
-// the home's JSON-LD), in sitemap.xml and on robots.txt's Sitemap line. Nothing loads from them: in a page only
-// those places may hold one,
-// so a script, stylesheet or picture at the full address still fails. The home's JSON-LD also names its
-// vocabulary, schema.org, once.
+// https://tryparakeet.app, in each page's head (the canonical, og:url, og:image and twitter:image (SITE-15),
+// Lent's pin:media (SITE-29), and the home's JSON-LD), in sitemap.xml and on robots.txt's Sitemap line. Nothing
+// loads from them: in a page only those places may hold one, so a script, stylesheet or picture at the full
+// address still fails. The home's JSON-LD also names its vocabulary, schema.org, once.
 const OWN_URL = /https:\/\/tryparakeet\.app\/[^"\s<]*/g;
-const OWN_URL_TAGS = /<link rel="canonical" href="https:\/\/tryparakeet\.app\/[^"]*">|<meta property="og:url" content="https:\/\/tryparakeet\.app\/[^"]*">|<meta (?:property="og:image"|name="twitter:image") content="https:\/\/tryparakeet\.app\/media\/share-[a-z0-9-]+\.png">/g;
+const OWN_URL_TAGS = /<link rel="canonical" href="https:\/\/tryparakeet\.app\/[^"]*">|<meta property="og:url" content="https:\/\/tryparakeet\.app\/[^"]*">|<meta (?:property="(?:og:image|pin:media)"|name="twitter:image") content="https:\/\/tryparakeet\.app\/media\/share-[a-z0-9-]+\.png">/g;
 // The free weeks (SITE-24): /weeks and each week under it, with the pages their dinners' names open.
 const DATA = JSON.parse(readFileSync(join(ROOT, 'data', 'weeks.json'), 'utf8'));
 const WEEKS = new Map([['weeks.html', []], ...DATA.pages
