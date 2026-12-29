@@ -210,13 +210,19 @@ const weekBody = (week) => lines([
 ]);
 
 /**
+ * A dinner's name as its spot on the page, for a link to open: /weeks/lent#spinach-quesadillas (docs/SITE-29). Never its date: a
+ * link somebody has still opens the dinner in another year's Lent.
+ */
+const spot = (name) => name.toLowerCase().match(/[a-z0-9]+/g).join('-');
+
+/**
  * A list for each date, as short as they are: in the app's order, with no section over two or three foods. The dates stand in two
  * halves, one down each side of the paper, so a short list leaves no gap beside a long one. A screen takes no notice of the halves.
  */
 function nightsBody({ nights }) {
   const dates = nights.map((night) => night.date);
   const tile = (night) => lines([
-    '    <section class="week-tile">',
+    `    <section class="week-tile" id="${spot(night.name)}">`,
     `      <h2><time datetime="${night.date}">${dayWords(night.date, dates)}</time></h2>`,
     `      <div class="week-rows"><div>${dinner(night).replace(/\n {8}/g, '\n        ')}</div></div>`,
     `      <h3 class="label week-groceries">${toBuy(night.groceries)}</h3>`,
