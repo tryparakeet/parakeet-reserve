@@ -4,7 +4,8 @@
 // review; the free weeks' and About's own titles and descriptions, each week's list of names and links, and its two
 // groups' pages kept out of search (SITE-24); the sitemap's URLs, one per page that search may show; robots.txt's two
 // Disallow lines and its Sitemap line; and the link-preview picture on every page at 1200 x 630: the file Umyt said yes to
-// (SITE-15), and on /weeks and each week its own (SITE-25), whose words are weeks-pages.test.mjs's.
+// (SITE-15), and on /weeks and each week its own (SITE-25), whose words are weeks-pages.test.mjs's; and on Lent's page alone a
+// second one after it, tall (SITE-29).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,6 +25,9 @@ const SHARE_FILE = join(PUBLIC, 'media', 'share-1200x630.png');
 const SHARE_URL = `${ORIGIN}/media/share-1200x630.png`;
 const SHARE_ALT = 'Parakeet. What’s for dinner this week?';
 const SHARE_SHA256 = 'd252cd64ae5a39a6c94ed1355bc3c38a20920665ece5356fd47c92bf856dbe9c';
+// Lent's tall one: parakeet-app's docs/pins/lent-1-the-fridays.png, byte for byte, and what stands on it.
+const TALL_SHA256 = '58705e9ebb1c03a94d590ee5f8ca78a547a338a67f646cd7bd7f747c20a9cc74';
+const TALL_ALT = 'Dinners with no meat for the Fridays of Lent. Ash Wednesday to Good Friday. Each dinner has its own short grocery list. Four drawings: a fish with lemon, quesadillas, beans on rice and a bowl of soup. Free to print at tryparakeet.app/weeks/lent.';
 const DESCRIPTION = 'Pick your store and your budget. Parakeet plans dinners that share ingredients, with one grocery list and the total added up before you shop.';
 
 // The two groups' weeks, out of search, so out of the sitemap too, until each group has seen its own (SITE-24 §1).
@@ -53,6 +57,13 @@ const headOf = (html) => {
 };
 const all = (re, s) => [...s.matchAll(re)];
 const metaProperty = (head, p) => all(new RegExp(`<meta property="${p}" content="([^"]*)">`, 'g'), head).map((m) => m[1]);
+/** The pictures a link to the page can show, in their order: each og:image with what the lines under it say of it, each once. */
+const picturesOf = (head) => all(/<meta property="og:image(?::([a-z_]+))?" content="([^"]*)">/g, head).reduce((list, [line, what, content]) => {
+  if (!what) return [...list, { url: content }];
+  assert.ok(list.length > 0 && !(what in list.at(-1)), `${line} stands once, under its picture`);
+  list.at(-1)[what] = decode(content);
+  return list;
+}, []);
 const metaName = (head, n) => all(new RegExp(`<meta name="${n}" content="([^"]*)">`, 'g'), head).map((m) => m[1]);
 /** A PNG's width and height: the 8-byte signature, then IHDR first, with both big-endian (PNG spec §11.2.2). */
 function pngSize(name) {
@@ -61,6 +72,9 @@ function pngSize(name) {
   assert.equal(buf.toString('latin1', 12, 16), 'IHDR', `${name}: IHDR first`);
   return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
 }
+/** The SHA-256 of a picture of ours, by its address. */
+const sha256 = (url) => createHash('sha256').update(readFileSync(join(PUBLIC, new URL(url).pathname))).digest('hex');
+const TO_BRING_ONE = 'run node scripts/make-pictures.mjs, and copy a tall one from parakeet-app';
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 for (const { file, canonical } of PAGES) {
@@ -85,20 +99,22 @@ for (const { file, canonical } of PAGES) {
     assert.deepEqual(metaProperty(head, 'og:title').map(decode), [title], 'og:title is the page\'s title');
     assert.deepEqual(metaProperty(head, 'og:url'), [canonical], 'og:url is the canonical');
     assert.deepEqual(metaName(head, 'twitter:card'), ['summary_large_image'], 'the large card, with the picture (SITE-15)');
-    const pictures = metaProperty(head, 'og:image');
-    assert.equal(pictures.length, 1, 'one picture');
+    const pictures = picturesOf(head);
+    assert.deepEqual(pictures.map(({ width, height }) => `${width} x ${height}`), file === 'weeks/lent.html' ? ['1200 x 630', '1000 x 1500'] : ['1200 x 630'], 'one picture, and on Lent\'s page a tall one after it');
+    const [wide, tall] = pictures;
     const own = new RegExp(`^${ORIGIN}/media/share-${basename(file, '.html')}-[0-9a-f]{8}\\.png$`);
-    if (file.startsWith('weeks')) assert.match(pictures[0], own, 'og:image is the free week\'s own picture, absolute on the site');
-    else assert.equal(pictures[0], SHARE_URL, 'og:image is the site\'s picture, absolute on the site');
-    assert.deepEqual(metaProperty(head, 'og:image:width'), ['1200']);
-    assert.deepEqual(metaProperty(head, 'og:image:height'), ['630']);
-    const alts = metaProperty(head, 'og:image:alt').map(decode);
-    if (file.startsWith('weeks')) assert.ok(alts.length === 1 && alts[0].startsWith('Parakeet. ') && alts[0] !== SHARE_ALT, 'its own words');
-    else assert.deepEqual(alts, [SHARE_ALT]);
-    assert.deepEqual(metaName(head, 'twitter:image'), pictures, 'twitter:image is the same picture');
-    const { pathname } = new URL(pictures[0]);
-    assert.ok(existsSync(join(PUBLIC, pathname)), `public${pathname}: run node scripts/make-pictures.mjs`);
-    assert.deepEqual(pngSize(pathname), [1200, 630]);
+    if (file.startsWith('weeks')) assert.match(wide.url, own, 'og:image is the free week\'s own picture, absolute on the site');
+    else assert.equal(wide.url, SHARE_URL, 'og:image is the site\'s picture, absolute on the site');
+    if (file.startsWith('weeks')) assert.ok(wide.alt.startsWith('Parakeet. ') && wide.alt !== SHARE_ALT, 'its own words');
+    else assert.equal(wide.alt, SHARE_ALT);
+    assert.deepEqual(metaName(head, 'twitter:image'), [wide.url], 'twitter:image is the wide picture');
+    assert.deepEqual(metaProperty(head, 'pin:media'), tall ? [tall.url] : [], 'pin:media is the tall one');
+    for (const { url, width, height } of pictures) {
+      const { pathname } = new URL(url);
+      assert.ok(existsSync(join(PUBLIC, pathname)), `public${pathname}: ${TO_BRING_ONE}`);
+      assert.deepEqual(pngSize(pathname), [Number(width), Number(height)], 'the picture is the size its lines say');
+    }
+    if (tall) assert.equal(tall.url, `${ORIGIN}/media/share-${basename(file, '.html')}-tall-${sha256(tall.url).slice(0, 8)}.png`, 'the tall one\'s name ends with the mark of its content');
   });
 }
 
@@ -274,8 +290,14 @@ test('the site\'s link-preview picture is the file Umyt said yes to, byte for by
   assert.equal(hash, SHARE_SHA256, 'parakeet-app\'s docs/site-15/parakeet-share-1200x630.png, byte for byte');
 });
 
+test('Lent\'s tall picture is parakeet-app\'s own file, byte for byte, and its words say what stands on it', () => {
+  const [, tall] = picturesOf(headOf(read('weeks/lent.html')));
+  assert.equal(sha256(tall.url), TALL_SHA256);
+  assert.equal(tall.alt, TALL_ALT);
+});
+
 test('no link-preview picture is left that no page names', () => {
-  const named = PAGES.map(({ file }) => metaProperty(headOf(read(file)), 'og:image')[0].split('/').pop());
+  const named = PAGES.flatMap(({ file }) => picturesOf(headOf(read(file)))).map(({ url }) => url.split('/').pop());
   const there = readdirSync(join(PUBLIC, 'media')).filter((name) => name.startsWith('share-'));
-  assert.deepEqual(there.sort(), [...new Set(named)].sort(), 'run node scripts/make-pictures.mjs');
+  assert.deepEqual(there.sort(), [...new Set(named)].sort(), TO_BRING_ONE);
 });

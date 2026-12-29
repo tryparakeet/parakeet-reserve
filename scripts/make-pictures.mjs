@@ -1,6 +1,7 @@
 // Draws the picture each link to the free weeks shows (weeks-pictures.mjs), into public/media, and takes away the ones no page
 // names any more. Run it after make-pages.mjs, whenever a title, a list or the look in weeks-pictures.mjs changes: a static test
 // fails until it's done. It leaves alone the ones that are there, so after a change to this file or to Outfit, delete them first.
+// But not a week's tall one (`tall` in weeks-pages.mjs): it isn't drawn here, it's parakeet-app's own file.
 //
 //   node scripts/make-pictures.mjs
 //
@@ -12,14 +13,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { piecesOf } from './page-frame.mjs';
-import { weeksPictures } from './weeks-pages.mjs';
+import { weeksPages, weeksPictures } from './weeks-pages.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MEDIA = path.join(ROOT, 'public', 'media');
 const read = (...name) => readFileSync(path.join(ROOT, ...name));
 
 const data = JSON.parse(read('data', 'weeks.json'));
-const pictures = Object.values(weeksPictures(data, piecesOf(read('public', 'index.html').toString())));
+const pieces = piecesOf(read('public', 'index.html').toString());
+const pictures = Object.values(weeksPictures(data, pieces));
 const letters = [500, 600, 700].map((weight) => {
   const font = read('node_modules', '@fontsource', 'outfit', 'files', `outfit-latin-${weight}-normal.woff2`).toString('base64');
   return `@font-face { font-family: Outfit; font-weight: ${weight}; src: url(data:font/woff2;base64,${font}); }`;
@@ -45,7 +47,7 @@ for (const { file, drawing } of pictures.filter((picture) => !existsSync(path.jo
 }
 await browser.close();
 
-const named = new Set(pictures.map((picture) => picture.file));
+const named = new Set(Object.values(weeksPages(data, pieces)).join('\n').match(/share-[a-z0-9-]+\.png/g));
 for (const file of readdirSync(MEDIA).filter((name) => /^share-[a-z-]+-[0-9a-f]{8}\.png$/.test(name) && !named.has(name))) {
   rmSync(path.join(MEDIA, file));
   console.log(`public/media/${file} is gone`);

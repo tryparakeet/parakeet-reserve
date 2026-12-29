@@ -11,6 +11,7 @@
 //   can't share copies the same words;
 // - with the script off each page is whole, less Print and "Send this list", which show only where they work;
 // - inside TikTok, Instagram, Facebook and Pinterest one line stands in those two buttons' place and says how to print;
+// - a link to one of Lent's dinners opens the page there, its date whole in the window, and its visit counts under its source;
 // - each week prints on one sheet of US Letter, an iPhone's too: the list in two halves with its boxes, the dinners' names and
 //   the page's address;
 // - the code on that sheet, on paper only, opens the same week, as a reader that isn't ours reads it back from the page;
@@ -325,6 +326,45 @@ for (const [name, userAgent] of [
         await page.emulateMedia({ media: 'print' });
         await expect(line, `${path}: not on a sheet the app's own menu prints`).toBeHidden();
         await page.emulateMedia({ media: null });
+      }
+    });
+  });
+}
+
+// ——— A link to one of Lent's dinners (docs/SITE-29) ———
+
+for (const [name, use] of [
+  ['an iPhone at 393x852', { viewport: { width: 393, height: 852 }, ...IPHONE }],
+  ['inside Pinterest at 393x852', { viewport: { width: 393, height: 852 }, userAgent: PINTEREST_UAS.ios }],
+  ['a computer at 1280x800', { viewport: { width: 1280, height: 800 }, ...MAC }],
+]) {
+  test.describe(name, () => {
+    test.use(use);
+
+    test('a link to one of Lent\'s dinners opens the page there: its date whole in the window with nothing over it, and the visit under the link\'s source', async ({ page, harness }) => {
+      /** The dinner's tile at the top of the window, and its date whole in it. */
+      const opened = async (spot) => {
+        const at = await page.locator(`[id="${spot}"] time`).evaluate((el) => {
+          const { top, right, bottom, left } = el.getBoundingClientRect();
+          return {
+            whole: top >= 0 && left >= 0 && bottom <= innerHeight && right <= innerWidth,
+            clear: [[left + 1, top + 2], [right - 1, bottom - 2]].every(([x, y]) => document.elementFromPoint(x, y) === el),
+            tile: el.closest('.week-tile').getBoundingClientRect().top,
+          };
+        });
+        expect(at, spot).toEqual({ whole: true, clear: true, tile: expect.closeTo(16, 0) });
+      };
+      await page.goto('/weeks/lent?utm_source=pinterest&utm_campaign=lent#split-pea-and-kale-soup');
+      await expect(page.locator('#split-pea-and-kale-soup time')).toHaveText(/^Good Friday, /);
+      await opened('split-pea-and-kale-soup');
+      const [visit] = await waitForRows(harness.blobs, { event: 'pageview' });
+      expect([visit.utm_source, visit.utm_campaign]).toEqual(['pinterest', 'lent']);
+      const spots = await page.locator('.week-nights .week-tile').evaluateAll((tiles) => tiles.map((tile) => tile.id));
+      expect(spots).toHaveLength(8);
+      for (const spot of spots) {
+        await page.goto('about:blank');
+        await page.goto(`/weeks/lent#${spot}`);
+        await opened(spot);
       }
     });
   });

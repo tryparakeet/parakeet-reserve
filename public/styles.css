@@ -1535,8 +1535,10 @@ div.week-foods { margin-top: 12px; }
 }
 
 /* A dinner of Lent has a tile of its own: its date, its short list with no sections, and what you may have in a line.
-   The dates' two halves are for the paper alone. */
+   The dates' two halves are for the paper alone. A link may open one (/weeks/lent#spinach-quesadillas): it lands 16 px under
+   the window's top, since the header doesn't stay on these pages. */
 .week-side { display: contents; }
+.week-nights .week-tile { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 16px); }
 .week-nights .label { margin-top: 20px; }
 
 .week-nights .week-have {
