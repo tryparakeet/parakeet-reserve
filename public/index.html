@@ -155,17 +155,129 @@
     </div>
   </div>
 
-  <section class="tile-left" aria-label="What’s left" data-reveal="rise">
-    <h2 class="left-title">If half a bag of spinach is left over, it shows the day it’s good until.</h2>
-    <p class="left-more">When you get home, the list says what to put in the freezer. Swipe a food away when it’s gone.</p>
-    <div class="phone" role="img" aria-label="Parakeet on an iPhone: what’s left in your kitchen.">
-      <div class="phone-screen">
-        <img class="shot on" src="/media/screen-kitchen-v1-420.webp" srcset="/media/screen-kitchen-v1-420.webp 420w, /media/screen-kitchen-v1-640.webp 640w" sizes="(min-width: 900px) 248px, 145px" width="420" height="911" alt="" loading="lazy" decoding="async">
+  <!-- Down to the stores, made by scripts/make-pages.mjs from data/more-questions.json: never typed here (README.md). -->
+  <div class="pair">
+    <section class="case" aria-labelledby="left-over" data-reveal>
+      <h2 class="case-title" id="left-over">If half a bag of spinach is left over, it shows the day it’s good until.</h2>
+      <p class="case-does">Before you shop, mark the rice or pasta you already have, and it stays off your list. We pick dinners that share ingredients, so one bunch of parsley can go into two. At home, the list says what to freeze.</p>
+      <p class="case-cannot">Food can go bad before its good-until day, so check it. The app can’t see your fridge, and it doesn’t plan next week around what’s left yet.</p>
+      <div class="kitchen" role="img" aria-label="My Kitchen in the app, with what’s left: ground beef, good until tomorrow; about half a bag of spinach, good until Tuesday; and mushrooms, good until Wednesday.">
+        <div aria-hidden="true">
+          <p class="kitchen-head"><b>My Kitchen</b> <span>Good until</span></p>
+          <p class="kitchen-row"><b>Ground beef</b> <span>About a quarter of the 1 lb roll</span> <em class="soon">Tomorrow</em></p>
+          <p class="kitchen-row"><b>Spinach</b> <span>About half the 10 oz bag</span> <em>Tuesday</em></p>
+          <p class="kitchen-row"><b>Mushrooms</b> <span>About three quarters of the 8 oz package</span> <em>Wednesday</em></p>
+        </div>
       </div>
-      <img class="bezel" src="/media/iphone-bezel-v1.webp" width="224" height="457" alt="" loading="lazy" decoding="async">
+    </section>
+    <section class="case case-milk" aria-labelledby="no-milk" data-reveal>
+      <h2 class="case-title" id="no-milk">What if somebody at home can’t have milk?</h2>
+      <p class="case-does">Pick dairy, and dinners with milk, butter or cheese are left out. You can also pick eggs, gluten, peanuts, tree nuts, soy, sesame, shellfish and fish. If a label we’ve read says “may contain milk,” dinners with that food are left out too.</p>
+      <p class="case-cannot">But brands differ, labels change, and we haven’t read them all. So read every label, every time. What you pick stays on your phone.</p>
+      <div class="hand" role="img" aria-label="A drawing of a hand that holds a pack to read its label. The label says: Ingredients. Wheat flour, water, sugar, butter, yeast, milk powder, salt. Contains wheat and milk.">
+        <svg viewBox="0 0 520 480" fill="none" stroke="#0E1B26" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path stroke="none" fill="#FFFFFF" d="M296 150 C306 122 336 112 358 128 C378 143 390 172 397 204 C405 240 405 276 412 306 C417 326 424 342 434 358 L392 384 L326 288 L296 250 Z"/>
+        <path d="M296 150 C306 122 336 112 358 128 C378 143 390 172 397 204 C405 240 405 276 412 306 C417 326 424 342 434 358"/>
+        <g transform="rotate(-6 190 220)">
+        <path d="M68 66 L96 46 V436 L68 412 Z" fill="#4FA8E8"/>
+        <path d="M96 46 H304 a8 8 0 0 1 8 8 V428 a8 8 0 0 1 -8 8 H96 Z" fill="#FFFFFF"/>
+        <g fill="#0E1B26" stroke="none">
+        <text x="120" y="92" font-size="20" font-weight="700" letter-spacing="-.2">Ingredients</text>
+        <text font-size="17"><tspan x="120" y="121">Wheat flour, water,</tspan><tspan x="120" y="145">sugar, butter, yeast,</tspan><tspan x="120" y="169">milk powder, salt.</tspan></text>
+        <text font-size="17" font-weight="700"><tspan x="120" y="208">Contains wheat</tspan><tspan x="120" y="232">and milk.</tspan></text>
+        </g>
+        </g>
+        <path stroke="none" fill="#FFFFFF" d="M362 214 C358 234 342 243 324 238 C304 232 284 222 262 217 C240 212 224 221 223 237 C222 252 235 260 250 266 C272 275 294 291 310 312 C326 334 338 366 353 408 L418 356 L384 240 Z"/>
+        <path d="M362 214 C358 234 342 243 324 238 C304 232 284 222 262 217 C240 212 224 221 223 237 C222 252 235 260 250 266 C272 275 294 291 310 312 C326 334 338 366 353 408"/>
+        <path d="M250 222.5 C239 220 230.5 226 230 236 C229.5 245 237 250 247 252.5 C254 246 256 230 250 222.5 Z" fill="#E3F1FC" stroke-width="2"/>
+        <path d="M344 414 C338 405 340 398 348 393 L432 341 C440 336 448 338 453 346 L640 640 H484 Z" fill="#4FA8E8"/>
+        <path d="M360.8 441.1 L470.3 373.3"/>
+        </svg>
+      </div>
+    </section>
+  </div>
+  <details class="ask" data-reveal>
+    <summary class="ask-row" id="more-questions"><span class="faq-q">More questions, and what we can’t know</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
+    <div class="ask-in">
+      <h2 class="vh">Questions about wasted food and food allergies</h2>
+      <div class="ask-groups">
+        <section class="faq ask-group" aria-labelledby="wasted-food">
+          <h3 class="ask-name" id="wasted-food">Wasted food</h3>
+          <div class="faq-list">
+            <details>
+              <summary><span class="faq-q">What happens to the other half of a bunch of parsley?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
+              <p>It can go into another dinner. We pick dinners that share ingredients, and in most weeks at least one pack goes into two dinners or more.</p>
+            </details>
+            <details>
+              <summary><span class="faq-q">Why is food left at all?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
+              <p>Your list counts whole packs, the way the store sells them. A dinner may need half a bag.</p>
+            </details>
+            <details>
+              <summary><span class="faq-q">What do I do with what’s left?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
+              <p>When you get home, the list says what to put in the freezer and which night to take it out. My Kitchen in the app shows the fresh food your dinners didn’t use, with the day each one is good until.</p>
+            </details>
+            <details>
+              <summary><span class="faq-q">How does it know the good-until day?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
+              <p>The days come from FoodKeeper, a food storage guide from USDA, and we use the shorter end of its range. Food can still go bad sooner, so check it before you cook.</p>
+            </details>
+            <details>
+              <summary><span class="faq-q">Does it know what’s in my fridge?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
+              <p>No. It goes by what you check off on your list and the dinners you mark cooked.</p>
+              <p>You can mark the pantry, dairy and frozen food you already have, and it stays off your list. Fresh fruit, vegetables and meat can’t be marked, so they stay on your list even if you have some. Look in your fridge before you shop, and skip what you have.</p>
+              <p>And the app doesn’t plan next week around what’s left yet.</p>
+            </details>
+            <details>
+              <summary><span class="faq-q">What if I cook for one?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
+              <p>More will be left, because the packs stay the same size.</p>
+            </details>
+            <details>
+              <summary><span class="faq-q">How much food will I save?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
+              <p>We don’t know. We haven’t measured it, so we don’t give a number.</p>
+            </details>
+          </div>
+        </section>
+        <section class="faq ask-group" aria-labelledby="food-allergies">
+          <h3 class="ask-name" id="food-allergies" tabindex="-1"><span id="food-allergies-open" tabindex="-1">Food allergies</span></h3>
+          <div class="faq-list">
+            <details>
+              <summary><span class="faq-q">Which allergies can I pick?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
+              <p>Dairy, eggs, gluten, peanuts, tree nuts, soy, sesame, shellfish and fish. Dinners with the ones you pick are left out. What you pick stays on your phone.</p>
+            </details>
+            <details>
+              <summary><span class="faq-q">What does each choice cover?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
+              <p>Gluten is wheat, barley, rye and regular oats. If you need gluten-free food, look for those words on the pack. Check rice, beans and spices too. Your list doesn’t remind you of that yet. Soy doesn’t count refined soybean oil, so vegetable oil stays in. Tree nuts doesn’t count coconut. Shellfish counts clams and oyster sauce too.</p>
+            </details>
+            <details>
+              <summary><span class="faq-q">What about “may contain”?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
+              <p>If a label we’ve read says “may contain milk,” dinners with that food are left out too.</p>
+            </details>
+            <details>
+              <summary><span class="faq-q">How do you know what’s in a food?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
+              <p>We read ingredient lists, more than 1,200 so far. If one store’s label names an allergen, we count it for that food at every store. One store’s hamburger buns list milk, so they count as dairy at every store. We read each recipe’s steps too, so bread on the side counts.</p>
+            </details>
+            <details>
+              <summary><span class="faq-q">Who reads the labels?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
+              <p>We use AI for the reading, and we check it step by step. It reads each ingredient list from the first word to the last, and we keep the label’s exact words and the day.</p>
+              <p>In December, it read every list we had a second time, without seeing its first result. Then a separate check looked for all nine allergens in each one. When a picture isn’t clear, a person looks at the pack itself.</p>
+              <p>Something can still be missed, so the label on your pack always comes first.</p>
+            </details>
+            <details>
+              <summary><span class="faq-q">What can’t you know?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
+              <p>For Kroger, Target, Aldi, Albertsons and Sprouts, our ingredient lists come from USDA’s public records of the stores’ brands, not from the stores’ own pages. None of those records shows a “may contain” warning for an allergen. So if you shop at one of these five, a pack can carry a warning we haven’t seen.</p>
+              <p>At the other stores we read the store’s page, and a page can leave out a warning that’s on the pack.</p>
+              <p>At every store, your brand may differ from the one we read, and labels change. No law makes a company print a “may contain” warning, so a label without one doesn’t tell us there are no traces.</p>
+              <p>We know nothing about what touches what in your kitchen. An allergy outside these nine can’t be left out.</p>
+            </details>
+            <details>
+              <summary><span class="faq-q">So I can stop reading labels?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
+              <p>No. Read the label on everything you buy, every time, even if you bought it before. Read each recipe before you cook. When we find something new on a label, it comes with the next update of the app.</p>
+            </details>
+          </div>
+        </section>
+      </div>
+      <p class="ask-end">Parakeet plans dinners. It isn’t medical advice. USDA and the stores don’t endorse Parakeet. It’s made by Umytjan Baynazarov. Questions go to <a href="mailto:support.parakeet@gmail.com">support.parakeet@gmail.com</a>. This part last changed on <span data-stand-in>January 11, 2027</span>, and the newest labels we’ve read are from <span data-stand-in>December 2026</span>.</p>
     </div>
-    <p class="left-tick">Mark what’s already in your kitchen, and it stays off your lists.</p>
-  </section>
+  </details>
 
   <div class="stores" data-reveal>
     <h2 class="label">Stores</h2>
@@ -206,11 +318,7 @@
       </details>
       <details>
         <summary><span class="faq-q">Can it skip foods I don’t eat?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
-        <p>Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and we leave out the dinners that don’t fit. Brands may differ, so still read the labels. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer.</p>
-      </details>
-      <details>
-        <summary><span class="faq-q">Does it help with leftovers?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>
-        <p>Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home.</p>
+        <p>Yes. Pick your diet and the foods you skip, like pork, mushrooms or cilantro, and we leave out the dinners that don’t fit. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer. Is it an allergy? Read the part on <a href="#food-allergies">food allergies</a>.</p>
       </details>
       <details>
         <summary><span class="faq-q">Can it remind me?</span><svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg></summary>

@@ -10,16 +10,16 @@
 //   price; the stores; Prices and Recipes; the footer, every question closed; the sheet from "Android" (the
 //   email with an address typed, 12, and the done line, 13; SITE-16 closed the plan step, 11), the dialog
 //   in the middle on a computer; and the questions with 'How do I cancel?' open (§6.10), 14.
-//   SITE-06 adds, from 15: What's left, as A2-393, A2-375 and A2-1440/1024 draw it (at 375 x 667 also a
-//   scroll further, A2-375-more); at 375 x 667 the swap sentence 68 px further on (S-375-more; the story's
+//   SITE-31 adds 15, the pair of cards (on a phone the second one too, 16), and 22, what the card under it opens.
+//   SITE-06 adds, from 17: at 375 x 667 the swap sentence 68 px further on (S-375-more; the story's
 //   line 3 shot is S-393, S-375, S-1440 and S-1024); the questions with the boards' question open
 //   (Q-393 'Does it fit my family?', Q-375 'Do I need an account?', Q-1440 'Can it skip foods I don't
-//   eat?', Q-1024 'Does it help with leftovers?'); and the support line under the questions, every one
+//   eat?', and at 1024 'Can it remind me?'); and the support line under the questions, every one
 //   closed (Q-end-393, with the line DESIGN.md §4 adds). SITE-10 adds 20: Prices and Recipes with the Recipes
 //   from tile under them, framed together (at 375 x 667, where they don't fit, also the tile alone, 21).
 // - An Android phone in Chrome at 412 x 915 and 360 x 800: the page at rest (the band has crossed), the
 //   email step with an address typed, the done line, and its questions with 'Is it on Android?' open; and
-//   from SITE-06 its questions (seven from SITE-16) with 'Can it remind me?' open (Q-412), and the support
+//   from SITE-06 its questions with 'Can it remind me?' open (Q-412), and the support
 //   line under them.
 // - SITE-16, the launch-day site: an iPhone at 375 x 667, 393 x 852 and 430 x 932 (the page at rest with the
 //   badge in the bar; the sheet's email step from "Android"; the questions open, the price and cancelling,
@@ -164,14 +164,14 @@ async function part(page, selector) {
 
 // The questions with one open, as its board draws them, in the middle of the room; then it closes again.
 async function faq(page, shot, name, question) {
-  const row = page.locator('.faq details').filter({ has: page.locator('.faq-q', { hasText: question }) });
+  const row = page.locator('#faq details').filter({ has: page.locator('.faq-q', { hasText: question }) });
   await row.locator('summary').click();
   await expect(row).toHaveAttribute('open', '');
-  await expect(page.locator('.faq details[open]')).toHaveCount(1);
-  await part(page, '.faq');
+  await expect(page.locator('#faq details[open]')).toHaveCount(1);
+  await part(page, '#faq');
   await shot(name);
   await row.locator('summary').click();
-  await expect(page.locator('.faq details[open]')).toHaveCount(0);
+  await expect(page.locator('#faq details[open]')).toHaveCount(0);
 }
 
 // The sheet from `button` ("Android"): the email step with an address typed, and the done line.
@@ -199,19 +199,13 @@ const SIZES = [
   { width: 393, height: 852, use: {}, question: 'Does it fit my family?' },
   { width: 375, height: 667, use: {}, question: 'Do I need an account?', more: true },
   { width: 1440, height: 900, use: MAC, computer: true, question: 'Can it skip foods I don’t eat?' },
-  { width: 1024, height: 768, use: MAC, computer: true, question: 'Does it help with leftovers?' }
+  { width: 1024, height: 768, use: MAC, computer: true, question: 'Can it remind me?' }
 ];
 
-// SITE-06's parts: What's left (a scroll further too, at 375 x 667), the swap sentence a little further on
-// at 375 x 667, the questions with the board's question open, and the support line under them.
+// SITE-06's parts: the swap sentence a little further on at 375 x 667, the questions with the board's question open, and
+// the support line under them.
 async function site06(page, shot, size) {
-  await part(page, '.tile-left');
-  await shot('15-whats-left');
   if (size.more) {
-    await scrollTo(page, (await page.evaluate(() => window.scrollY)) + 300);
-    await imagesReady(page);
-    await settleMotion(page);
-    await shot('16-whats-left-more');
     await storyLine(page, 2);
     await scrollTo(page, (await page.evaluate(() => window.scrollY)) + 68);
     await page.waitForFunction(() => document.querySelectorAll('.story-line')[2].classList.contains('on'));
@@ -223,11 +217,29 @@ async function site06(page, shot, size) {
   await shot('19-support-line');
 }
 
+// SITE-31's: the pair of cards (one under the other on a phone, side by side on a computer), the card under it with what it
+// opens, and the same with the answers on food allergies open, as somebody who comes through /allergies sees it.
+async function site31(page, shot, size) {
+  await part(page, size.computer ? '.pair' : '.case');
+  await shot('15-pair');
+  if (!size.computer) {
+    await part(page, '.case-milk');
+    await shot('16-pair-more');
+  }
+  await part(page, '.ask');
+  await page.locator('.ask-row').click();
+  await expect(page.locator('.ask')).toHaveAttribute('open', '');
+  await settleMotion(page);
+  await shot('22-more-questions');
+  await page.locator('.ask-row').click();
+  await expect(page.locator('details[open]')).toHaveCount(0);
+}
+
 for (const size of SIZES) {
   test.describe(`shots at ${size.width}x${size.height}`, () => {
     test.use({ viewport: { width: size.width, height: size.height }, ...size.use });
 
-    test('the first screen, the headline, the story\'s four lines, the price, the stores, Prices and Recipes, the footer, the sheet\'s three steps, the questions', async ({ page }) => {
+    test('the first screen, the headline, the story\'s four lines, the price, the pair and what opens under it, the stores, Prices and Recipes, the footer, the sheet\'s three steps, the questions', async ({ page }) => {
       test.setTimeout(60_000);
       const shot = shooter(page, `${size.width}x${size.height}`);
       await load(page);
@@ -243,6 +255,7 @@ for (const size of SIZES) {
       }
       await part(page, '.tile-yours');
       await shot('07-price');
+      await site31(page, shot, size);
       // on a phone the stores are their own tile under the price; on a computer, the first screen's tile
       await part(page, size.computer ? '.first-stores' : '.stores');
       await shot('08-stores');
@@ -315,11 +328,11 @@ for (const win of [{ width: 412, height: 915 }, { width: 360, height: 800 }]) {
 // tile with the badge. An Android phone's page (412 x 915) is the Android shots' above.
 async function questionsOpen(page, shot, name, questions) {
   for (const q of questions) {
-    const row = page.locator('.faq details').filter({ has: page.locator('.faq-q', { hasText: q }) });
+    const row = page.locator('#faq details').filter({ has: page.locator('.faq-q', { hasText: q }) });
     await row.locator('summary').click();
     await expect(row).toHaveAttribute('open', '');
   }
-  await page.locator('.faq details[open]').first().evaluate((el) => {
+  await page.locator('#faq details[open]').first().evaluate((el) => {
     // the first open question near the window's top, clear of the header
     const top = el.getBoundingClientRect().top + window.scrollY - 96;
     window.scrollTo(0, top);
@@ -327,8 +340,8 @@ async function questionsOpen(page, shot, name, questions) {
   await imagesReady(page);
   await settleMotion(page);
   await shot(name);
-  for (const q of questions) await page.locator('.faq details').filter({ has: page.locator('.faq-q', { hasText: q }) }).locator('summary').click();
-  await expect(page.locator('.faq details[open]')).toHaveCount(0);
+  for (const q of questions) await page.locator('#faq details').filter({ has: page.locator('.faq-q', { hasText: q }) }).locator('summary').click();
+  await expect(page.locator('#faq details[open]')).toHaveCount(0);
 }
 
 for (const size of [

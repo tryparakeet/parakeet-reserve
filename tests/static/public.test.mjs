@@ -294,7 +294,7 @@ test('index.html pictures: no clip; the bird and the wordmark inline (currentCol
   assert.match(index, /<header class="top">\s*<img class="logo-icon" [^>]*>\s*<svg class="logo-word" role="img" aria-label="Parakeet" focusable="false"><use href="#pk-word"\/><\/svg>\s*<a class="top-link" href="#faq">FAQ<\/a>\s*<button class="alt top-alt for-reserve" type="button" data-tap="android">Android<\/button>\s*<a class="top-btn for-reserve" href="https:\/\/apps\.apple\.com\/us\/app\/id6837571317" data-tap="app_store">Get it for iPhone<\/a>\s*<button class="top-btn for-android" type="button" data-tap="android">Email me when it’s on Android<\/button>\s*<\/header>/, 'the header: the icon beside the wordmark, named Parakeet, then the computer\'s FAQ, Android and its small "Get it for iPhone", no badge (Android\'s button on Android)');
   assert.match(index, /<div class="giant" aria-hidden="true">\s*<svg class="giant-bird" focusable="false"><use href="#pk-mark"\/><\/svg>\s*<svg class="giant-word" focusable="false"><use href="#pk-word"\/><\/svg>\s*<\/div>/, 'the footer: the bird beside the giant wordmark, aria-hidden');
   const all = index.match(/<img\b[^>]*>/gi) || [];
-  assert.equal(all.length, 16, 'the icon, four bezels, the phones\' nine screens and Apple\'s badge twice');
+  assert.equal(all.length, 14, 'the icon, three bezels, the phones\' eight screens and Apple\'s badge twice');
   assert.deepEqual(all.filter((i) => i.includes('download-on-the-app-store')), [BADGE_IMG, BADGE_IMG], 'Apple\'s badge, its own file at the root, named as Apple names it, sized only through its height (styles.css), loaded at once');
   const imgs = all.filter((i) => !i.includes('download-on-the-app-store'));
   for (const img of imgs) {
@@ -307,7 +307,7 @@ test('index.html pictures: no clip; the bird and the wordmark inline (currentCol
   assert.match(imgs[0], /^<img class="logo-icon" src="\/media\/icon-v1-30\.webp" srcset="[^"]*\/media\/icon-v1-90\.webp 90w[^"]*" sizes="[^"]+" width="30" height="30"/, 'the icon: one srcset for its three sizes at 1x to 3x');
   const screens = imgs.filter((i) => /class="shot/.test(i));
   const name = (i) => /\/media\/screen-([a-z]+)-/.exec(i)[1];
-  assert.deepEqual(screens.map(name), ['week', 'list', 'total', 'nights', 'budget', 'week', 'list', 'yours', 'kitchen'], 'the first screen\'s three, the story\'s four, the price\'s one, What\'s left\'s one');
+  assert.deepEqual(screens.map(name), ['week', 'list', 'total', 'nights', 'budget', 'week', 'list', 'yours'], 'the first screen\'s three, the story\'s four, the price\'s one');
   for (const i of screens) {
     const set = /\ssrcset="([^"]+)"/.exec(i);
     assert.ok(set && /-420\.webp 420w, \/media\/[a-z0-9-]+-640\.webp 640w$/.test(set[1]), `${i}: srcset at 420 and 640 wide`);
@@ -318,10 +318,10 @@ test('index.html pictures: no clip; the bird and the wordmark inline (currentCol
     assert.match(i, new RegExp(`class="shot answer-${n + 1}"`), `${i}: changes with the answer line`);
     assert.doesNotMatch(i, /loading=/, `${i}: the first screen's screens load at once`);
   });
-  for (const i of screens.slice(3)) assert.match(i, /\sloading="lazy"/, `${i}: the story's, the price's and What's left's screens load lazily`);
+  for (const i of screens.slice(3)) assert.match(i, /\sloading="lazy"/, `${i}: the story's and the price's screens load lazily`);
   assert.equal(count(/<div class="phone" role="img" aria-label="Parakeet on an iPhone\.">/g, index), 2, 'the first screen\'s phone and the story\'s');
   assert.equal(count(/<div class="phone" role="img" aria-label="Parakeet on an iPhone: a price you typed\.">/g, index), 1);
-  assert.equal(count(/<div class="phone" role="img" aria-label="Parakeet on an iPhone: what’s left in your kitchen\.">/g, index), 1, 'What\'s left\'s phone (A2-393)');
+  assert.equal(count(/class="phone"/g, index), 3, 'no other phone: what\'s left over is in live text since SITE-31');
   assert.doesNotMatch(index, /plan-price|id="price"/, 'the plan step\'s price, the seen event\'s target, went with it');
 });
 
@@ -380,9 +380,9 @@ test('index.html copy, verbatim', () => {
     'Pick how many nights.', 'Set your budget.', 'We plan the dinners.', 'You get the grocery list.',
     'Don’t want one? Swap it for another dinner, and see your new total.',
     'Type the price of an item, and your list remembers it for that store.',
-    'If half a bag of spinach is left over, it shows the day it’s good until.',
-    'When you get home, the list says what to put in the freezer. Swipe a food away when it’s gone.',
-    'Mark what’s already in your kitchen, and it stays off your lists.',
+    'If half a bag of spinach is left over, it shows the day it’s good until.',   // the rest of this part: more-questions.test.mjs
+    'What if somebody at home can’t have milk?',
+    'More questions, and what we can’t know',
     'Stores Walmart Kroger Target Aldi H-E-B Sprouts Whole Foods Trader Joe’s Meijer Wegmans Hy-Vee Albertsons',
     'Prices',
     'We use the regular price for the whole pack you’d actually buy. At some stores we read a few prices and estimate the rest. Your total at the register may come out a little different.',
@@ -408,7 +408,9 @@ test('index.html copy, verbatim', () => {
   for (const gone of ['Reserve', 'reserve', 'in development', 'at launch', 'when we launch', 'coming soon', 'Which plan do you want?', 'Hold my spot', 'Send my invite', 'reserved for', 'Your spot is saved', 'Nothing will be charged today', 'We don’t charge anything today', 'When does Parakeet launch?', 'Do you charge anything today?', 'What does it cost after that?', 'one email, on launch day', '14 days free']) {
     assert.ok(!text.includes(gone), `index.html no longer says: ${gone}`);
   }
-  for (const gone of ['5 dinners that fit your budget.', 'FREE WEEKS', 'Totals are estimates', 'cooked by a real person first', 'Some will come from food creators, and some will be tested recipes from the USDA.', "You're on the list.", 'Done', 'More soon', 'Real people will cook every recipe', 'Cheese quesadillas', 'Chicken wraps', '$58.12', 'food groups and home cooks']) {
+  for (const gone of ['5 dinners that fit your budget.', 'FREE WEEKS', 'Totals are estimates', 'cooked by a real person first', 'Some will come from food creators, and some will be tested recipes from the USDA.', "You're on the list.", 'Done', 'More soon', 'Real people will cook every recipe', 'Cheese quesadillas', 'Chicken wraps', '$58.12', 'food groups and home cooks',
+    // the part that SITE-31 put its own in place of
+    'Swipe a food away', 'Mark what’s already in your kitchen', 'Does it help with leftovers?', 'your diet, your allergies and the foods you skip']) {
     assert.ok(!text.includes(gone), `index.html no longer says: ${gone}`);
   }
   assert.match(index, /<h1>What’s for dinner this week\?<\/h1>/);
@@ -436,8 +438,8 @@ test('index.html copy, verbatim', () => {
   // SITE-06: 'We plan the dinners.' alone has the swap sentence under it (S-393, S-1440)
   assert.match(index, /<div class="story-step story-step-sub"><p class="story-line">We plan the dinners\.<\/p><p class="story-sub">Don’t want one\? Swap it for another dinner, and see your new total\.<\/p><\/div>/, 'the swap sentence, under its line in its step');
   assert.equal(count(/class="story-sub"/g, index), 1, 'one sentence under a story line');
-  // SITE-06: What's left, a white tile with a phone, right after the price and before the stores (A2-393, A2-1440)
-  assert.match(index, /<div class="tile-yours" data-reveal="rise">[\s\S]*?<\/div>\s*<\/div>\s*<section class="tile-left" aria-label="What’s left" data-reveal="rise">\s*<h2 class="left-title">If half a bag of spinach is left over, it shows the day it’s good until\.<\/h2>\s*<p class="left-more">When you get home, the list says what to put in the freezer\. Swipe a food away when it’s gone\.<\/p>\s*<div class="phone" role="img" aria-label="Parakeet on an iPhone: what’s left in your kitchen\.">[\s\S]*?<\/div>\s*<p class="left-tick">Mark what’s already in your kitchen, and it stays off your lists\.<\/p>\s*<\/section>\s*<div class="stores" data-reveal>/, 'What\'s left: the headline, the grey sentence, the phone, then the tick line; after the price, before the stores');
+  // SITE-31: the pair of cards and the card under it, right after the price and before the stores
+  assert.match(index, /<div class="tile-yours" data-reveal="rise">[\s\S]*?<\/div>\s*<\/div>\s*<!--[^>]*-->\s*<div class="pair">\s*<section class="case" [\s\S]*?<\/section>\s*<section class="case case-milk" [\s\S]*?<\/section>\s*<\/div>\s*<details class="ask" data-reveal>[\s\S]*?<\/section>\s*<\/div>\s*<p class="ask-end">[\s\S]*?<\/p>\s*<\/div>\s*<\/details>\s*<div class="stores" data-reveal>/, 'the pair, then the card that opens the questions');
   // SITE-06: under the questions' tile, the support line, its link to the support page
   assert.match(index, /<\/section>\s*<p class="faq-more">Didn’t find your answer\? Visit our <a href="\/support">support page<\/a>\.<\/p>\s*<\/main>/, 'the support line, under the questions and before the footer');
   assert.match(index, /<p class="android-line for-android">Parakeet is iPhone only for now\. We plan to bring it to Android\. Leave your email and you’ll get 2 free weeks when it’s there\.<\/p>/, 'Android\'s line, under the answer line, with its two free weeks (SITE-16 §2b)');
@@ -456,8 +458,8 @@ test('index.html copy, verbatim', () => {
   assert.match(index, /<a href="\/terms">Terms<\/a>/);
   assert.match(index, /<a href="\/support">Support<\/a>/);
   pageFooter(index, 'index');
-  assert.equal(count(/\sdata-reveal\b/g, index), 9, 'the headline, the story\'s tile, the price, What\'s left, the stores, Prices and Recipes, Recipes from, the questions and the footer rise in once');
-  assert.equal(count(/\sdata-reveal="rise"/g, index), 3, 'the three tiles with a phone only rise, with no fade');
+  assert.equal(count(/\sdata-reveal\b/g, index), 11, 'the headline, the story\'s tile, the price, the pair\'s two cards, the card under them, the stores, Prices and Recipes, Recipes from, the questions and the footer rise in once');
+  assert.equal(count(/\sdata-reveal="rise"/g, index), 2, 'the two tiles with a phone only rise, with no fade');
   assert.doesNotMatch(/<p class="faq-more"[^>]*>/.exec(index)[0], /data-reveal/, 'the support line doesn\'t move: nothing new moves in the questions');
   assert.equal(count(/\bRestline\b/g, index) + count(/\brestline\b/g, index), 0);
 });
@@ -1028,7 +1030,7 @@ test('styles.css and app.js: only transform and opacity move (SITE-04 §6.3, DES
   assert.doesNotMatch(app, /\.style\.(?:webkit)?(?:transition|animation)\b|setProperty\(\s*['"](?:-webkit-)?(?:transition|animation)/i, 'app.js sets no transition or animation inline');
 });
 
-// The questions above the footer (SITE-04 §6.10, eleven since SITE-06 §3; DESIGN.md §4, §6 and §8): Umyt's words, word for word, the
+// The questions above the footer (SITE-04 §6.10, eight since SITE-31; DESIGN.md §4, §6 and §8): Umyt's words, word for word, the
 // iPhone's and Android's split by for-reserve and for-android, the browser's own details and summary with
 // nothing that moves, and the computer header's FAQ link, which jumps at once and isn't counted.
 // The questions from launch day (SITE-16 §2, §2b): "When does Parakeet launch?" and "Do you charge anything
@@ -1038,18 +1040,19 @@ const FAQ_IPHONE = [
   ['What does it cost?', 'Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. You need one of the two to use the app. Billing is through Apple.'],
   ['How do I cancel?', 'Cancel in your iPhone’s Settings, at least a day before your free week ends. The app reminds you 2 days before, if you turn on its reminders.'],
   ['Does it fit my family?', 'You pick your budget, how many people and which nights. You can keep every dinner kid-friendly, and make some nights vegetarian.'],
-  ['Can it skip foods I don’t eat?', 'Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and we leave out the dinners that don’t fit. Brands may differ, so still read the labels. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer.'],
-  ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home.'],
+  ['Can it skip foods I don’t eat?', 'Yes. Pick your diet and the foods you skip, like pork, mushrooms or cilantro, and we leave out the dinners that don’t fit. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer. Is it an allergy? Read the part on food allergies.'],
   ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners.'],
   ['Do I need an account?', 'No. There’s nothing to sign up for. Your notes, your lists and the prices you type stay on your phone.'],
   ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Android” and we’ll tell you when it’s there, with 2 free weeks.'],
   ['What do you do with my email?', 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never share or sell it, and we delete it 90 days after it’s on Android.']
 ];
 const FAQ_ANDROID = {
-  7: 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Email me when it’s on Android” and we’ll tell you when it’s there, with 2 free weeks.'
+  6: 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Email me when it’s on Android” and we’ll tell you when it’s there, with 2 free weeks.'
 };
 const FAQ_RESERVE_ONLY = [0, 1];   // the cost, cancelling: hidden on an Android phone
 const WHOLE = /<span class="whole">([^<]*)<\/span>/g;
+// SITE-31 took the question on leftovers away, and put this link in "Can it skip foods I don't eat?".
+const FAQ_ALLERGIES = 'Read the part on <a href="#food-allergies">food allergies</a>.';
 
 test('Recipes from (SITE-10 §2.3): after Prices and Recipes and before the questions, its label, then the twelve sources in order, each a link to its site in a new tab, with no image and no count, then the line that a name there is no endorsement (SITE-13)', () => {
   const m = /<div class="facts" data-reveal>[\s\S]*?<\/div>\s*<\/div>\s*<div class="sources" data-reveal>([\s\S]*?)<\/div>\s*<section class="faq" id="faq"/.exec(index);
@@ -1081,12 +1084,12 @@ test('index.html: the questions, word for word, between Prices and Recipes and t
 
   const plus = '<svg class="faq-plus" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path class="faq-v" d="M12 5v14"/></svg>';
   const details = [...faq.matchAll(/<details([^>]*)>([\s\S]*?)<\/details>/g)];
-  assert.equal(details.length, 9, 'nine questions (SITE-16 took two away)');
+  assert.equal(details.length, 8, 'eight questions');
   details.forEach(([, attrs, inner], i) => {
     const [question, answer] = FAQ_IPHONE[i];
     assert.equal(attrs, FAQ_RESERVE_ONLY.includes(i) ? ' class="for-reserve"' : '', `${question}: ${FAQ_RESERVE_ONLY.includes(i) ? 'hidden on Android' : 'on every phone'}; it starts closed, and any number can be open (no open, no name)`);
     assert.ok(inner.includes(`<summary><span class="faq-q">${question}</span>${plus}</summary>`), `${question}: the summary holds the question and the plus, hidden from VoiceOver`);
-    const ps = [...inner.replace(WHOLE, '$1').matchAll(/<p( class="[^"]+")?>([^<]*)<\/p>/g)].map((m) => [m[1] || '', m[2]]);
+    const ps = [...inner.replace(WHOLE, '$1').replace(FAQ_ALLERGIES, 'Read the part on food allergies.').matchAll(/<p( class="[^"]+")?>([^<]*)<\/p>/g)].map((m) => [m[1] || '', m[2]]);
     if (i in FAQ_ANDROID) {
       assert.deepEqual(ps, [[' class="for-reserve"', answer], [' class="for-android"', FAQ_ANDROID[i]]], `${question}: the iPhone's answer, then Android's`);
     } else {
@@ -1094,14 +1097,16 @@ test('index.html: the questions, word for word, between Prices and Recipes and t
     }
   });
   assert.deepEqual([...faq.matchAll(WHOLE)].map((m) => m[1]), ['its reminders.', 'nights vegetarian.'], 'the last words that stay together, where the last is a long one');
-  assert.equal(count(/<details\b/g, index), 9, 'no other details on the page');
+  assert.equal(count(/<a\b/g, faq), 1, 'one link in the answers');
+  assert.ok(faq.includes(`${FAQ_ALLERGIES}</p>`), 'it opens the part on food allergies (more-questions.test.mjs)');
+  assert.equal(count(/<details\b/g, index), 8 + 1 + 14, 'no other details on the page but the card under the pair and its fourteen questions (SITE-31)');
   for (const gone of ['When does Parakeet launch?', 'Do you charge anything today?', 'What does it cost after that?']) assert.ok(!faq.includes(gone), `no longer asked: ${gone}`);
 });
 
 test('the questions: nothing moves, and the header\'s FAQ jumps at once and isn\'t counted', () => {
   const cssNoComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [...cssNoComments.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), body: m[2] }));
-  const faqRules = rules.filter((r) => /\.faq|details|summary/.test(r.sel));
+  const faqRules = rules.filter((r) => /\.faq|\.ask|details|summary/.test(r.sel));
   assert.ok(faqRules.length >= 10, 'the questions\' rules');
   for (const r of faqRules) assert.doesNotMatch(r.body, /\b(transition|animation)\b/, `${r.sel}: no transition or animation`);
   assert.doesNotMatch(cssNoComments, /interpolate-size|::details-content/, 'no opening animation');

@@ -651,24 +651,19 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
   margin-top: 24px;
 }
 
-/* What's left (A2-393, A2-375; SITE-06): a white tile, the one phone not on sky. The headline 24/31, the
-   grey sentence 17/24 at ink-70 8 px under it, the phone 160 x 326 16 px under that, then a hairline 16 px
-   below the phone and 14 above the tick line, 17/24 in ink. It rises 14 px once as it comes into view, with
-   no fade (data-reveal="rise"). On a phone it comes before the stores, on a computer before Prices and
-   Recipes (the stores are on the first screen there). */
-.tile-left {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+/* The pair (SITE-31): what somebody with half a bag of spinach asks, and somebody who can't have milk. In each card, what the
+   app does is in ink-70, and under a hairline, in the same size, what it can't do is in ink; then its picture. One under the
+   other on a phone; side by side on a computer, every part of the two level with the other's (below). */
+.case {
   margin: 16px 12px 0;
   padding: 28px var(--gutter) 24px;
   border: 1px solid var(--ink-10);
   border-radius: 28px;
   background: var(--white);
+  overflow-wrap: anywhere;   /* only a word as wide as its card breaks, in the largest letters on the narrowest phones */
 }
 
-.left-title {
-  align-self: stretch;
+.case-title {
   font-size: 24px;
   font-weight: 700;
   line-height: 31px;
@@ -676,8 +671,7 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
   text-wrap: pretty;
 }
 
-.left-more {
-  align-self: stretch;
+.case-does {
   margin-top: 8px;
   font-size: 17px;
   line-height: 24px;
@@ -685,19 +679,103 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
   text-wrap: pretty;
 }
 
-.tile-left .phone {
-  width: min(160px, 100%);
-  margin-top: 16px;
-}
-
-.left-tick {
-  align-self: stretch;
+.case-cannot {
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid var(--ink-10);
   font-size: 17px;
   line-height: 24px;
   text-wrap: pretty;
+}
+
+/* Three rows of My Kitchen, a picture of the app in live text: a cream box, which is no card of its own. A food and its day on
+   one line, what's left of it under them over the whole width. In letters too large for that line the day goes under the food.
+   The nearest day is in ink. */
+.kitchen {
+  margin-top: 24px;
+  padding: 0 16px;
+  border-radius: 20px;
+  background: var(--cream);
+}
+
+.kitchen-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0 10px;
+}
+
+.kitchen-head b {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+}
+
+.kitchen-head span {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-62);
+}
+
+.kitchen-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--ink-10);
+}
+
+.kitchen-row:last-child { padding-bottom: 14px; }
+
+.kitchen-row b {
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 22px;
+}
+
+.kitchen-row span {
+  order: 1;
+  flex: 0 0 100%;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-62);
+}
+
+.kitchen-row em {
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--ink-70);
+}
+
+.kitchen-row .soon { color: var(--ink); }
+
+/* The hand with the pack, on sky-soft: the drawing runs off the card's lower edge, so the card has no line of its own, and its
+   padding is the line's 1 px more to keep its words level with the other card's. The drawing's box goes from edge to edge in
+   one shape at every width, and what's left of the drawing under it is cut. */
+.case-milk {
+  overflow: hidden;
+  padding: 29px calc(var(--gutter) + 1px) 0;
+  border: 0;
+  background: var(--sky-soft);
+}
+
+.hand {
+  aspect-ratio: 369 / 289;
+  margin: 12px calc(-1 * var(--gutter) - 1px) 0;
+  overflow: hidden;
+}
+
+.hand svg {
+  display: block;
+  width: 99.73%;
+  height: auto;
+  margin-left: 3.52%;
 }
 
 /* The stores: twelve chips in our own type on a sky-soft tile, never a logo */
@@ -874,7 +952,8 @@ html.android .faq details.for-reserve + details:not(.for-reserve) { border-top: 
    of the line is long enough for it. So their last two words stay together, but not on a page enlarged to twice its size,
    where the two don't fit on a line. */
 @media (min-width: 320px) {
-  .faq .whole { white-space: nowrap; }
+  .faq .whole,
+  .faq p a { white-space: nowrap; }
 }
 
 /* Under the questions' tile, centred on the cream (DESIGN.md §4; SITE-06 §3): one line in the answers' size
@@ -889,14 +968,19 @@ html.android .faq details.for-reserve + details:not(.for-reserve) { border-top: 
   text-wrap: balance;
 }
 
-.faq-more a {
+.faq-more a,
+.faq p a,
+.ask-end a {
   position: relative;
   font-weight: 600;
   color: var(--ink);
-  white-space: nowrap;
 }
 
-.faq-more a::after {
+.faq-more a { white-space: nowrap; }
+
+.faq-more a::after,
+.faq p a::after,
+.ask-end a::after {
   content: "";
   position: absolute;
   top: 50%;
@@ -905,6 +989,70 @@ html.android .faq details.for-reserve + details:not(.for-reserve) { border-top: 
   height: 44px;
   margin-top: -22px;
 }
+
+/* The card under the pair (SITE-31): one row in the questions' look, and the whole card opens it, at once, as a question does.
+   It stands outside .faq, where a plus turns with any open question around it. What it opens is two cards in the questions'
+   card's look, each with a title in place of the grey label, and the last lines on the cream, level with the cards' words. An
+   address opens it too (app.js), and lands with this card, or the second of the two inside it, 16 px under the top. */
+.ask { margin: 16px 12px 0; }
+
+.ask-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px var(--gutter);
+  border: 1px solid var(--ink-10);
+  border-radius: 28px;
+  background: var(--white);
+  list-style: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  scroll-margin-top: 16px;
+}
+
+.ask-row::-webkit-details-marker { display: none; }
+.ask[open] > .ask-row .faq-v { opacity: 0; }
+
+.ask-in { padding-bottom: 8px; }
+
+.ask-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.faq.ask-group { margin: 0; }
+
+.ask-name {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 31px;
+  letter-spacing: -0.01em;
+}
+
+/* Two addresses lead to a title, one to the h3 and one to the span in it, and each lands with the card's own edge 16 px under
+   the top: the card's line and padding are 25 px of the way. The keyboard and VoiceOver start there, but a title is no control,
+   so it draws no ring. */
+.ask-name,
+.ask-name span { scroll-margin-top: calc(16px + 25px); }
+.ask-name span { display: block; }
+.ask-name:focus,
+.ask-name :focus { outline: none; }
+
+/* A long answer stands in short paragraphs, 8 px apart */
+.ask-group p + p { margin-top: -8px; }
+
+.ask-end {
+  margin: 16px calc(var(--gutter) + 1px) 0;
+  font-size: 17px;
+  line-height: 24px;
+  color: var(--ink-70);
+  text-wrap: pretty;
+}
+
+.ask-end a { overflow-wrap: anywhere; }
 
 /* ---------- The footer: a sky band with rounded top corners (Main) ----------
    The first line, the contact line, the links (15/600, 44 px targets, underlined) and the ©, in ink 13/18;
@@ -1635,16 +1783,13 @@ div.week-foods { margin-top: 12px; }
     --fact-r: clamp(32px, 32px + 4 * var(--k), 36px);
     --fact-fs: clamp(17px, 17px + 2 * var(--k), 19px);
     --fact-lh: clamp(25px, 25px + 2 * var(--k), 27px);
-    /* SITE-06: the swap sentence and What's left's two sentences, 17/25 at 1024 to 20/30 at 1440 */
+    /* SITE-06: the swap sentence, 17/25 at 1024 to 20/30 at 1440 */
     --more-fs: clamp(17px, 17px + 3 * var(--k), 20px);
     --more-lh: clamp(25px, 25px + 5 * var(--k), 30px);
     --more-mt: clamp(16px, 16px + 4 * var(--k), 20px);
     --sub-w: clamp(460px, 460px + 100 * var(--k), 560px);
-    --left-pl: clamp(80px, 80px + 40 * var(--k), 120px);
-    --left-gap: clamp(64px, 64px + 32 * var(--k), 96px);
-    --left-w: clamp(480px, 480px + 140 * var(--k), 620px);
-    --rule-mt: clamp(24px, 24px + 8 * var(--k), 32px);
-    --rule-pb: clamp(20px, 20px + 4 * var(--k), 24px);
+    /* SITE-31: the pair's padding, and that of the cards under it, whose words stand under its own */
+    --case-p: clamp(32px, 32px + 16 * var(--k), 48px);
     --faq-px: clamp(40px, 40px + 16 * var(--k), 56px);
     --faq-pb: clamp(8px, 8px + 4 * var(--k), 12px);
     --faq-row: clamp(64px, 64px + 8 * var(--k), 72px);
@@ -2007,47 +2152,74 @@ div.week-foods { margin-top: 12px; }
     width: var(--yours-phone);
     margin-top: 0;
   }
-  /* What's left (A2-1440, A2-1024): as tall as the price's tile, its phone on the left and the words beside
-     it, both centred in the tile's height; the phone 225 x 460 to 274 x 560, a 64 to 96 gap, the words up
-     to 480 to 620 wide, the headline at the price's size (36/44 to 48/56), the two sentences 17/25 to
-     20/30, the hairline 24 to 32 above and 20 to 24 below. The padding is 0 56 0 80 to 0 72 0 120. */
-  .tile-left {
+  /* The pair: two equal columns, and four rows that both cards share, so the titles, what the app does, what it can't do and
+     the pictures each start level. A browser that doesn't know subgrid gives each card rows of its own. */
+  .pair {
     display: grid;
-    grid-template-columns: var(--yours-phone) minmax(0, var(--left-w));
-    grid-template-rows: 1fr auto auto auto 1fr;
-    grid-template-areas: "phone ." "phone title" "phone more" "phone tick" "phone .";
-    column-gap: var(--left-gap);
-    justify-content: start;
-    height: var(--yours-h);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 16px;
     margin: 16px var(--pad) 0;
-    padding: 0 var(--yours-px) 0 var(--left-pl);
+  }
+
+  .case {
+    display: grid;
+    grid-row: span 4;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-rows: subgrid;
+    margin: 0;
+    padding: var(--case-p);
     border-radius: 36px;
   }
-  .left-title {
-    grid-area: title;
-    font-size: var(--yours-fs);
-    line-height: var(--yours-lh);
-    letter-spacing: -0.025em;
+
+  .case-title {
+    font-size: clamp(28px, 28px + 8 * var(--k), 36px);
+    line-height: clamp(36px, 36px + 8 * var(--k), 44px);
+    letter-spacing: -0.02em;
     text-wrap: balance;
   }
-  .left-more {
-    grid-area: more;
-    margin-top: var(--more-mt);
-    font-size: var(--more-fs);
-    line-height: var(--more-lh);
+
+  .case-does {
+    margin-top: clamp(12px, 12px + 4 * var(--k), 16px);
+    font-size: var(--fact-fs);
+    line-height: var(--fact-lh);
   }
-  .tile-left .phone {
-    grid-area: phone;
-    align-self: center;
-    width: var(--yours-phone);
-    margin-top: 0;
+
+  .case-cannot {
+    margin-top: clamp(16px, 16px + 4 * var(--k), 20px);
+    padding-top: clamp(16px, 16px + 4 * var(--k), 20px);
+    font-size: var(--fact-fs);
+    line-height: var(--fact-lh);
   }
-  .left-tick {
-    grid-area: tick;
-    margin-top: var(--rule-mt);
-    padding-top: var(--rule-pb);
-    font-size: var(--more-fs);
-    line-height: var(--more-lh);
+
+  .kitchen {
+    align-self: end;
+    margin-top: clamp(24px, 24px + 8 * var(--k), 32px);
+    padding: 0 clamp(20px, 20px + 4 * var(--k), 24px);
+    border-radius: 24px;
+  }
+
+  .kitchen-head { padding: 18px 0 12px; }
+  .kitchen-row:last-child { padding-bottom: 20px; }
+
+  .case-milk { padding: calc(var(--case-p) + 1px) calc(var(--case-p) + 1px) 0; }
+
+  /* The drawing is one size here, and its box takes the rest of the card down to its end. Where larger letters make the box
+     taller than the drawing, the drawing stands at the end. */
+  .hand {
+    position: relative;
+    aspect-ratio: auto;
+    min-height: 280px;
+    margin: clamp(12px, 12px + 8 * var(--k), 20px) calc(-1 * var(--case-p) - 1px) 0;
+  }
+
+  .hand svg {
+    position: absolute;
+    top: max(0px, 100% - 376px);
+    left: 50%;
+    width: 408px;
+    margin-left: -184px;
   }
 
   /* Prices and Recipes: two white tiles side by side */
@@ -2141,6 +2313,47 @@ div.week-foods { margin-top: 12px; }
   .faq details p {
     max-width: var(--faq-a-w);
     padding: 0 0 var(--faq-a-pb);
+    font-size: var(--fact-fs);
+    line-height: var(--fact-lh);
+  }
+
+  /* The card under the pair: its two cards in the pair's columns, wasted food under the spinach and food allergies under the
+     milk, their questions a size smaller for half the width. Only the card whose answer opens gets longer. */
+  .ask { margin: 16px var(--pad) 0; }
+
+  .ask-row {
+    scroll-margin-top: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 16px);
+    min-height: clamp(80px, 80px + 16 * var(--k), 96px);
+    padding: 16px var(--case-p);
+    border-radius: var(--fact-r);
+  }
+
+  .ask-in { padding-bottom: 16px; }
+
+  .ask-groups {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .faq.ask-group { padding: var(--fact-pad) var(--case-p) var(--faq-pb); }
+
+  .ask-name {
+    font-size: clamp(24px, 24px + 8 * var(--k), 32px);
+    line-height: clamp(32px, 32px + 8 * var(--k), 40px);
+    letter-spacing: -0.02em;
+  }
+
+  .ask-name,
+  .ask-name span { scroll-margin-top: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 16px + 1px + var(--fact-pad)); }
+
+  .ask-group .faq-q {
+    font-size: clamp(17px, 17px + 3 * var(--k), 20px);
+    line-height: clamp(24px, 24px + 4 * var(--k), 28px);
+  }
+
+  .ask-end {
+    max-width: clamp(720px, 720px + 140 * var(--k), 860px);
+    margin: 24px calc(var(--case-p) + 1px) 0;
     font-size: var(--fact-fs);
     line-height: var(--fact-lh);
   }
