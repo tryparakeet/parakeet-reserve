@@ -105,9 +105,14 @@ test('a code\'s version is that of the batch that brought it first: a copy sent 
   const rows = noteRows(t.blobs);
   assert.equal(rows.length, 4);
   for (const order of [rows, [...rows].reverse()]) {
-    const s = newSummary();
-    for (const row of order) mergeSummary(s, (() => { const one = newSummary(); addRow(one, row); return JSON.parse(JSON.stringify(one)); })());
-    assert.equal(finalizeRead(s, { launchAt: Date.parse(LAUNCH_AT), now: Date.parse(NOW) }).real_people.iphone.installs, 1);
+    const [apart, together] = [newSummary(), newSummary()]; // each row in an hour of its own, and all of them in one
+    for (const row of order) {
+      const one = newSummary();
+      addRow(one, row);
+      mergeSummary(apart, JSON.parse(JSON.stringify(one)));
+      addRow(together, row);
+    }
+    for (const s of [apart, together]) assert.equal(finalizeRead(s, { launchAt: Date.parse(LAUNCH_AT), now: Date.parse(NOW) }).real_people.iphone.installs, 1);
   }
 });
 

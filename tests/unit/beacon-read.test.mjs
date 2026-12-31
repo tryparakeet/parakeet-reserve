@@ -392,6 +392,16 @@ test('a row that cannot be read makes the read partial and nothing of its day is
   assert.equal(again.real_people.iphone.installs, 5);
 });
 
+test('a day whose hours can\'t be listed is an error, never a read that looks whole without it', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  await launchScenario(t);
+  t.blobs.breaks = ({ store, op, prefix }) => store === 'app-events' && op === 'list' && prefix === '2026-11-04/';
+  assert.equal((await readApp(t.handler)).status, 500);
+  t.blobs.breaks = null;
+  const out = await readJson(t.handler);
+  assert.deepEqual([out.partial, out.real_people.iphone.installs], [false, 5]);
+});
+
 test('a read out of time says partial and lists what it left; what it left is not kept; the next read finishes', async () => {
   const fast = createBeaconTest({ env: { LAUNCH_AT } });
   await launchScenario(fast);

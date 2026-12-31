@@ -193,7 +193,8 @@ test('the answer never waits for these counts and never changes with them: a wri
     const { context, waiting } = netlifyContext();
     assert.equal((await send(t.handler, body, { context })).status, status, 'answered while the count is still to come');
     assert.equal(lostValues(blobs).length, 0);
-    while (!held.length) await new Promise((r) => setImmediate(r));
+    for (let i = 0; i < 100 && !held.length; i++) await new Promise((r) => setImmediate(r));
+    assert.equal(held.length, 1, 'the count is on its way');
     held.forEach((go) => go());
     await Promise.all(waiting);
     assert.equal(lostValues(blobs).length, 1);
