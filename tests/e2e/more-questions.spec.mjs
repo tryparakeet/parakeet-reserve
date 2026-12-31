@@ -5,11 +5,17 @@
 //   the side, no text cut or over another, the pair level from 900 wide, and the drawing to the card's very edge with no light
 //   line under it;
 // - no answer ends on one word;
-// - what VoiceOver gets, the keyboard's order, targets of 44 px, and nothing that moves.
+// - the three addresses (#more-questions, #food-allergies and /allergies): what each opens, where it lands, in place at once,
+//   and that the keyboard goes on from there; fresh, tapped, tapped again, and with the script off; and that Back leads to
+//   the link where it stood;
+// - what VoiceOver gets, the keyboard's order, targets of 44 px, and nothing that moves;
+// - that nothing is sent when somebody opens it, and that a visit through /allergies leaves what any visit to the home leaves,
+//   whatever site its link stood on.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { test, expect, ROOT, bbox, frames, sideways } from './fixtures.mjs';
+import { test, expect, ROOT, bbox, frames, hide, rowsOf, settle, sheetSettled, sideways, waitForRows } from './fixtures.mjs';
+import { ALLERGIES_LOCATION } from '../helpers/harness.mjs';
 import { REAL_UAS, COMPUTER_UAS } from '../fixtures/user-agents.mjs';
 
 const WORDS = JSON.parse(readFileSync(join(ROOT, 'data', 'more-questions.json'), 'utf8'));
@@ -442,6 +448,171 @@ for (const w of [
   });
 }
 
+/* ---------- the three addresses ---------- */
+
+const WAYS = [
+  { address: '#more-questions', spot: 'more-questions', wasted: 0, allergies: 0 },
+  { address: '#food-allergies', spot: 'food-allergies', wasted: 0, allergies: 0 },
+  { address: '#food-allergies-open', spot: 'food-allergies-open', wasted: 0, allergies: 7 }
+];
+
+/** What's open, how far the card it landed on is from the top, and where the keyboard is. */
+const landed = (page) => page.evaluate(() => {
+  const ask = document.querySelector('.ask');
+  const [wasted, allergies] = document.querySelectorAll('.ask-group');
+  const spot = document.getElementById(location.hash.slice(1));
+  return {
+    at: location.pathname + location.search + location.hash,
+    open: ask.open, wasted: wasted.querySelectorAll('details[open]').length, allergies: allergies.querySelectorAll('details[open]').length,
+    top: Math.round(spot.closest('.ask-group, .ask-row').getBoundingClientRect().top),
+    focus: document.activeElement.id,
+    inPlace: getComputedStyle(ask).opacity === '1' && getComputedStyle(ask).transform === 'none' && !ask.classList.contains('wait'),
+    moves: ask.getAnimations({ subtree: true }).length
+  };
+});
+
+for (const { name, use, computer } of PHONE_AND_COMPUTER) {
+  const top = computer ? 72 + 16 : 16;
+
+  test.describe(`the addresses, ${name}`, () => {
+    test.use(use);
+
+    for (const { address, spot, wasted, allergies } of WAYS) {
+      const want = (at) => ({ at, open: true, wasted, allergies, top, focus: spot, inPlace: true, moves: 0 });
+
+      test(`${address}, typed fresh and as a link, tapped and tapped again: it opens the right things and lands with the card ${top} from the top, in place at once`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.goto(`/${address}`);
+        expect(await landed(page), 'typed fresh').toEqual(want(`/${address}`));
+        await page.waitForTimeout(700);
+        expect(await landed(page), 'and it stays there').toEqual(want(`/${address}`));
+
+        await page.goto('/');
+        await page.evaluate((href) => {
+          const p = document.createElement('p');
+          p.innerHTML = `<a id="there" href="${href}">There</a>`;
+          document.querySelector('.lede').append(p);
+        }, address);
+        const link = page.locator('#there');
+        await tap(link);
+        await expect.poll(() => landed(page), 'tapped').toEqual(want(`/${address}`));
+
+        // somebody opens and closes things by hand, scrolls away and taps the same link again: the address stays as it is
+        await page.evaluate(() => { document.querySelectorAll('.ask details').forEach((d, i) => { d.open = i % 2 === 0; }); document.querySelector('.ask').open = false; });
+        await tap(link);
+        const again = spot === 'more-questions' ? { ...want(`/${address}`), wasted: 4, allergies: 3 } : want(`/${address}`);
+        await expect.poll(() => landed(page), 'tapped again').toEqual(again);
+      });
+    }
+
+    const closed = { at: '/#food-allergies', open: true, wasted: 0, allergies: 0, top, focus: 'food-allergies', inPlace: true, moves: 0 };
+    const seven = { at: ALLERGIES_LOCATION, open: true, wasted: 0, allergies: 7, top, focus: 'food-allergies-open', inPlace: true, moves: 0 };
+
+    /** Opens "Can it skip foods I don't eat?" and taps the link in its answer. Says where that stood in the window at the tap. */
+    async function followTheLink(page) {
+      const link = page.locator('#faq a');
+      await tap(page.locator('#faq summary', { hasText: WORDS.skip.question }));
+      await expect(link).toHaveText('food allergies');
+      await page.evaluate(() => document.querySelector('#faq a').addEventListener('click', (ev) => { document.body.dataset.at = ev.target.getBoundingClientRect().top; }, { capture: true, once: true }));
+      await tap(link);
+      await expect.poll(() => landed(page)).toEqual(closed);
+      return page.evaluate(() => Number(document.body.dataset.at));
+    }
+
+    test('/allergies: the home at "Food allergies" with its seven answers open and "Wasted food" closed, also when somebody comes back to it', async ({ page }) => {
+      await page.goto('/allergies');
+      expect(await landed(page)).toEqual(seven);
+      await followTheLink(page);
+      await page.goBack();
+      await expect.poll(() => landed(page), 'from the same card with its answers closed').toEqual(seven);
+      await page.goto('/support');
+      await page.goBack();
+      await expect.poll(() => landed(page).then((now) => [now.at, now.open, now.allergies]), 'from another page').toEqual([ALLERGIES_LOCATION, true, 7]);
+    });
+
+    test('the link in our Questions opens the part with every answer closed, and Tab goes on to its first question; Back leads to the link where it stood, and Forward to the card', async ({ page }) => {
+      await page.goto('/');
+      const stood = await followTheLink(page);
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.activeElement.textContent.trim())).toBe(ALLERGIES.questions[0].question);
+
+      const link = page.locator('#faq a');
+      const back = async () => {
+        await page.goBack();
+        await expect.poll(() => link.evaluate((a) => [location.hash, document.activeElement === a, Math.round(a.getBoundingClientRect().top)])).toEqual(['', true, Math.round(stood)]);
+      };
+      await back();
+      await page.goForward();
+      await expect.poll(() => landed(page)).toEqual(closed);
+      await back();
+
+      // the address sheet over the page keeps the keyboard, whatever the page's address does behind it
+      await page.locator('[data-tap="android"]:visible').last().click();
+      await sheetSettled(page);
+      await page.goForward();
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#food-allergies');
+      await frames(page);
+      expect(await page.evaluate(() => document.getElementById('sheet').contains(document.activeElement))).toBe(true);
+    });
+
+    if (computer) test('the header\'s FAQ still leads to the top of our Questions after that link', async ({ page }) => {
+      await page.goto('/#faq');
+      await followTheLink(page);
+      await page.locator('header a[href="#faq"]').click();
+      await expect(page).toHaveURL('/#faq');
+      await page.waitForTimeout(200);   // whatever the page does once its address has changed
+      expect(await page.locator('#faq').evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBe(top);
+    });
+
+    test('a landing on the card\'s own row shows no focus ring until a key is pressed', async ({ page }) => {
+      await page.goto('/#more-questions');
+      const ring = () => page.locator('.ask-row').evaluate((el) => getComputedStyle(el).outlineStyle);
+      expect(await page.evaluate(() => document.activeElement.id)).toBe('more-questions');
+      expect(await ring()).toBe('none');
+      await page.keyboard.press('Shift');
+      expect(await ring(), 'somebody who uses the keyboard sees where they are').toBe('solid');
+      await page.keyboard.press('Enter');
+      await expect(page.locator('.ask')).not.toHaveAttribute('open', '');
+      expect(await ring()).toBe('solid');
+    });
+  });
+
+  test.describe(`the addresses at every width, ${name}`, () => {
+    test.use(use);
+
+    test(`typed fresh, each lands with its card ${top} from the top`, async ({ page }) => {
+      for (const width of computer ? [900, 1024, 1232, 1920] : [320, 375, 430, 768, 899]) {
+        await page.setViewportSize({ width, height: use.viewport.height });
+        for (const { address, spot, wasted, allergies } of WAYS) {
+          await page.goto('about:blank');
+          await page.goto(`/${address}`);
+          expect(await landed(page), `${width} wide`).toEqual({ at: `/${address}`, open: true, wasted, allergies, top, focus: spot, inPlace: true, moves: 0 });
+        }
+      }
+    });
+  });
+
+  test.describe(`the addresses with the script off, ${name}`, () => {
+    test.use({ ...use, javaScriptEnabled: false });
+
+    // Chrome opens the details around what an address names by itself. A browser that doesn't stays at the page's top.
+    test('each one lands on its card all the same, and what\'s closed opens at a tap', async ({ page }) => {
+      for (const address of ['/#more-questions', '/#food-allergies', '/allergies']) {
+        await page.goto(address);
+        const row = page.locator('.ask-row');
+        const spot = address === '/#more-questions' ? row : page.locator('.ask-group').nth(1);
+        await expect.poll(() => bbox(spot).then((r) => Math.round(r.top)), address).toBe(top);
+        if (address === '/#more-questions') await row.click();
+        await expect(page.locator('#food-allergies'), address).toBeVisible();
+        const [first] = ALLERGIES.questions;
+        await tap(page.locator('.ask summary', { hasText: first.question }));
+        await expect(page.getByText(first.answer[0], { exact: true }), address).toBeVisible();
+        await page.goto('about:blank');
+      }
+    });
+  });
+}
+
 /* ---------- VoiceOver, the keyboard, targets and motion ---------- */
 
 for (const { name, use } of PHONE_AND_COMPUTER) {
@@ -533,3 +704,58 @@ for (const { name, use } of PHONE_AND_COMPUTER) {
     });
   });
 }
+
+/* ---------- nobody notes it ---------- */
+
+test.describe('what a visit leaves', () => {
+  test.use({ viewport: { width: 393, height: 852 }, ...IPHONE });
+
+  /** What each visitor left, in the order they came, without what differs between any two visits. */
+  const said = (blobs) => {
+    const rows = rowsOf(blobs).sort((a, b) => (a.received < b.received ? -1 : 1));
+    return [...new Set(rows.map((row) => row.vid))].map((who) => ['pageview', 'leave'].map((event) => {
+      const [{ vid, ts, received, seconds, ...row }, ...more] = rows.filter((one) => one.vid === who && one.event === event);
+      return { ...row, times: 1 + more.length };
+    }));
+  };
+
+  // The site its link stood on, or a newsletter's tags in it, could say who came for this part. What a visit to the home itself
+  // says of both is held in counted.spec.mjs and flow.spec.mjs.
+  const LINKED = { path: '/allergies?utm_source=letter&utm_medium=email&utm_campaign=december&utm_content=top', referer: 'https://another-site.example/' };
+
+  test('opening the card and all of its questions, and landing there, sends nothing; a visit through /allergies leaves what a plain visit leaves, whatever its link says', async ({ page, context, harness }) => {
+    const sent = [];
+    page.on('request', (request) => sent.push(`${request.method()} ${request.url()} ${request.headers().referer ?? ''} ${request.postData() ?? ''}`));
+    const posted = () => sent.filter((request) => request.startsWith('POST '));
+
+    await page.goto('/');
+    await waitForRows(harness.blobs, { event: 'pageview' });
+    await tap(page.locator('.ask-row'));
+    for (const { question } of QUESTIONS) await tap(page.locator('.ask summary', { hasText: question }));
+    await page.evaluate(() => { location.hash = '#food-allergies'; });
+    await expect.poll(() => page.evaluate(() => document.activeElement.id)).toBe('food-allergies');
+    expect((await settle(harness.blobs)).map((row) => row.event), 'the page\'s own row alone').toEqual(['pageview']);
+    expect(posted(), 'and nothing that the counter turns away').toHaveLength(1);
+    await hide(page);
+    await waitForRows(harness.blobs, { event: 'leave' });
+    expect(posted()).toHaveLength(2);
+
+    await context.clearCookies();
+    await page.goto('about:blank');
+    await page.goto(LINKED.path, { referer: LINKED.referer });
+    await expect(page.locator('.ask-group details[open]')).toHaveCount(7);
+    expect(await page.evaluate(() => [document.referrer, new URLSearchParams(location.search).get('utm_source')]), 'the page could have known both').toEqual([LINKED.referer, 'letter']);
+    await waitForRows(harness.blobs, { event: 'pageview' }, { count: 2 });
+    await settle(harness.blobs);
+    await hide(page);
+    await waitForRows(harness.blobs, { event: 'leave' }, { count: 2 });
+    expect(rowsOf(harness.blobs), 'two visits, two rows each').toHaveLength(4);
+    const [plain, through] = said(harness.blobs);
+    expect(through, 'the same two rows, word for word').toEqual(plain);
+    expect(through[0].page).toBe('/');
+
+    expect(`${JSON.stringify(rowsOf(harness.blobs))} ${posted()}`, 'and no row knows a word of it').not.toMatch(/allerg|more-questions|#|another-site/i);
+    expect(sent.filter((request) => /allerg|more-questions/i.test(request)), 'the address itself is asked for, once, and nothing else names it').toEqual([`GET ${harness.url}${LINKED.path} ${LINKED.referer} `]);
+    expect(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie.split('; ').map((one) => one.split('=')[0])])).toEqual([0, 0, ['pk_v']]);
+  });
+});

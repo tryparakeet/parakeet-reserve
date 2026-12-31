@@ -1,6 +1,6 @@
 // netlify.toml, by regex over the file: the publish and functions dirs, Node 22, esbuild, the one forced
 // function rewrite (/admin/app/delete; the other functions have their addresses in their own files), each page's address to
-// its file, the /go and /from rules exactly, a CSP whose every directive is 'self' or 'none' with connect-src 'self', a
+// its file, the /go, /from and /allergies rules exactly, a CSP whose every directive is 'self' or 'none' with connect-src 'self', a
 // Referrer-Policy that is not no-referrer, nosniff, DENY and HSTS.
 
 import { test } from 'node:test';
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
-import { FROM_LOCATION, REWRITTEN } from '../helpers/harness.mjs';
+import { ALLERGIES_LOCATION, FROM_LOCATION, REWRITTEN, uncommented } from '../helpers/harness.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const toml = readFileSync(join(ROOT, 'netlify.toml'), 'utf8');
@@ -18,7 +18,7 @@ function blocks(name) {
   const out = [];
   let current = null;
   for (const raw of toml.split(/\r?\n/)) {
-    const line = raw.replace(/#.*$/, '').trim();
+    const line = uncommented(raw);
     if (!line) continue;
     if (line === `[[${name}]]`) { current = {}; out.push(current); continue; }
     if (/^\[\[/.test(line)) { current = null; continue; }
@@ -81,6 +81,18 @@ test('the /from rule exactly: 302, forced, to the home with the app\'s own tags'
   }]);
   assert.equal(FROM_LOCATION, '/?utm_source=share&utm_medium=app&utm_campaign=sent', 'and the tests\' server sends the same');
   assert.match(toml, /\[\[redirects\]\]\s*\n\s*from = "\/from"\s*\n\s*to = "\/\?utm_source=share&utm_medium=app&utm_campaign=sent"\s*\n\s*status = 302\s*\n\s*force = true\s*(\n|$)/);
+});
+
+// SITE-31: what says which card opens stands after the # alone, which no server is sent. A tag here would count these visits apart.
+test('the /allergies rule exactly: 302, forced, to the home at its card on food allergies, with no tag', () => {
+  assert.deepEqual(redirects.filter((r) => /allerg/i.test(r.from + r.to)), [{
+    from: '/allergies',
+    to: '/#food-allergies-open',
+    status: '302',
+    force: 'true'
+  }]);
+  assert.equal(ALLERGIES_LOCATION, '/#food-allergies-open', 'and the tests\' server sends the same');
+  assert.match(toml, /\[\[redirects\]\]\s*\n\s*from = "\/allergies"\s*\n\s*to = "\/#food-allergies-open"\s*\n\s*status = 302\s*\n\s*force = true\s*(\n|$)/);
 });
 
 test('the CSP on /*: every directive is self or none, connect-src is self, nothing third-party', () => {

@@ -1,12 +1,13 @@
 // The home's pair of cards, the card under it and the fourteen questions that opens (SITE-31): every word on the page against
 // data/more-questions.json, which scripts/more-questions-words.mjs takes out of the paper with the final words, and those
-// against the digest of the ones that were said yes to, the drawing too; the day and the month; the drawing's colours
-// and the words on its label. What the opened page shows is tests/e2e/more-questions.spec.mjs's.
+// against the digest of the ones that were said yes to, the drawing too; the day and the month; the drawing's colours and the words on its label; the spots that the addresses lead to; and that
+// nothing on the page or in the counters notes who opens this part. What the opened page shows is
+// tests/e2e/more-questions.spec.mjs's.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { withMoreQuestions } from '../../scripts/more-questions.mjs';
@@ -17,6 +18,7 @@ const read = (...name) => readFileSync(join(ROOT, ...name), 'utf8');
 
 const index = read('public', 'index.html');
 const css = read('public', 'styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const app = read('public', 'app.js');
 const words = JSON.parse(read('data', 'more-questions.json'));
 const hand = read('data', 'hand.svg');
 const { day, labels, stand_ins: standIns, ...said } = words;
@@ -96,6 +98,44 @@ test('the three rows from My Kitchen: what the line for VoiceOver says of each',
   const at = rows.map(([food, , until]) => new RegExp(`\\b${food}, good until ${until}\\b`, 'i').exec(picture)?.index);
   assert.ok(at.every((place, i) => place > (at[i - 1] ?? 0)), `${picture}: each food with its day, in the rows' order`);
   assert.deepEqual([...part.matchAll(/<em( class="soon")?>([^<]*)<\/em>/g)].map(([, soon, until]) => [until, Boolean(soon)]), [['Tomorrow', true], ['Tuesday', false], ['Wednesday', false]], 'the nearest day stands out');
+});
+
+/* ---------- the addresses ---------- */
+
+const ADDRESSES = ['more-questions', 'food-allergies', 'food-allergies-open'];
+
+test('each address has its spot, once, which can take the focus: the card\'s own row, and the title of "Food allergies"', () => {
+  for (const id of ADDRESSES) assert.equal(index.split(` id="${id}"`).length, 2, `#${id}`);
+  assert.ok(part.includes('<summary class="ask-row" id="more-questions">'));
+  assert.ok(part.includes('<h3 class="ask-name" id="food-allergies" tabindex="-1"><span id="food-allergies-open" tabindex="-1">Food allergies</span></h3>'));
+  assert.ok(app.includes(`\n  var PART = /^#(${ADDRESSES.join('|')})$/;\n`), 'app.js knows the same three');
+  const pages = readdirSync(join(ROOT, 'public'), { recursive: true }).filter((name) => name.endsWith('.html'));
+  const links = pages.flatMap((name) => [...read('public', name).matchAll(/<a\b[^>]*\shref="([^"]*)"/g)].map(([, href]) => href)).filter((href) => /allerg|more-questions/i.test(href));
+  assert.deepEqual(links, ['#food-allergies'], 'one link leads there, in the answer about skipping foods');
+});
+
+// What somebody is allergic to is nobody's business, so there is nothing here to count or to keep: not that the card or a
+// question was opened, and not that a visit came by one of the addresses.
+test('nothing notes who opens this part or who comes to it: not the page, not its script, not the counters', () => {
+  assert.doesNotMatch(part, /data-tap|data-plan|<form|<input|<button|<script|\son[a-z]+=/, 'nothing in it that the script counts');
+
+  const landing = /\n {2}\/\* -+ the addresses that open the card under the pair[\s\S]*?(?=\n {2}\/\* -+ sheet -+ \*\/)/.exec(app)[0];
+  assert.doesNotMatch(landing.replace(/\/\*[\s\S]*?\*\//g, ''), /\b(send|beacon|post|ask|payload|request|xhr|fetch|sendBeacon)\(|XMLHttpRequest|cookie|[sS]torage|indexedDB|history\.|dataset|setAttribute/, 'the landing sends and keeps nothing');
+  // A visit that lands there leaves out the site it came from and its link's tags: a site about allergies, or a newsletter's
+  // own tag, would say who came for this. That's all the rest of the script does with what stands after a #.
+  const rest = app.replace(landing, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const known = /\bPART\b|\bplain\b|\.hash\b|\.href\b|document\.URL|documentURI|hashchange|:target|ask-|more-questions|[aA]llerg/;
+  assert.deepEqual(rest.split('\n').filter((line) => known.test(line)).map((line) => line.trim()), [
+    `var PART = /^#(${ADDRESSES.join('|')})$/;`,
+    'var plain = PART.test(location.hash);',
+    'try { params = plain ? null : new URLSearchParams(location.search); } catch (e) { params = null; }',
+    'ref: plain ? \'\' : refOrigin(doc.referrer),',
+  ]);
+  assert.match(rest, /\n {4}page: location\.pathname\./, 'a row says the page alone');
+
+  for (const name of readdirSync(join(ROOT, 'netlify', 'functions')).filter((file) => /^event/.test(file))) {
+    assert.doesNotMatch(read('netlify', 'functions', name), /allerg|more-questions/i, `${name}: the website's counter knows none of it`);
+  }
 });
 
 test('no markup that lists these questions for search engines', () => {

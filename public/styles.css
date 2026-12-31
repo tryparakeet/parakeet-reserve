@@ -1012,6 +1012,7 @@ html.android .faq details.for-reserve + details:not(.for-reserve) { border-top: 
 }
 
 .ask-row::-webkit-details-marker { display: none; }
+.ask-row.landed:focus { outline: none; }   /* an address landed here, and no key has been pressed since (app.js) */
 .ask[open] > .ask-row .faq-v { opacity: 0; }
 
 .ask-in { padding-bottom: 8px; }

@@ -29,6 +29,14 @@
   status = 302
   force = true
 
+# The home at its card on food allergies, with that card's answers open (SITE-31). What says so stands after the # alone, which
+# no server is sent and the page doesn't note, so a visit through here is a plain visit to the home. It must carry no tag.
+[[redirects]]
+  from = "/allergies"
+  to = "/#food-allergies-open"
+  status = 302
+  force = true
+
 [[redirects]]
   from = "/privacy"
   to = "/privacy.html"

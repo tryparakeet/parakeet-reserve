@@ -1112,7 +1112,10 @@ test('the questions: nothing moves, and the header\'s FAQ jumps at once and isn\
   assert.doesNotMatch(cssNoComments, /interpolate-size|::details-content/, 'no opening animation');
   assert.doesNotMatch(cssNoComments, /(?<![\w-])scroll-behavior/, 'no smooth scrolling: the FAQ link jumps (the sheet\'s overscroll-behavior is another thing)');
   assert.doesNotMatch(app, /scroll-?behavior|behavior:\s*['"]smooth/i, 'app.js scrolls nothing smoothly');
-  assert.doesNotMatch(app, /\bfaq\b|<details|\bdetails\b|summary/i, 'app.js leaves the questions to the browser');
+  // but for the card under the pair: the addresses that lead there open it (SITE-31; more-questions.test.mjs)
+  const ours = /\n {2}\/\* -+ the addresses that open the card under the pair[\s\S]*?(?=\n {2}\/\* -+ sheet -+ \*\/)/;
+  assert.match(app, ours);
+  assert.doesNotMatch(app.replace(ours, ''), /\bfaq\b|<details|\bdetails\b|summary/i, 'app.js leaves the questions to the browser');
 
   const body = (sel) => rules.filter((r) => r.sel === sel).map((r) => r.body).join(';');
   assert.match(body('.faq summary'), /list-style: none;/, 'the summary has no marker');

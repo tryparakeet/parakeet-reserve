@@ -10,8 +10,8 @@
 //   price; the stores; Prices and Recipes; the footer, every question closed; the sheet from "Android" (the
 //   email with an address typed, 12, and the done line, 13; SITE-16 closed the plan step, 11), the dialog
 //   in the middle on a computer; and the questions with 'How do I cancel?' open (§6.10), 14.
-//   SITE-31 adds 15, the pair of cards (on a phone the second one too, 16), and 22, what the card under it opens.
-//   SITE-06 adds, from 17: at 375 x 667 the swap sentence 68 px further on (S-375-more; the story's
+//   SITE-31 adds 15, the pair of cards (on a phone the second one too, 16), 22, what the card under it opens, and 23,
+//   what a visit through /allergies lands on. SITE-06 adds, from 17: at 375 x 667 the swap sentence 68 px further on (S-375-more; the story's
 //   line 3 shot is S-393, S-375, S-1440 and S-1024); the questions with the boards' question open
 //   (Q-393 'Does it fit my family?', Q-375 'Do I need an account?', Q-1440 'Can it skip foods I don't
 //   eat?', and at 1024 'Can it remind me?'); and the support line under the questions, every one
@@ -235,6 +235,12 @@ async function site31(page, shot, size) {
   await expect(page.locator('details[open]')).toHaveCount(0);
 }
 
+async function allergies(page, shot) {
+  await load(page, '/allergies');
+  await expect(page.locator('details[open]')).toHaveCount(1 + 7);
+  await shot('23-food-allergies');
+}
+
 for (const size of SIZES) {
   test.describe(`shots at ${size.width}x${size.height}`, () => {
     test.use({ viewport: { width: size.width, height: size.height }, ...size.use });
@@ -277,6 +283,7 @@ for (const size of SIZES) {
       await shot('10-footer');
 
       await sheetSteps(page, shot, size.computer ? '.first-words .alt[data-tap="android"]' : '.cta .alt[data-tap="android"]');
+      await allergies(page, shot);
     });
   });
 }
