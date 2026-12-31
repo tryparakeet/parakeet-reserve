@@ -12,6 +12,7 @@ import { dirname, join, resolve, relative } from 'node:path';
 import * as mod from '../../netlify/functions/event.mjs';
 import * as beacon from '../../netlify/functions/beacon.mjs';
 import * as beaconDelete from '../../netlify/functions/beacon-delete.mjs';
+import * as beaconOurs from '../../netlify/functions/beacon-ours.mjs';
 import * as beaconPrune from '../../netlify/functions/beacon-prune.mjs';
 import * as eventPrune from '../../netlify/functions/event-prune.mjs';
 
@@ -123,8 +124,8 @@ test('.gitignore keeps node_modules, test output and env files out', () => {
   for (const entry of ['node_modules/', '.netlify/', 'test-results/', 'playwright-report/', '.env']) assert.ok(lines.includes(entry), `.gitignore has ${entry}`);
 });
 
-test('netlify/functions holds the seven functions and the ZIP3 table, nothing else Netlify would deploy as one', () => {
-  assert.deepEqual(readdirSync(join(ROOT, 'netlify', 'functions')).sort(), ['beacon-admin.mjs', 'beacon-delete.mjs', 'beacon-prune.mjs', 'beacon.mjs', 'event-admin.mjs', 'event-prune.mjs', 'event.mjs', 'zip3-states.json']);
+test('netlify/functions holds the eight functions and the ZIP3 table, nothing else Netlify would deploy as one', () => {
+  assert.deepEqual(readdirSync(join(ROOT, 'netlify', 'functions')).sort(), ['beacon-admin.mjs', 'beacon-delete.mjs', 'beacon-ours.mjs', 'beacon-prune.mjs', 'beacon.mjs', 'event-admin.mjs', 'event-prune.mjs', 'event.mjs', 'zip3-states.json']);
 });
 
 // Netlify reads each function's config from its source when it builds. A function with a `path` answers there and nowhere
@@ -134,6 +135,7 @@ test('the functions\' addresses and schedules, and the two limits: 120 requests 
   const want = {
     'beacon-admin.mjs': { path: '/admin/app' },
     'beacon-delete.mjs': undefined,
+    'beacon-ours.mjs': { path: '/admin/app/ours' },
     'beacon-prune.mjs': { schedule: '@daily' },
     'beacon.mjs': { path: '/beacon', rateLimit: limit },
     'event-admin.mjs': { path: '/admin' },
@@ -167,7 +169,7 @@ test('event-admin.mjs and beacon-admin.mjs are the same handlers at the reads\' 
 
 // Netlify's own local server finds a function by its address in capitals too, and nothing says that its limit does.
 test('an address in capitals or with a %-code is none of ours: 404, whatever is sent there', async () => {
-  for (const file of ['event.mjs', 'event-admin.mjs', 'beacon.mjs', 'beacon-admin.mjs']) {
+  for (const file of ['event.mjs', 'event-admin.mjs', 'beacon.mjs', 'beacon-admin.mjs', 'beacon-ours.mjs']) {
     const { default: handler, config } = await import(`../../netlify/functions/${file}`);
     for (const path of [config.path.toUpperCase(), `${config.path.toUpperCase()}/`, config.path.replace('/a', '/A'), config.path.replace(/.$/, (c) => `%${c.charCodeAt(0).toString(16)}`)]) {
       if (path === config.path) continue;
@@ -197,7 +199,7 @@ test('beacon.mjs exports: createHandler, a default handler, prune and the pure f
   assert.ok(!('handler' in beacon), 'no handler export');
 });
 
-test('beacon.mjs: SITE-01\'s limits, the 2 years of BEACON.md §6, and the three stores', () => {
+test('beacon.mjs: SITE-01\'s limits, the 2 years of BEACON.md §6, and its stores', () => {
   assert.equal(beacon.MAX_BODY, 64 * 1024);
   assert.equal(beacon.MAX_NOTES, 200);
   assert.equal(beacon.DAILY_CAP, 2000);
@@ -206,7 +208,14 @@ test('beacon.mjs: SITE-01\'s limits, the 2 years of BEACON.md §6, and the three
   assert.equal(beacon.KEEP_YEARS, 2);
   assert.equal(beacon.CAP_KEEP_DAYS, 2);
   assert.ok(beacon.PRUNE_BUDGET_MS < 30000, 'a scheduled function gets 30 seconds');
-  assert.deepEqual([beacon.EVENTS_STORE, beacon.SUMMARIES_STORE, beacon.CAPS_STORE], ['app-events', 'app-summaries', 'app-caps']);
+  assert.deepEqual([beacon.EVENTS_STORE, beacon.SUMMARIES_STORE, beacon.CAPS_STORE, beacon.OURS_STORE], ['app-events', 'app-summaries', 'app-caps', 'app-ours']);
+});
+
+test('beacon.mjs: January\'s version, from which on a code is noted right, and the day the counts of what was dropped begin', () => {
+  assert.equal(beacon.JANUARY, '1.2.0');
+  assert.equal(beacon.LOST_SINCE, '2027-01-03');
+  assert.deepEqual([...beacon.GROUPS], ['real_people', 'people_with_a_code', 'ours', 'before_launch']);
+  assert.equal(beacon.SUMMARY_VERSION, 5);
 });
 
 // parakeet-app's docs/BEACON.md §3 as of Nov 29 (16573a5; the leftovers notes of ENGINE-15, SITE-05), with see_dish
@@ -337,6 +346,17 @@ test('beacon-delete.mjs: a default handler with no schedule and no path of its o
   ]);
 });
 
+test('beacon-ours.mjs: it reads no request header and nothing of Netlify\'s context, holds no App ID, and logs one line that says nothing', () => {
+  const src = readFileSync(join(ROOT, 'netlify', 'functions', 'beacon-ours.mjs'), 'utf8');
+  assert.equal(typeof beaconOurs.default, 'function');
+  assert.equal(typeof beaconOurs.createHandler, 'function');
+  assert.ok(!('handler' in beaconOurs));
+  assert.doesNotMatch(src, /\.headers\b|\bcontext\b/);
+  assert.doesNotMatch(src, /<script|<img|\bstyle=/i, 'a plain form: no script, image or inline style');
+  assert.doesNotMatch(src, /[0-9a-f]{8}-[0-9a-f]{4}-/i, 'the list is in the site\'s storage, never here');
+  assert.deepEqual([...src.matchAll(/(?:logger|console)\.(?:log|error)\((.*)\);/g)].map((m) => m[1]), ["'beacon-ours: failed'"]);
+});
+
 test('the differential baseline is present and frozen', () => {
   const base = readFileSync(join(ROOT, 'tests', 'previous', 'summary-v6.mjs'), 'utf8');
   assert.match(base, /summary version 6/i);
@@ -345,10 +365,10 @@ test('the differential baseline is present and frozen', () => {
   assert.doesNotMatch(base, /^import\s/m, 'the baseline imports nothing');
 });
 
-test('the receiver before SITE-20 is present and frozen, and nothing live uses it', () => {
-  const base = readFileSync(join(ROOT, 'tests', 'previous', 'beacon-v3.mjs'), 'utf8');
-  assert.match(base, /^\/\/ .*before SITE-20 \(parakeet-reserve main 94f3391, summary version 3\)/);
+test('the receiver before SITE-30 is present and frozen, and nothing live uses it', () => {
+  const base = readFileSync(join(ROOT, 'tests', 'previous', 'beacon-v4.mjs'), 'utf8');
+  assert.match(base, /^\/\/ .*before SITE-30 \(parakeet-reserve main cccb262, summary version 4\)/);
   assert.match(base, /do not edit/i);
-  assert.match(base, /^export const SUMMARY_VERSION = 3;$/m);
+  assert.match(base, /^export const SUMMARY_VERSION = 4;$/m);
   for (const f of walk(join(ROOT, 'netlify'))) assert.ok(!readFileSync(f, 'utf8').includes('previous/'), rel(f));
 });

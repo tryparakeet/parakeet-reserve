@@ -67,6 +67,6 @@ test('at Netlify\'s "too many" the app keeps its notes, and sends them later: ea
 
   const stored = noteRows(t.blobs).filter((r) => r.install === installId('cafe'));
   assert.deepEqual(stored.map(({ name, at, props }) => ({ name, at, props })), all, 'all three, once each, in order, at the times they happened');
-  const { installs, rows, by_name } = (await readJson(t.handler)).before_launch;
+  const { installs, rows, by_name } = (await readJson(t.handler)).before_launch.iphone;
   assert.deepEqual({ installs, rows, by_name }, { installs: 2, rows: 4, by_name: { onboarding_page: 1, open: 3 } });
 });

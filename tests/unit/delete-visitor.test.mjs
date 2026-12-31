@@ -315,7 +315,7 @@ test('the log has counts only: no address, no id, no key, no error\'s words', as
   await erase(d, ANA);
   assert.equal(d.logs.length, 3);
   assert.match(d.logs[0], /^beacon-delete: find \{"failed":\d+,"done":false\}$/);
-  for (const l of d.logs.slice(1)) assert.match(l, /^beacon-delete: \{"rows":\d+,"summaries":\d+,"counters":0,"addresses":\d+,"failed":\d+,"done":(true|false)\}$/);
+  for (const l of d.logs.slice(1)) assert.match(l, /^beacon-delete: \{"rows":\d+,"summaries":\d+,"counters":0,"ours":0,"addresses":\d+,"failed":\d+,"done":(true|false)\}$/);
   for (const l of d.logs) for (const secret of ['ana', ANA, ANA2, ADMIN_KEY, addressKey('ana@example.com')]) assert.ok(!l.toLowerCase().includes(secret), l);
 });
 

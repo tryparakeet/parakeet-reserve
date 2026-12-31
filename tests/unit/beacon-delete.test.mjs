@@ -1,7 +1,7 @@
 // /admin/app/delete through beacon-delete.mjs's createHandler() (parakeet-app's docs/SITE-19-DELETE-ONE-APP-IDS-COUNTS.md):
 // opening it deletes nothing; the key; an id that isn't one; one App ID's rows, facts and counters gone with every other
-// install's numbers the same; a read writing a summary back in the middle; a run cut by its budget, then finished; a
-// store that fails; the count and the days it shows; and a log that holds counts only.
+// install's numbers the same; an App ID on the list of ours, off it too; a read writing a summary back in the middle; a run
+// cut by its budget, then finished; a store that fails; the count and the days it shows; and a log that holds counts only.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,11 +15,14 @@ const NOW = '2026-12-23T18:30:00.000Z';
 const ID = installId('the one');
 const OTHERS = ['b', 'c', 'd'].map(installId);
 const STORES = ['app-events', 'app-summaries', 'app-caps'];
+const OURS = 'app-ours';
 
 const DELETED = (n) => `Deleted: ${n}. If they still have the app, it keeps counting from now on.`;
 const NOTHING = 'Nothing is kept for this App ID.';
+const OFF_THE_LIST = 'It’s off the list of ours.';
 
-const held = (blobs, id = ID) => STORES.filter((s) => [...blobs.stores.get(s) || []].some(([key, text]) => key.includes(id) || text.includes(id)));
+const held = (blobs, id = ID) => [...STORES, OURS].filter((s) => [...blobs.stores.get(s) || []].some(([key, text]) => key.includes(id) || text.includes(id)));
+const mark = (t, id) => t.blobs.getStore({ name: OURS }).setJSON(id, {});
 
 // Every line the function logged is its name and counts: no id, no key, nothing else.
 function onlyCounts(d) {
@@ -145,7 +148,7 @@ for (const summed of [false, true]) {
     const without = await scenario({ the: false });
     const d = deleter(t);
     const before = await readJson(t.handler);
-    assert.equal(before.launch.installs, 4);
+    assert.equal(before.real_people.iphone.installs, 4);
     assert.equal(before.dev.installs, 4);
     if (!summed) t.blobs.stores.get('app-summaries').clear();
     const deletedBefore = t.blobs.log.filter((l) => l.op === 'delete').length;
@@ -166,7 +169,7 @@ for (const summed of [false, true]) {
     assert.deepEqual(Object.keys(t.blobs.dump('app-caps')), counters);
 
     const after = await readJson(t.handler);
-    assert.equal(after.launch.installs, 3);
+    assert.equal(after.real_people.iphone.installs, 3);
     assert.deepEqual(after, await readJson(without.handler), 'the whole read is the one of a store it was never in');
     assert.deepEqual((await find(d, ID)).words, [NOTHING]);
     assert.deepEqual((await erase(d, ID)).words, [NOTHING]);
@@ -359,11 +362,36 @@ test('an hour whose rows one press went through is not gone through again by the
   assert.equal(reads.length, 17 + 16, 'once to delete, and once to sum the hour again from what is left');
 });
 
+test('an App ID on the list of ours comes off it with its counts, and the others\' marks stay; one that is only on the list is found too', async () => {
+  const t = await scenario();
+  await mark(t, ID);
+  await mark(t, OTHERS[1]);
+  const read = await readJson(t.handler);
+  assert.deepEqual([read.real_people.iphone.installs, read.ours.iphone.installs, read.app_ids.that_are_ours], [2, 2, 2]);
+  const d = deleter(t);
+  const found = await find(d, ID);
+  assert.deepEqual(found.words, [ID, `This App ID has ${ITS_NOTES} notes, from Dec 21 to Dec 23, 2026.`, 'It’s on the list of ours too.', 'Delete them? This can’t be undone.']);
+  assert.deepEqual(held(t.blobs), [...STORES, OURS], 'Find takes nothing away');
+  assert.deepEqual((await press(d, found)).words, [DELETED(`${ITS_NOTES} notes`), OFF_THE_LIST]);
+  assert.deepEqual(held(t.blobs), []);
+  assert.deepEqual(Object.keys(t.blobs.dump(OURS)), [OTHERS[1]]);
+  assert.deepEqual((await find(d, ID)).words, [NOTHING]);
+  assert.equal(d.logs.filter((l) => /"ours":1,/.test(l)).length, 1);
+
+  await mark(t, installId('never counted'));
+  const only = await find(d, installId('never counted'));
+  assert.deepEqual(only.words, [installId('never counted'), 'It’s on the list of ours, and nothing is counted for it.', 'Take it off the list?']);
+  assert.deepEqual((await press(d, only)).words, [OFF_THE_LIST]);
+  assert.deepEqual(Object.keys(t.blobs.dump(OURS)), [OTHERS[1]]);
+  onlyCounts(d);
+});
+
 test('a store that fails halfway, whichever call it is: never "Deleted" while something of the id is left; the next press finishes', async () => {
   // how many calls of each kind a whole Delete makes, then one run for each of them failing, and one for all from there
   const kinds = ['get', 'delete', 'list'];
   const run = async (kind, nth, onwards) => {
     const t = await scenario();
+    await mark(t, ID);
     await readJson(t.handler);
     let n = 0;
     let broken = true;
@@ -384,7 +412,7 @@ test('a store that fails halfway, whichever call it is: never "Deleted" while so
     onlyCounts(d);
     broken = false;
     if (page.button) page = await press(d, page);
-    assert.deepEqual(page.words, [DELETED(`${ITS_NOTES} notes`)], `${kind} ${nth}: the next press, the count whole`);
+    assert.deepEqual(page.words, [DELETED(`${ITS_NOTES} notes`), OFF_THE_LIST], `${kind} ${nth}: the next press, the count whole`);
     assert.deepEqual(held(t.blobs), []);
     onlyCounts(d);
     return n;
@@ -449,6 +477,34 @@ test('a press cut once an hour\'s rows are gone, the id alone in that hour: its 
       if (page.button === 'Delete') page = await press(d, page);
       assert.deepEqual(held(t.blobs), [], `${day}, ${anew ? 'opened anew' : 'the next press'}: ${page.words}`);
     }
+  }
+});
+
+test('an hour\'s own summary goes before its rows: a press cut while the day\'s summaries go, then a read, leaves none that a Find opened anew can\'t see', async () => {
+  const day = '2026-12-22';
+  for (const failing of [`${day}/10`, `${day}/18`, `${day}/day`]) {
+    const t = createBeaconTest({ env: { LAUNCH_AT } });
+    await storeOld(t.blobs, { install: ID, build: 'release', version: '1.1.0', received: `${day}T10:00:00.000Z`, notes: [note(...tick, `${day}T10:00:00.000Z`)] });
+    await storeOld(t.blobs, { install: OTHERS[0], build: 'release', version: '1.1.0', received: `${day}T18:00:00.000Z`, notes: [note(...tick, `${day}T18:00:00.000Z`)] });
+    t.clock.set(NOW);
+    await readJson(t.handler);
+    // once its row is gone, one of the day's summaries can't be deleted
+    let gone = false;
+    const getStore = (opts) => {
+      const s = t.blobs.getStore(opts);
+      return { ...s, delete: async (key) => {
+        if (gone && key === failing) throw new Error('cut');
+        await s.delete(key);
+        if (opts.name === 'app-events') gone = true;
+      } };
+    };
+    await erase(deleter(t, { getStore }), ID);
+    assert.ok(gone);
+    await readJson(t.handler); // the day is summed anew, from the hours that still have rows
+    const d = deleter(t);
+    const page = await find(d, ID);
+    if (page.button === 'Delete') await press(d, page);
+    assert.deepEqual(held(t.blobs), [], `${failing}: ${page.words}`);
   }
 });
 
@@ -531,15 +587,15 @@ test('an App ID counted on both kinds of phone, with shares: after Delete it is 
   };
   const t = await made(true);
   const before = await readJson(t.handler);
-  assert.deepEqual([before.launch.installs, before.android.launch.installs], [1, 2], 'its latest note is an Android phone\'s');
-  assert.equal(before.android.launch.shares.list.times, 4);
+  assert.deepEqual([before.real_people.iphone.installs, before.real_people.android.installs], [1, 2], 'its latest note is an Android phone\'s');
+  assert.equal(before.real_people.android.shares.list.times, 4);
   const d = deleter(t);
   assert.equal((await find(d, ID)).words[1], 'This App ID has 16 notes, from Dec 20 to Dec 23, 2026.');
   assert.deepEqual((await erase(d, ID)).words, [DELETED('16 notes')]);
   assert.deepEqual(held(t.blobs), []);
   const after = await readJson(t.handler);
-  assert.deepEqual([after.launch.installs, after.android.launch.installs, after.dev.installs], [1, 1, 0]);
-  assert.deepEqual([after.launch.shares.list.times, after.android.launch.shares.list.times], [0, 0]);
+  assert.deepEqual([after.real_people.iphone.installs, after.real_people.android.installs, after.dev.installs], [1, 1, 0]);
+  assert.deepEqual([after.real_people.iphone.shares.list.times, after.real_people.android.shares.list.times], [0, 0]);
   assert.deepEqual(after, await readJson((await made(false)).handler), 'the whole read is the one of a store it was never in');
   onlyCounts(d);
 });
