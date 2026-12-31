@@ -880,8 +880,8 @@ a.chip {
    semibold beside a 20 px plus in the 1.8 px line of the sheet's X, and the answer under it, 17/24 at
    ink-70, kept 36 px clear of the plus. A question opens at once and its plus becomes a minus at once:
    nothing in the tile has a transition or an animation (DESIGN.md §6), and the tile only rises once, as
-   the other tiles do. An Android phone hides the three questions about reserving and shows its own
-   answers (for-reserve and for-android, above). */
+   the other tiles do. An Android phone hides the two questions about the plans and gives 'Is it on
+   Android?' its Android answer (for-reserve and for-android, above). */
 .faq {
   margin: 16px 12px 0;
   padding: 24px var(--gutter) 8px;
