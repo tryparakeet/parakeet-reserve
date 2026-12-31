@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newSummary, addRow } from '../../netlify/functions/event.mjs';
+import { countAtOnce } from '../helpers/at-once.mjs';
 import { createMemoryBlobs } from '../helpers/memory-blobs.mjs';
 import { createTestHandler, adminGet, HOUR } from '../helpers/http.mjs';
 import { pageview, tap, leave, vid, SMOKE, NO_UTM } from '../helpers/rows.mjs';
@@ -50,8 +51,7 @@ test('/admin counts 50,000 visitors in seconds, with who comes back untagged, th
   assert.ok(seconds < 6, `${seconds.toFixed(1)} s`);
 });
 
-// The read of `hours` hours with `rows` rows each, from a store whose calls take a moment: how many rows, and hours with
-// rows being read, there were at once at most.
+// The read of `hours` hours with `rows` rows each: how much of it was under way at once at most.
 async function atOnce(hours, rows) {
   const memory = createMemoryBlobs();
   for (let h = 0; h < hours; h++) for (let i = 0; i < rows; i++) {
@@ -59,21 +59,7 @@ async function atOnce(hours, rows) {
     const row = pageview(vid(`${h} ${i}`), new Date(at).toISOString(), link(i));
     await memory.getStore({ name: 'events' }).setJSON(`${row.received.slice(0, 10)}/${row.received.slice(11, 13)}/${at}-00000000-pageview`, row);
   }
-  const under = new Map();
-  const most = { rows: 0, hours: 0 };
-  const getStore = (options) => {
-    const store = memory.getStore(options);
-    if (options.name !== 'events') return store;
-    return { ...store, get: async (key, how) => {
-      const hour = key.slice(0, 13);
-      under.set(hour, (under.get(hour) || 0) + 1);
-      most.rows = Math.max(most.rows, [...under.values()].reduce((a, b) => a + b));
-      most.hours = Math.max(most.hours, under.size);
-      await new Promise((r) => setTimeout(r, 1));
-      if (under.get(hour) === 1) under.delete(hour); else under.set(hour, under.get(hour) - 1);
-      return store.get(key, how);
-    } };
-  };
+  const { getStore, most } = countAtOnce(memory, 'events');
   const out = await (await adminGet(createTestHandler({ t0: START + (hours + 24) * HOUR, blobs: { getStore } }).handler)).json();
   assert.deepEqual([out.partial, out.total.blended.uniques], [false, hours * rows]);
   return most;

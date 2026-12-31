@@ -63,6 +63,7 @@
 
 import { getStore as blobStore } from '@netlify/blobs';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { roomFor } from './event.mjs';
 import ZIP3_TABLE from './zip3-states.json' with { type: 'json' };
 
 const MINUTE = 60 * 1000;
@@ -100,6 +101,8 @@ const HOUR_GRACE_MS = 2 * MINUTE;
 export const READ_CONCURRENCY = 32;
 const WRITE_CONCURRENCY = 16;
 const HOUR_CONCURRENCY = 4;
+const DAYS_AT_ONCE = 16; // summed at once: most have a few batches, and a new SUMMARY_VERSION sums every day there is again
+const READS_AT_ONCE = READ_CONCURRENCY * HOUR_CONCURRENCY; // of batches, whatever their days
 const DAY_CONCURRENCY = 32; // a read loads every kept day summary: about 730 at 2 years
 const READ_BUDGET_MS = 8000;
 export const PRUNE_BUDGET_MS = 20000; // a scheduled function gets 30 seconds
@@ -454,7 +457,7 @@ export function createSums({ now, logger }) {
   }
 
   // Each day's summary: a closed day's own when it was kept, else its hours, summed (and kept once the day is closed
-  // and every hour was read).
+  // and every hour was read), as many at once as there is room for their batches.
   async function daySummaries(events, summaries, days, deadline, pending) {
     const out = [];
     const closedDays = days.filter((d) => isClosed(`${d}T00:00:00Z`, DAY));
@@ -463,22 +466,23 @@ export function createSums({ now, logger }) {
     closedDays.forEach((d, i) => {
       if (kept[i] && kept[i].v === SUMMARY_VERSION) { out.push(kept[i]); done.add(d); }
     });
-    for (const day of days) {
-      if (done.has(day)) continue;
-      if (now() > deadline) { pending.push(day); continue; }
-      out.push(await daySummary(events, summaries, day, deadline, pending));
-    }
-    return out;
+    const room = roomFor(READS_AT_ONCE);
+    const { out: summed, error } = await mapLimit(days.filter((d) => !done.has(d)), DAYS_AT_ONCE, async (day) => {
+      if (now() > deadline) { pending.push(day); return null; }
+      return daySummary(events, summaries, day, deadline, pending, room);
+    });
+    if (error) throw error;
+    return [...out, ...summed.filter(Boolean)];
   }
 
-  async function daySummary(events, summaries, day, deadline, pending) {
+  async function daySummary(events, summaries, day, deadline, pending, room) {
     const hours = (await listDirs(events, `${day}/`)).filter((h) => HOUR_RE.test(h)).sort();
     const merged = newSummary(day, '');
     let whole = true;
     const { out: parts } = await mapLimit(hours, HOUR_CONCURRENCY, async (hour) => {
       if (now() > deadline) { pending.push(`${day}/${hour}`); whole = false; return null; }
       try {
-        const s = await hourSummary(events, summaries, day, hour, deadline);
+        const s = await hourSummary(events, summaries, day, hour, deadline, room);
         if (s.skipped) { pending.push(`${day}/${hour}`); whole = false; }
         return s;
       } catch (err) {
@@ -493,7 +497,7 @@ export function createSums({ now, logger }) {
     return merged;
   }
 
-  async function hourSummary(events, summaries, day, hour, deadline) {
+  async function hourSummary(events, summaries, day, hour, deadline, room) {
     const key = `${day}/${hour}`;
     const closed = isClosed(`${day}T${hour}:00:00Z`, HOUR);
     if (closed) {
@@ -501,7 +505,9 @@ export function createSums({ now, logger }) {
       if (kept && kept.v === SUMMARY_VERSION) return kept;
     }
     const keys = await listKeys(events, `${key}/`);
-    const got = await readValues(events, keys, deadline);
+    const reads = Math.min(READ_CONCURRENCY, keys.length);
+    await room.take(reads);
+    const got = await readValues(events, keys, deadline).finally(() => room.give(reads));
     const s = newSummary(day, hour);
     for (const value of got.values) {
       for (const row of rowsOf(value)) addRow(s, row);

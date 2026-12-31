@@ -123,7 +123,7 @@ The walkthrough clip is not on the first screen (hero B), so rows 3–5 and 13 a
 
 - Before the start (any time up to Sat Oct 24, 00:00 CDT): tagged visits are `excluded.prestart`; smoke visits are `excluded.ours`. Either way they never count. Test freely, but open the smoke link anyway, so the cookie that outlives the start is a smoke cookie.
 - The Promote-redirect check (does TikTok's link open the page with the tags?): use a **smoke-tagged** preview link before the start (`?utm_source=own&utm_campaign=smoke&utm_content=promote`), never a paid link.
-- The live tagged check is the **first thing on the morning of day 1**, from a device that opened the smoke link before: open the day's paid link, confirm `total.excluded.ours.pageviews` went up by one while `total.sources.tiktok` did not, and that the raw CSV row carries that day's `utm_content` (`mon26` on a Monday start) (the row is stored with its tags and flag `gate`; the visitor is resolved ours at read, see Where to look), then stop.
+- The live tagged check is the **first thing on the morning of day 1**, from a device that opened the smoke link before: open the day's paid link, confirm `total.sources.tiktok.uniques` did not go up (its `pageviews` did: the raw tallies go by the row's own link), and that the raw CSV row carries that day's `utm_content` (`mon26` on a Monday start) (the row is stored with its tags and flag `gate`; the visitor is resolved ours at read, see Where to look), then stop.
 
 ### The read (the morning after day 7)
 

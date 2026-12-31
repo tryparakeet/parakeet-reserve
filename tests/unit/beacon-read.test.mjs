@@ -8,6 +8,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SUMMARY_VERSION, newSummary, addRow, mergeSummary, finalizeRead } from '../../netlify/functions/beacon.mjs';
 import { createBeaconTest, send, sendOk, readApp, readJson, batch, note, noteRows, storeOld, asOld, installId, ADMIN_KEY } from '../helpers/beacon.mjs';
+import { countAtOnce } from '../helpers/at-once.mjs';
+import { createMemoryBlobs } from '../helpers/memory-blobs.mjs';
 import { MINUTE, HOUR, DAY } from '../helpers/http.mjs';
 
 const LAUNCH_AT = '2026-11-02T00:00:00-06:00'; // Mon Nov 2, 06:00 UTC
@@ -823,6 +825,28 @@ test('the first read after the deploy, with 6,200 rows stored the old way: it ma
 });
 
 // SITE-20 §1: what was shared.
+// The read of `days` days with `hours` hours of `batches` batches each: how much of it was under way at once at most.
+async function atOnce(days, hours, batches) {
+  const memory = createMemoryBlobs();
+  const start = Date.parse(NOW) - (days + 1) * DAY;
+  for (let i = 0; i < days * hours * batches; i++) {
+    const at = start + Math.floor(i / (hours * batches)) * DAY + Math.floor((i % (hours * batches)) / batches) * HOUR + (i % batches);
+    const received = new Date(at).toISOString();
+    await memory.getStore({ name: 'app-events' }).setJSON(`${received.slice(0, 10)}/${received.slice(11, 13)}/${at}-${String(i).padStart(16, '0')}-batch`,
+      { install: installId(`${i % 50}`), build: 'release', version: '1.0.0', phone: 'iphone', received, notes: [note('open', { first: false }, received)] });
+  }
+  const { getStore, most } = countAtOnce(memory, 'app-events');
+  const out = await readJson(createBeaconTest({ t0: NOW, env: { LAUNCH_AT }, blobs: { getStore } }).handler);
+  assert.deepEqual([out.partial, out.real_people.iphone.by_name.open], [false, days * hours * batches]);
+  return most;
+}
+
+test('the days are summed side by side when a new version sums them all again, and big hours four at a time: never more than 128 batches at once', async () => {
+  const [small, big] = [await atOnce(12, 10, 2), await atOnce(3, 5, 300)];
+  assert.ok(small.hours > 20 && small.rows <= 128, JSON.stringify(small));
+  assert.ok(big.hours <= 4 && big.rows > 64 && big.rows <= 128, JSON.stringify(big));
+});
+
 const shared = (what, done) => ['shared', { what, done }];
 
 test('shares: a list\'s and a recipe\'s apart: sheets closed, sent, can\'t tell, and the installs with one that wasn\'t closed without; a copy counts once', async () => {

@@ -1046,8 +1046,9 @@ export async function mapLimit(items, limit, fn) {
   return out;
 }
 
-// Room for so many at once: take(n) waits until n are free, in the order they asked, and give(n) hands them back.
-function roomFor(size) {
+// Room for so many at once: take(n) waits until n are free, in the order they asked, and give(n) hands them back. For
+// beacon.mjs too.
+export function roomFor(size) {
   const line = [];
   let free = size;
   const letIn = () => {

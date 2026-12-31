@@ -54,10 +54,18 @@ const WAYS = {
     await frames(page);
   }
 };
+// What keeps the other ways silent, so that each is held by itself: a real print tells the page by both.
+const ALONE = {
+  'the button': () => { window.print = () => {}; },
+  'the browser\'s own way, told by beforeprint': () => {
+    const media = window.matchMedia;
+    window.matchMedia = (query) => { if (query === 'print') throw new Error('no print styles'); return media.call(window, query); };
+  }
+};
 
 for (const [name, print] of Object.entries(WAYS)) {
   test(`a print by ${name} is counted, once a visit`, async ({ page, harness }) => {
-    if (name === 'the button') await page.addInitScript(() => { window.print = () => {}; });   // so nothing else tells it
+    if (ALONE[name]) await page.addInitScript(ALONE[name]);
     await openWeek(page, harness.blobs);
     expect(await settle(harness.blobs, { event: 'tap' }), 'opening the page prints nothing').toEqual([]);
     for (let i = 0; i < 2; i++) await print(page);
