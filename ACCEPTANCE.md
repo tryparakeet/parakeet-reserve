@@ -54,7 +54,7 @@ curl -sI "$S/go/"     | grep -iE '^(HTTP|location)'
 
 # admin: 401 with a wrong key
 curl -s -o /dev/null -w '%{http_code}\n' "$S/admin?key=wrong"          # 401
-# 503 before ADMIN_KEY is set, then 200 (the empty summary: version 10, gate_start, days [])
+# 503 before ADMIN_KEY is set, then 200 (the empty summary: version 11, gate_start, days [])
 curl -s -o /dev/null -w '%{http_code}\n' "$S/admin?key=$KEY"           # 503 on the first deploy, 200 after the env var + redeploy
 curl -s "$S/admin?key=$KEY" | head -20
 
@@ -84,12 +84,12 @@ On launch day (parakeet-app's `docs/SITE-16-THE-LAUNCH-DAY-SITE.md`) Reserve, th
 
 | # | Check | Harness | A | B | C |
 |---|---|---|---|---|---|
-| 1 | The smoke link opens; the first smoke visit shows in `/admin` under `total.excluded.smoke.uniques` and in `days[]` | verified in e2e (exclusions.spec) | | | |
+| 1 | The smoke link opens; the first smoke visit shows in `/admin` under `total.excluded.ours.uniques` and in `days[]` | verified in e2e (exclusions.spec) | | | |
 | 2 | The whole first screen fits with **no scrolling**: wordmark, H1, answer line, phone, button, the line under it all visible at once (note the model and whether the toolbars were showing) | verified in e2e at 375×667, 393×852, 375×617, 393×659, 360×640 and 375×553 (first-screen.spec) | | | |
 | 3 | n/a on hero B | — | | | |
 | 4 | n/a on hero B | — | | | |
 | 5 | n/a on hero B | — | | | |
-| 6 | The cookie survives a second visit: close the page, reopen the smoke link, `uniques` stays 1 in `excluded.smoke` | verified in e2e (cookie.spec) | | | |
+| 6 | The cookie survives a second visit: close the page, reopen the smoke link, `uniques` stays 1 in `excluded.ours` | verified in e2e (cookie.spec) | | | |
 | 7 | "Reserve 2 free weeks" opens the plan sheet at step 1; `reserve_taps 1`, `seen 1` | verified in e2e (flow.spec) | | | |
 | 8 | The "2 free weeks" row is preselected; tapping the "No free weeks" row flips the check; `plan_monthly_taps 1`, `via card` in the raw CSV | verified in e2e (flow.spec) | | | |
 | 9 | "Hold my spot" with no card tapped records the preselected plan (`via hold`), opens the email step, the **keyboard opens** and the sheet's button stays above it | verified in e2e (flow.spec; keyboard proxy in first-screen.spec) | | | |
@@ -105,13 +105,13 @@ On launch day (parakeet-app's `docs/SITE-16-THE-LAUNCH-DAY-SITE.md`) Reserve, th
 
 ### Where to look
 
-Summary: `GET /admin?key=KEY` (JSON). Per bucket: `total.sources.tiktok`, `total.sources.typed`, `total.blended`, `total.excluded.{smoke,no_utm,bot,prestart}`; each has `uniques, reserve_taps, app_store_taps, app_store_rate, android_taps, plan_taps, plan_yearly_taps, plan_monthly_taps, plan_rate, play_taps, emails, android_emails, pageviews, seen, video {playing, blocked, both}, video_events, leave {n, avg_seconds}, device, inapp`, with the row counts beside them (`tap_events_app_store`, `tap_events_android` and `email_events_android` among them); `sources.<source>.content.<creative>` repeats the shape per creative. `emails` counts the reservation emails only: an Android phone's button and email are `android_taps` and `android_emails` (rows: `tap_events_android`, `email_events_android`), never in the reserve or plan taps. `days[]` has the same per UTC day. `emails[]` lists the addresses with the plan (`android` for an Android phone's).
+Summary: `GET /admin?key=KEY` (JSON). Per bucket: `total.sources.tiktok`, `total.sources.typed`, `total.blended`, `total.no_tag`, `total.excluded.{ours,bot,prestart}` (`ours` was `smoke`, and `no_tag` was `excluded.no_utm`, before SITE-30); each has `uniques, reserve_taps, app_store_taps, app_store_rate, android_taps, plan_taps, plan_yearly_taps, plan_monthly_taps, plan_rate, play_taps, emails, android_emails, pageviews, seen, video {playing, blocked, both}, video_events, leave {n, avg_seconds}, device, inapp`, with the row counts beside them (`tap_events_app_store`, `tap_events_android` and `email_events_android` among them); `sources.<source>.content.<creative>` repeats the shape per creative. `emails` counts the reservation emails only: an Android phone's button and email are `android_taps` and `android_emails` (rows: `tap_events_android`, `email_events_android`), never in the reserve or plan taps. `days[]` has the same per UTC day. `emails[]` lists the addresses with the plan (`android` for an Android phone's).
 
-Rows: `GET /admin?key=KEY&table=raw&day=YYYY-MM-DD&format=csv` (one row per event; columns `received, event, vid, flag, ts, utm_*, device, inapp, ref, button, via, email, plan, video, seconds, ua, wd, scr`). Emails: `&table=emails&format=csv` (columns `day, email, utm_source, plan`). Summary as CSV: `&format=csv`.
+Rows: `GET /admin?key=KEY&table=raw&day=YYYY-MM-DD&format=csv` (one row per event; columns `received, event, vid, flag, ts, utm_*, device, inapp, ref, page, button, via, email, plan, video, seconds, ua, wd, scr`). Emails: `&table=emails&format=csv` (columns `day, email, utm_source, plan`). Summary as CSV: `&format=csv`.
 
-Your own device's rows are under `excluded.smoke` (the whole visitor moves there at read), which is why every device check reads that bucket, never `sources.tiktok`.
+Your own device's rows are under `excluded.ours` (the whole visitor moves there at read), which is why every device check reads that bucket, never `sources.tiktok`.
 
-Read **`total`** for every own-device check and for the number: exclusion is complete only there, where a visitor is resolved across every day read. `days[]` resolves within each UTC day, so a device whose smoke visit was on an earlier day shows under that day's `sources.tiktok` (and in the per-day lines of the summary CSV) while `total` keeps it in `excluded.smoke`.
+Read **`total`** for the number: a visitor is resolved across every day read only there, and `days[]` resolves within each UTC day. A device that ever opened the smoke link is `excluded.ours` in both, on every day it came, before that visit too (SITE-30).
 
 ### Hero B has no clip
 
@@ -119,18 +119,18 @@ The walkthrough clip is not on the first screen (hero B), so rows 3–5 and 13 a
 
 ### The timing rule
 
-**From Sat Oct 24, 00:00 CDT, every test visit opens the smoke link first in that same browser.** A private window forgets it when it closes, so open the smoke link again in each new one. The function flags a visitor at write and resolves it at read in the order bot > smoke > prestart > gate > no_utm: a tagged test visit *after* the start from a device and browser that never opened the smoke link is gate traffic for good and moves `plan_rate`.
+**From Sat Oct 24, 00:00 CDT, every test visit opens the smoke link first in that same browser.** A private window forgets it when it closes, so open the smoke link again in each new one. The function flags a visitor at write and resolves it at read in the order bot > ours > prestart > gate > no tag: a tagged test visit *after* the start from a device and browser that never opened the smoke link is gate traffic for good and moves `plan_rate`.
 
-- Before the start (any time up to Sat Oct 24, 00:00 CDT): tagged visits are `excluded.prestart`; smoke visits are `excluded.smoke`. Either way they never count. Test freely, but open the smoke link anyway, so the cookie that outlives the start is a smoke cookie.
+- Before the start (any time up to Sat Oct 24, 00:00 CDT): tagged visits are `excluded.prestart`; smoke visits are `excluded.ours`. Either way they never count. Test freely, but open the smoke link anyway, so the cookie that outlives the start is a smoke cookie.
 - The Promote-redirect check (does TikTok's link open the page with the tags?): use a **smoke-tagged** preview link before the start (`?utm_source=own&utm_campaign=smoke&utm_content=promote`), never a paid link.
-- The live tagged check is the **first thing on the morning of day 1**, from a device that opened the smoke link before: open the day's paid link, confirm `total.excluded.smoke.pageviews` went up by one while `total.sources.tiktok` did not, and that the raw CSV row carries that day's `utm_content` (`mon26` on a Monday start) (the row is stored with its tags and flag `gate`; the visitor is resolved smoke at read in `total`; that day's `days[]` entry shows it under `sources.tiktok`, see Where to look), then stop.
+- The live tagged check is the **first thing on the morning of day 1**, from a device that opened the smoke link before: open the day's paid link, confirm `total.excluded.ours.pageviews` went up by one while `total.sources.tiktok` did not, and that the raw CSV row carries that day's `utm_content` (`mon26` on a Monday start) (the row is stored with its tags and flag `gate`; the visitor is resolved ours at read, see Where to look), then stop.
 
 ### The read (the morning after day 7)
 
 1. `curl -s "https://tryparakeet.netlify.app/admin?key=$KEY" > ~/gate0/gate0-2026-11-02.json` — named for the read's day (`gate0-2026-11-02.json` on a Monday start, `-10-31` Saturday, `-11-01` Sunday), **outside the repo**: the JSON carries the emails and the repo is public. No `day`/`from`/`to` params: the pre-start exclusion needs every day, and per-day uniques must never be summed.
 2. Check `partial` is `false` and `pending` is `[]`. If not (the 8 s budget ran out on cold hours), call again a minute later; the closed hours are cached after the first read, so the second call is fast and complete.
 3. The bar: `total.sources.tiktok.uniques` and `.plan_taps` → `.plan_rate`.
-4. Beside it: `total.sources.typed` (the end card), `total.blended` (everything tagged, once per visitor), `total.excluded.{smoke,no_utm,bot,prestart}` (what was kept out, with its own counts), and `total.sources.tiktok.content.<day>` per creative.
+4. Beside it: `total.sources.typed` (the end card), `total.blended` (everything tagged, once per visitor), `total.no_tag` and `total.excluded.{ours,bot,prestart}` (what was kept out, with its own counts), and `total.sources.tiktok.content.<day>` per creative.
 5. A row missing within a minute of a visit is lag; re-read. A count that changed after a `SUMMARY_VERSION` bump is a rebuilt cache, not new traffic.
 
 ```sh

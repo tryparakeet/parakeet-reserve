@@ -1,4 +1,4 @@
-// Per-visitor resolution at read: bot > smoke > prestart > gate > no_utm, through run() (the admin's
+// Per-visitor resolution at read: bot > ours > prestart > gate > no_utm, through run() (the admin's
 // pipeline over rows with the pure functions).
 
 import { test } from 'node:test';
@@ -31,7 +31,7 @@ test('a smoke pageview pulls the vid out of a gate bucket and its creative; row 
   assert.equal(tt.content.sat24.uniques, 0);
   assert.equal(tt.content.sat24.plan_taps, 0);
   assert.equal(tt.content.sat24.pageviews, 1);
-  const smoke = total.excluded.smoke;
+  const smoke = total.excluded.ours;
   assert.equal(smoke.uniques, 1);
   assert.equal(smoke.reserve_taps, 1);
   assert.equal(smoke.plan_taps, 1);
@@ -103,7 +103,7 @@ test('no_utm rows of a gate visitor join the source and the creative of the gate
   assert.deepEqual(tt.content.sat24.leave, { n: 1, avg_seconds: 25 });
   assert.equal(tt.pageviews, 1, 'the untagged pageview row stays in no_utm');
   assert.equal(tt.tap_events, 0, 'the tap rows stay in no_utm');
-  const no = total.excluded.no_utm;
+  const no = total.no_tag;
   assert.equal(no.uniques, 0);
   assert.equal(no.plan_taps, 0);
   assert.equal(no.pageviews, 1);
@@ -124,7 +124,7 @@ test('with gate pageviews on two creatives the untagged rows join the first crea
   assert.equal(tt.content.fri30.uniques, 1);
 });
 
-test('a no_utm visitor with no gate pageview stays in excluded.no_utm', () => {
+test('a visitor with no tag and no gate pageview is counted under no_tag', () => {
   const v = vid('homeless');
   const rows = [
     pageview(v, '2026-10-25T10:00:00.000Z', { tags: NO_UTM }),
@@ -133,8 +133,8 @@ test('a no_utm visitor with no gate pageview stays in excluded.no_utm', () => {
   ];
   const { total } = run(mod, rows);
   assert.deepEqual(Object.keys(total.sources), []);
-  assert.equal(total.excluded.no_utm.uniques, 1);
-  assert.equal(total.excluded.no_utm.plan_taps, 1);
+  assert.equal(total.no_tag.uniques, 1);
+  assert.equal(total.no_tag.plan_taps, 1);
   assert.equal(total.blended.uniques, 0);
 });
 
@@ -164,7 +164,7 @@ test('the leave map moves with the max: the larger seconds wins whichever bucket
     leave(b, 40, '2026-10-24T10:00:40.000Z', { utm_content: 'sat24' })
   ];
   const { total } = run(mod, rows);
-  assert.deepEqual(total.excluded.smoke.leave, { n: 2, avg_seconds: 35 });
+  assert.deepEqual(total.excluded.ours.leave, { n: 2, avg_seconds: 35 });
   assert.deepEqual(total.sources.tiktok.leave, { n: 0, avg_seconds: 0 });
   assert.deepEqual(total.sources.tiktok.content.sat24.leave, { n: 0, avg_seconds: 0 });
 });
@@ -179,14 +179,14 @@ test('the video lists move with the visitor; the video row counts stay', () => {
     leave(v, 8, '2026-10-26T18:00:08.000Z', { tags: SMOKE, video: 'blocked' })
   ];
   const { total } = run(mod, rows);
-  assert.deepEqual(total.excluded.smoke.video, { playing: 1, blocked: 0, both: 1 });
-  assert.deepEqual(total.excluded.smoke.video_events, { playing: 0, blocked: 1 });
+  assert.deepEqual(total.excluded.ours.video, { playing: 1, blocked: 0, both: 1 });
+  assert.deepEqual(total.excluded.ours.video_events, { playing: 0, blocked: 1 });
   assert.deepEqual(total.sources.tiktok.video, { playing: 0, blocked: 0, both: 0 });
   assert.deepEqual(total.sources.tiktok.video_events, { playing: 1, blocked: 0 });
   assert.deepEqual(total.sources.tiktok.content.sat24.video, { playing: 0, blocked: 0, both: 0 });
 });
 
-test('smoke beats prestart: a pre-start visitor with a smoke pageview is smoke', () => {
+test('ours beats prestart: a pre-start visitor that opened the test link is ours', () => {
   const v = vid('smoke-pre');
   const rows = [
     pageview(v, '2026-10-22T20:00:00.000Z', { utm_content: 'fri23' }),
@@ -195,8 +195,8 @@ test('smoke beats prestart: a pre-start visitor with a smoke pageview is smoke',
   ];
   const { total, prestart } = run(mod, rows);
   assert.deepEqual(prestart, [v], 'the pre list still names it');
-  assert.equal(total.excluded.smoke.uniques, 1);
-  assert.equal(total.excluded.smoke.reserve_taps, 1);
+  assert.equal(total.excluded.ours.uniques, 1);
+  assert.equal(total.excluded.ours.reserve_taps, 1);
   assert.equal(total.excluded.prestart.uniques, 0);
   assert.equal(total.sources.tiktok.uniques, 0);
 });
@@ -204,9 +204,9 @@ test('smoke beats prestart: a pre-start visitor with a smoke pageview is smoke',
 test('a smoke pageview after the paid visit still pulls the visitor (the hand-written edge row set)', () => {
   const rows = EDGE_ROWS.filter((r) => r.vid === EDGE_VIDS.smokeAndGate);
   const { total } = run(mod, rows);
-  assert.equal(total.excluded.smoke.uniques, 1);
-  assert.equal(total.excluded.smoke.plan_taps, 1);
-  assert.deepEqual(total.excluded.smoke.leave, { n: 1, avg_seconds: 44 });
+  assert.equal(total.excluded.ours.uniques, 1);
+  assert.equal(total.excluded.ours.plan_taps, 1);
+  assert.deepEqual(total.excluded.ours.leave, { n: 1, avg_seconds: 44 });
   assert.equal(total.sources.tiktok.uniques, 0);
   assert.equal(total.sources.tiktok.content.sun25.uniques, 0);
 });

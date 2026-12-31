@@ -39,7 +39,7 @@ import {
 } from './beacon.mjs';
 import {
   ADDRESSES_STORE, TOTALS_STORE, VID_RE, READS_AT_ONCE,
-  addressKey, hasEmail, hasVisitor, hourClosed, isCurrent, keepAddress, keyEvent, looksLikeEmail, visitsKeptFrom
+  addressKey, hasEmail, hourClosed, isCurrent, keepAddress, keyEvent, looksLikeEmail, visitorsIn, visitsKeptFrom
 } from './event.mjs';
 
 export const DELETE_BUDGET_MS = 8000; // the read's
@@ -233,7 +233,7 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     })) return null;
     const listed = new Set([...kept, ...[...ties.values()].filter((row) => row.plan === 'android').map((row) => addressKey(row.email))]);
     for (const key of listed) work.addresses.add(key.slice(0, 16));
-    const holds = (s) => hasVisitor(s, work.vids);
+    const holds = (s) => visitorsIn(s, work.vids).size > 0;
     const holding = [...sums].filter(([, s]) => s && holds(s)).map(([key]) => key);
     return {
       ties, kept, listed: listed.size, sums: holding, hours: work.vids.size ? hours(holds) : [],

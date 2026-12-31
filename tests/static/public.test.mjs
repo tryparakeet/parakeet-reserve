@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve, extname, relative } from 'node:path';
-import { BUTTONS } from '../../netlify/functions/event.mjs';
+import { BUTTONS, PAGES } from '../../netlify/functions/event.mjs';
 import { aboutPage } from '../../scripts/about-page.mjs';
 import { piecesOf } from '../../scripts/page-frame.mjs';
 
@@ -269,10 +269,17 @@ test('index.html data-tap: each is one of event.mjs\'s BUTTONS; app_store and an
     assert.match(row, /^<(a|div) class="[^"]*\bfor-reserve\b/, `${t.html}: shown on an iPhone and a computer`);
   }
   assert.deepEqual([...new Set(taps.map((t) => t.tap))].sort(), ['android', 'app_store'], 'only the App Store links and Android\'s buttons on the page');
-  assert.deepEqual([...BUTTONS].sort(), ['android', 'app_store', 'plan_monthly', 'plan_yearly', 'play', 'reserve'], 'reserve, the plans and play are still allowlisted, for pages kept from before');
+  assert.deepEqual([...BUTTONS].sort(), ['android', 'app_store', 'plan_monthly', 'plan_yearly', 'play', 'print', 'reserve', 'send'], 'reserve, the plans and play are still allowlisted, for pages kept from before');
   assert.doesNotMatch(app, /'play'/, 'app.js never sends play');
+  const said = [...read('weeks.js').matchAll(/\bcount\('([^']*)'\)/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(said)].sort(), ['print', 'send'], 'a free week\'s two are said by weeks.js (SITE-30), and app.js sends the row');
   assert.doesNotMatch(index, /data-tap="(reserve|plan_yearly|plan_monthly)"|data-plan=|role="radio"|\sid="hold"/, 'no Reserve, no plan and no Hold my spot');
   assert.doesNotMatch(index, /data-tap="[^"]*"[^>]*data-tap=/, 'no element carries two data-tap attributes');
+});
+
+test('the pages a row can say (event.mjs\'s PAGES) are the pages of public/ that load app.js, each by its address (SITE-30)', () => {
+  const counting = files.filter((f) => extname(f) === '.html' && readFileSync(f, 'utf8').includes('<script src="/app.js" defer>'));
+  assert.deepEqual([...PAGES].sort(), counting.map((f) => `/${relative(PUBLIC, f).replace(/(^index)?\.html$/, '')}`).sort());
 });
 
 test('index.html pictures: no clip; the bird and the wordmark inline (currentColor); every img sized and decoded async under /media but Apple\'s badge; the phones\' screens; no seen target', () => {

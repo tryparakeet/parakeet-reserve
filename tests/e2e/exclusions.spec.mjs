@@ -9,14 +9,14 @@ import { BOT_UAS, REAL_UAS } from '../fixtures/user-agents.mjs';
 const GATE_START = Date.parse(GATE_START_ISO);
 
 test.describe('smoke', () => {
-  test('a smoke visit is excluded.smoke, and a tagged visit from the same cookie stays smoke', async ({ page, harness }) => {
+  test('a smoke visit is excluded.ours, and a tagged visit from the same cookie stays smoke', async ({ page, harness }) => {
     const { blobs } = harness;
     await page.goto(SMOKE_QS);
     const [pv] = await waitForRows(blobs, { event: 'pageview' });
     expect(pv.flag).toBe('smoke');
     expect(pv.utm_source).toBe('own');
     let out = await harness.admin();
-    expect(out.total.excluded.smoke.uniques).toBe(1);
+    expect(out.total.excluded.ours.uniques).toBe(1);
     expect(out.total.blended.uniques).toBe(0);
     expect(out.total.sources.own).toBeUndefined();
 
@@ -29,8 +29,8 @@ test.describe('smoke', () => {
     await page.locator('.cta .badge').click();
     await waitForRows(blobs, { event: 'tap', button: 'app_store' });
     out = await harness.admin();
-    expect(out.total.excluded.smoke.uniques).toBe(1);
-    expect(out.total.excluded.smoke.app_store_taps).toBe(1);
+    expect(out.total.excluded.ours.uniques).toBe(1);
+    expect(out.total.excluded.ours.app_store_taps).toBe(1);
     expect((out.total.sources.tiktok && out.total.sources.tiktok.uniques) || 0).toBe(0);
     expect((out.total.sources.tiktok && out.total.sources.tiktok.plan_taps) || 0).toBe(0);
     expect(out.total.blended.uniques).toBe(0);
@@ -203,7 +203,7 @@ test.describe('closed-hour cache', () => {
     expect(out.generated).toBe('2026-10-25T14:05:00.000Z');
     const cached = blobs.dump('summaries');
     expect(Object.keys(cached)).toEqual(['2026-10-25/12']);
-    expect(cached['2026-10-25/12'].v).toBe(10);
+    expect(cached['2026-10-25/12'].v).toBe(11);
     expect(cached['2026-10-25/12'].gs).toBe(GATE_START);
     expect(cached['2026-10-25/12'].rows).toBe(blobs.rows('events').length);
     expect(out.total.sources.tiktok.uniques).toBe(1);

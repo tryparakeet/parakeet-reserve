@@ -46,7 +46,7 @@ test('pk_v is set by the function for 90 days, kept by the browser, and the unta
   const out = await harness.admin();
   expect(out.total.sources.tiktok.uniques).toBe(1);
   expect(out.total.sources.tiktok.pageviews).toBe(1);
-  expect(out.total.excluded.no_utm.uniques).toBe(0);
-  expect(out.total.excluded.no_utm.pageviews).toBe(1);
+  expect(out.total.no_tag.uniques).toBe(0);
+  expect(out.total.no_tag.pageviews).toBe(1);
   expect(out.total.blended.uniques).toBe(1);
 });

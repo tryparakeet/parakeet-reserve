@@ -81,9 +81,9 @@ test('event.mjs: GATE_START literal, SITE_ORIGINS of .netlify.app origins only, 
 
 test('event.mjs: the exact allowlists and version', () => {
   assert.deepEqual([...mod.EVENTS].sort(), ['email', 'leave', 'pageview', 'seen', 'tap', 'video']);
-  assert.deepEqual([...mod.BUTTONS].sort(), ['android', 'app_store', 'plan_monthly', 'plan_yearly', 'play', 'reserve']);
+  assert.deepEqual([...mod.BUTTONS].sort(), ['android', 'app_store', 'plan_monthly', 'plan_yearly', 'play', 'print', 'reserve', 'send']);
   assert.deepEqual([...mod.PLANS].sort(), ['android', 'monthly', 'yearly']);
-  assert.equal(mod.SUMMARY_VERSION, 10);
+  assert.equal(mod.SUMMARY_VERSION, 11);
   assert.doesNotMatch(eventSrc, /'answer'/, 'the answer event is gone');
   for (const b of mod.BUTTONS) {
     assert.ok(mod.VID_SETS.includes(b), `VID_SETS has ${b}`);
@@ -365,10 +365,12 @@ test('the differential baseline is present and frozen', () => {
   assert.doesNotMatch(base, /^import\s/m, 'the baseline imports nothing');
 });
 
-test('the receiver before SITE-30 is present and frozen, and nothing live uses it', () => {
-  const base = readFileSync(join(ROOT, 'tests', 'previous', 'beacon-v4.mjs'), 'utf8');
-  assert.match(base, /^\/\/ .*before SITE-30 \(parakeet-reserve main cccb262, summary version 4\)/);
-  assert.match(base, /do not edit/i);
-  assert.match(base, /^export const SUMMARY_VERSION = 4;$/m);
+test('the two counters before SITE-30 are present and frozen, and nothing live uses them', () => {
+  for (const [name, version] of [['beacon-v4.mjs', 4], ['event-v10.mjs', 10]]) {
+    const base = readFileSync(join(ROOT, 'tests', 'previous', name), 'utf8');
+    assert.match(base, new RegExp(`^// .*before SITE-30 \\(parakeet-reserve main cccb262, summary version ${version}\\)`), name);
+    assert.match(base, /do not edit/i, name);
+    assert.match(base, new RegExp(`^export const SUMMARY_VERSION = ${version};$`, 'm'), name);
+  }
   for (const f of walk(join(ROOT, 'netlify'))) assert.ok(!readFileSync(f, 'utf8').includes('previous/'), rel(f));
 });
