@@ -98,7 +98,10 @@
         {
           "question": "What does each choice cover?",
           "answer": [
-            "Gluten is wheat, barley, rye and regular oats. If you need gluten-free food, look for those words on the pack. Check rice, beans and spices too. Your list doesn’t remind you of that yet. Soy doesn’t count refined soybean oil, so vegetable oil stays in. Tree nuts doesn’t count coconut. Shellfish counts clams and oyster sauce too."
+            "Gluten is wheat, barley, rye and regular oats. If you need gluten-free food, look for those words on the pack. Check rice, beans and spices too. Your list doesn’t remind you of that yet.",
+            "Refined soybean oil doesn’t count as soy, so vegetable oil stays in.",
+            "Coconut doesn’t count as a tree nut.",
+            "Clams and oyster sauce count as shellfish."
           ]
         },
         {

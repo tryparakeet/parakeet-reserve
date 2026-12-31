@@ -56,7 +56,7 @@ test('every word of it, in the page\'s order, is the data\'s, and nothing else s
 // day. The new digest says that it was meant.
 test('the words and the drawing are the ones that were said yes to, with curly quotes and apostrophes', () => {
   const digest = (text) => createHash('sha256').update(text).digest('hex');
-  assert.equal(digest(JSON.stringify(said)), '9e81b2f006a57680c20950da8d45fc2f3f8fa7d9f11dc6220ccba565166df954');
+  assert.equal(digest(JSON.stringify(said)), 'e5763acefb03655a4b98ecb0c95ea19d72dff8589be770eea85a9ba164a05408');
   assert.equal(digest(hand), '28148a3619e5e527c5173c91509d882d018823d1e9702534bf9b191b9e1a60bb');
   for (const text of strings(said)) assert.doesNotMatch(text, /["'`*[\]]|\s{2}|^\s|\s$/, `${text}: a straight quote, or a mark of the paper's`);
   assert.equal(curly('It isn\'t. "May contain milk," it says ("milk").'), 'It isn’t. “May contain milk,” it says (“milk”).');
