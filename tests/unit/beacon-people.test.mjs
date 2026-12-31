@@ -332,8 +332,8 @@ test('what was dropped: a line for each version, phone and appstore, the newest 
     await sendOk(t.handler, batch(installId(label), notes.map((n) => note(...n, iso)), says));
   };
   const good = (n) => Array.from({ length: n }, (_, i) => ['list_tick', { week: `2027-01-${10 + i}` }]);
-  await arrives(at(2, '23:59'), 'the day before', { version: OLD }, [...good(3), ['made_up', {}]]);
-  await arrives(at(3, '00:00'), 'the first day', { version: OLD }, good(2));
+  await arrives('2027-01-01T05:59:00.000Z', 'the day before', { version: OLD }, [...good(3), ['made_up', {}]]);
+  await arrives(at(1, '00:00'), 'the first day', { version: OLD }, good(2));
   await arrives(at(5), 'iPhone', { version: NEW, appstore: true }, good(4));
   await arrives(at(6), 'test iPhone', { version: NEW, appstore: false }, good(5));
   await arrives(at(8), 'test iPhone', { version: NEW, appstore: false }, good(1));
@@ -348,7 +348,7 @@ test('what was dropped: a line for each version, phone and appstore, the newest 
   t.clock.set(at(9));
   const { dropped } = await readJson(t.handler);
   assert.deepEqual(dropped, {
-    counted_since: '2027-01-03',
+    counted_since: '2027-01-01',
     builds: {
       '1.10.0, iPhone': { last_day: '2027-01-06', notes_taken: 1, notes_dropped: 0, batches_refused: 0 },
       '1.2.0, iPhone, a test build (appstore false)': { last_day: '2027-01-08', notes_taken: 6, notes_dropped: 0, batches_refused: 0 },
@@ -357,7 +357,7 @@ test('what was dropped: a line for each version, phone and appstore, the newest 
         last_day: '2027-01-07', notes_taken: 3, notes_dropped: 4, batches_refused: 1,
         days: { '2027-01-06': { dropped: { 'value:heard:where': 2, 'name:made_up': 1 } }, '2027-01-07': { dropped: { 'prop:open:zip': 1 }, refused: { 'bad events': 1 } } }
       },
-      '1.1.2, iPhone': { last_day: '2027-01-03', notes_taken: 2, notes_dropped: 0, batches_refused: 0 },
+      '1.1.2, iPhone': { last_day: '2027-01-01', notes_taken: 2, notes_dropped: 0, batches_refused: 0 },
       'no version, iPhone': { last_day: '2027-01-06', notes_taken: 1, notes_dropped: 0, batches_refused: 0 },
       'no version, unknown phone, unknown build': { last_day: '2027-01-07', notes_taken: 0, notes_dropped: 0, batches_refused: 1, days: { '2027-01-07': { refused: { 'bad json': 1 } } } }
     },

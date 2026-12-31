@@ -571,7 +571,7 @@ test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   assert.deepEqual([...main[1].matchAll(/<(h1|h2|p)(?: class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Privacy'],
-    ['p', 'Last updated: January 3, 2027.'],
+    ['p', 'Last updated: January 1, 2027.'],
     ['h2', 'What this page collects.'],
     ['p', 'A random id in a cookie named pk_v, kept until 90 days after your last visit, so one visitor is not counted twice. Event rows, each with its time: the page viewed, which buttons were tapped (the App Store links and Android’s, and before launch Reserve, Yearly and Monthly), whether a free week was printed, and whether its list was sent or copied, whether the plan price came into view before launch, seconds on the page, the utm tags in the link, the website the link was opened from, the device type, the screen’s size, the browser’s identification string, whether the browser says a program is running it, and whether the page opened inside the TikTok, Instagram or Facebook app. An email address, only if one is typed in for Android, with the day it came and the source in its link.'],
     ['h2', 'Why.'],

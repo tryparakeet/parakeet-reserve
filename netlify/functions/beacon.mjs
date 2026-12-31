@@ -96,7 +96,7 @@ export const SUMMARY_VERSION = 5;
 // (parakeet-app's REVIEW-2). And from it on the app notes a press on a plan's button, and an iPhone says its build.
 export const JANUARY = '1.2.0';
 // The day what isn't taken began to be counted, in Dallas (SITE-30): before it only Netlify's log said so.
-export const LOST_SINCE = '2027-01-03';
+export const LOST_SINCE = '2027-01-01';
 
 const HOUR_GRACE_MS = 2 * MINUTE;
 export const READ_CONCURRENCY = 32;

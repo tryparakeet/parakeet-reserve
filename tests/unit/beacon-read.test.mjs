@@ -96,7 +96,7 @@ test('the empty read, as Umyt sees it after the merge: every number zero, nothin
   assert.deepEqual(out.pending, []);
   const none = { installs: 0, reached_the_plans_screen: 0, started_the_free_week: 0, paid: 0 };
   assert.deepEqual(out.goal, { real_people: none, people_with_a_code: none, ours: none });
-  assert.deepEqual(out.dropped, { counted_since: '2027-01-03', builds: {}, dev_builds: {} });
+  assert.deepEqual(out.dropped, { counted_since: '2027-01-01', builds: {}, dev_builds: {} });
   assert.deepEqual(out.app_ids, { that_may_be_ours: 0, that_are_ours: 0, the_list: '/admin/app/ours' });
   for (const group of ['real_people', 'people_with_a_code', 'ours', 'before_launch']) assert.deepEqual(out[group], EMPTY_PHONES);
   assert.deepEqual(out.dev, { rows: 0, installs: 0, by_name: {} });

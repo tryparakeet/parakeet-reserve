@@ -213,7 +213,7 @@ test('beacon.mjs: SITE-01\'s limits, the 2 years of BEACON.md §6, and its store
 
 test('beacon.mjs: January\'s version, from which on a code is noted right, and the day the counts of what was dropped begin', () => {
   assert.equal(beacon.JANUARY, '1.2.0');
-  assert.equal(beacon.LOST_SINCE, '2027-01-03');
+  assert.equal(beacon.LOST_SINCE, '2027-01-01');
   assert.deepEqual([...beacon.GROUPS], ['real_people', 'people_with_a_code', 'ours', 'before_launch']);
   assert.equal(beacon.SUMMARY_VERSION, 5);
 });
