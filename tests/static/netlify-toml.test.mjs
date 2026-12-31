@@ -1,6 +1,6 @@
 // netlify.toml, by regex over the file: the publish and functions dirs, Node 22, esbuild, the one forced
 // function rewrite (/admin/app/delete; the other functions have their addresses in their own files), each page's address to
-// its file, the /go, /from and /allergies rules exactly, a CSP whose every directive is 'self' or 'none' with connect-src 'self', a
+// its file, the /go, /from and /allergies rules exactly, what stops a deploy of the live site, a CSP whose every directive is 'self' or 'none' with connect-src 'self', a
 // Referrer-Policy that is not no-referrer, nosniff, DENY and HSTS.
 
 import { test } from 'node:test';
@@ -93,6 +93,12 @@ test('the /allergies rule exactly: 302, forced, to the home at its card on food 
   }]);
   assert.equal(ALLERGIES_LOCATION, '/#food-allergies-open', 'and the tests\' server sends the same');
   assert.match(toml, /\[\[redirects\]\]\s*\n\s*from = "\/allergies"\s*\n\s*to = "\/#food-allergies-open"\s*\n\s*status = 302\s*\n\s*force = true\s*(\n|$)/);
+});
+
+test('the live site alone runs a command before a deploy, the one that stops it while a page holds a stand-in (SITE-31)', () => {
+  assert.match(toml, /\n\[context\.production\]\n {2}command = "node scripts\/no-stand-ins\.mjs"\n/);
+  assert.equal(toml.match(/^\s*command\s*=/gm).length, 1, 'no other command');
+  assert.equal(toml.match(/^\s*\[context\b/gm).length, 1, 'no other context, so a preview is made as before');
 });
 
 test('the CSP on /*: every directive is self or none, connect-src is self, nothing third-party', () => {

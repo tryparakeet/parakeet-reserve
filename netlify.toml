@@ -9,6 +9,10 @@
 [functions]
   node_bundler = "esbuild"
 
+# The live site isn't deployed while a page holds a stand-in for words that aren't known yet. A preview still shows it.
+[context.production]
+  command = "node scripts/no-stand-ins.mjs"
+
 # /beacon, /api/event, /admin and /admin/app aren't here: each is in its function's own file, as its config's path.
 [[redirects]]
   from = "/admin/app/delete"

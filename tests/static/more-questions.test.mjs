@@ -1,13 +1,16 @@
 // The home's pair of cards, the card under it and the fourteen questions that opens (SITE-31): every word on the page against
 // data/more-questions.json, which scripts/more-questions-words.mjs takes out of the paper with the final words, and those
-// against the digest of the ones that were said yes to, the drawing too; the day and the month; the drawing's colours and the words on its label; the spots that the addresses lead to; and that
+// against the digest of the ones that were said yes to, the drawing too; the day and the month, which can't go live while
+// others stand in for them; the drawing's colours and the words on its label; the spots that the addresses lead to; and that
 // nothing on the page or in the counters notes who opens this part. What the opened page shows is
 // tests/e2e/more-questions.spec.mjs's.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { withMoreQuestions } from '../../scripts/more-questions.mjs';
@@ -76,6 +79,27 @@ test('the last lines say the day of the last change and the month of the newest 
   const real = withMoreQuestions(index, { ...said, day: 'March 3, 2031', labels: 'February 2031', stand_ins: false }, hand);
   assert.doesNotMatch(real, /data-stand-in/);
   assert.ok(real.includes('This part last changed on March 3, 2031, and the newest labels we’ve read are from February 2031.</p>'));
+});
+
+test('no page with a stand-in goes live: what Netlify runs before a deploy of the live site stops there', () => {
+  const guard = (...folder) => spawnSync(process.execPath, [join(ROOT, 'scripts', 'no-stand-ins.mjs'), ...folder], { encoding: 'utf8' });
+  const folder = mkdtempSync(join(tmpdir(), 'stand-ins-'));
+  try {
+    mkdirSync(join(folder, 'weeks'));
+    writeFileSync(join(folder, 'index.html'), withMoreQuestions(index, { ...said, day, labels, stand_ins: false }, hand));
+    writeFileSync(join(folder, 'weeks', 'lent.html'), '<p>February 12</p>');
+    assert.deepEqual([guard(folder).status, guard(folder).stdout], [0, 'No page holds a stand-in.\n']);
+
+    writeFileSync(join(folder, 'weeks', 'lent.html'), '<p><time class="day" data-stand-in>February 12</time></p>');
+    assert.deepEqual([guard(folder).status, guard(folder).stderr.split('\n').slice(1)], [1, [`${join('weeks', 'lent.html')}: February 12`, '']], 'on any page');
+
+    writeFileSync(join(folder, 'index.html'), withMoreQuestions(index, { ...said, day, labels, stand_ins: true }, hand));
+    assert.equal(guard(folder).status, 1);
+    assert.ok(guard(folder).stderr.includes(`index.html: ${day}\nindex.html: ${labels}\n`));
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+  assert.equal(guard().status, standIns ? 1 : 0, standIns ? 'the site as it is now can\'t go live' : 'the site as it is now can go live');
 });
 
 /* ---------- the drawing and the rows ---------- */
