@@ -40,7 +40,8 @@
 // later than that is stored again, and counts once everywhere but in by_name and in the count of what was taken and
 // dropped. The counter is written only once the batch is stored, so a note known here is always one that is kept or was
 // counted as dropped, and a note the cap turned away is never among them. It is written after the answer, with Netlify's
-// waitUntil, the one thing the handler takes from what Netlify passes beside the request.
+// waitUntil, the one thing the handler takes from what Netlify passes beside the request. A drop whose count can't be written
+// either time (countLost) is only in Netlify's log: a note's own way never hangs on these counts.
 //
 // What isn't taken is counted, since the app never sends it again (SITE-30): the notes that were dropped, and the batches
 // refused whole (400; a wrong key isn't counted). Each time it's one value more in "app-events", key day/hour/<16 hex>-lost:
@@ -327,7 +328,7 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     for (const raw of data.events) {
       const checked = checkNote(raw, at);
       if (checked.note) kept.push(checked.note);
-      else lost.push([dropKey(checked), shortHash([data.build, raw])]);
+      else lost.push([dropKey(checked), droppedHash(raw, dropKey(checked), data.build)]);
     }
 
     let stored = 0;
@@ -606,6 +607,11 @@ export function checkNote(raw, receivedMs) {
 // dev build on that phone sent before it, whose row is only counted.
 export function noteHash(note, build) {
   return shortHash([build, note.name, note.at, note.props]);
+}
+
+// A dropped note's, of the note as it came; one nested too deep to be written out has that of what it is counted under.
+function droppedHash(raw, key, build) {
+  try { return shortHash([build, raw]); } catch { return shortHash([build, key]); }
 }
 
 function shortHash(what) {

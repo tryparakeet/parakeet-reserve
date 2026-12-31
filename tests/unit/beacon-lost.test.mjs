@@ -164,6 +164,16 @@ test('a batch that comes again, the 204 unheard, counts its dropped notes once, 
   assert.deepEqual(lostValues(u.blobs).map((v) => v.build).sort(), ['dev', 'release', 'release']);
 });
 
+test('a note nested too deep to be written out again costs no other note: it is counted as dropped, and once when it comes again', async () => {
+  const deep = '['.repeat(15000) + ']'.repeat(15000);
+  const t = createBeaconTest();
+  const raw = JSON.stringify(batch(I, [open, 'deep', note('heard', { where: 'deep' }, AT)], V)).replaceAll('"deep"', deep);
+  for (let n = 1; n <= 2; n++) {
+    assert.equal((await send(t.handler, null, { raw })).status, 204);
+    assert.deepEqual([noteRows(t.blobs).length, lostValues(t.blobs).map((v) => v.dropped)], [1, [{ shape: 1, 'value:heard:where': 1 }]], `time ${n}`);
+  }
+});
+
 test('the notes past the daily cap are counted as cap, and a write of the notes that fails counts nothing until they are stored', async () => {
   const t = createBeaconTest();
   await t.blobs.getStore({ name: 'app-caps' }).setJSON(`2026-10-25/${I}`, { n: DAILY_CAP - 1, last: [] });

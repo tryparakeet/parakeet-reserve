@@ -15,7 +15,8 @@
 //
 // A browser that opens the test link is ours on every day (parakeet-app's docs/SITE-30-WHAT-THE-COUNTS-PAGE-LEARNS.md §4.5),
 // also on those it came before, whose totals are saved by then: as long as such a day has its rows, it is counted and saved
-// again. That never holds a day back: one that is due goes as it was saved.
+// again. That never holds a day back: one that is due goes as it was saved. The marks on a day that goes are read first, for
+// the day that is saved that night.
 //
 // The report, for /admin, and the log hold days and counts only.
 
@@ -61,6 +62,10 @@ export async function cleanUp({ getStore: from = blobStore, now = Date.now, budg
   const isSaved = (day) => Boolean(state(day)) || isCurrent(saved.days.get(day));
   const waiting = new Set(over.filter((day) => due(day) || !isSaved(day)));
   let room = MOST_DAYS;
+  const leaving = await tried('the marks that go', async () => {
+    const keys = (await mapLimit(over.filter(due), HOUR_CONCURRENCY, (day) => listKeys(store('summaries'), `${day}/`))).flat();
+    return (await mapLimit(keys, READS_AT_ONCE, (key) => store('summaries').get(key, { type: 'json' }))).filter(isCurrent);
+  }) || [];
   for (const day of over.filter((day) => due(day) && isSaved(day))) if (await tried(day, () => remove(day))) waiting.delete(day);
   const swept = await tried('what is left', sweep);
   // a day whose totals couldn't be read is left alone: they may say it is going
@@ -152,7 +157,7 @@ export async function cleanUp({ getStore: from = blobStore, now = Date.now, budg
     };
     const of = (day) => hours.filter((at) => at.startsWith(`${day}/`));
     const summed = (hours) => hours.filter((at) => kept.has(at)).map((at) => kept.get(at));
-    const marks = (list) => new Set([...kept.values()].flatMap((s) => s[list]));
+    const marks = (list) => new Set([...leaving, ...kept.values()].flatMap((s) => s[list]));
     const saveOne = (day) => tried(day, async () => await sum(of(day)) && save(day, summed(of(day)), marks('pre'), marks('own')));
     if (!await sum(hours.filter((at) => hourStart(at) < GATE_START))) return;
     for (const day of open) if (await saveOne(day) && !due(day)) waiting.delete(day);
@@ -177,6 +182,10 @@ export async function cleanUp({ getStore: from = blobStore, now = Date.now, budg
       const last = sums[sums.length - 1];
       last.known = known;
       await store('summaries').setJSON(`${day}/${last.hour}`, last);
+      // Somebody may have been deleted since these were read (beacon-delete.mjs), and this would bring their id back: a day
+      // that has lost a row in the meantime is counted again.
+      const there = await mapLimit(sums, READS_AT_ONCE, (s) => listKeys(store('events'), `${day}/${s.hour}/`).catch(() => []));
+      if (there.flat().length !== all.rows) return recount(day);
     }
     return true;
   }

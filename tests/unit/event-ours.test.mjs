@@ -1,6 +1,7 @@
 // A browser that ever opened the test link (utm_campaign=smoke) is ours on every day (parakeet-app's
 // docs/SITE-30-WHAT-THE-COUNTS-PAGE-LEARNS.md §4.5): in the days it came before too, whose totals the clean-up has saved by
-// then, in /admin at once and in what is saved the next night; and in nobody's numbers when its mark has gone.
+// then, in /admin at once and in what is saved the next night; and in nobody's numbers when its mark has gone. Nobody who is
+// deleted while the clean-up does that comes back by it.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -129,6 +130,27 @@ test('a mark goes 90 days after its test link; the days saved with it stay as th
   assert.deepEqual([Object.keys(t.blobs.dump('summaries')), t.blobs.rows('events')], [[], []]);
 });
 
+test('the day that is saved the night a mark goes is still counted with it, also when that night is cut off once the rows are gone; the next day isn\'t', async () => {
+  const t = world();
+  await t.visit(0, 10, 'mine', SMOKE);
+  for (const i of [89, 90]) for (const name of ['mine', 'somebody']) await t.visit(i, 10, name, PRINT);
+  const cut = t.blobs.copy();
+  for (const i of [2, 91]) await runAt(t.blobs, i);
+  assert.equal(t.blobs.dump(mod.TOTALS_STORE)[dayOf(0)].state, 'gone');
+  assert.deepEqual(who(saved(t.blobs, 89)), [1, 0, 1]);
+  await runAt(t.blobs, 92);
+  assert.deepEqual([89, 90].map((i) => who(saved(t.blobs, i))), [[1, 0, 1], [2, 0, 0]]);
+
+  await runAt(cut, 2);
+  let going = false;
+  cut.breaks = (c) => { going ||= c.op === 'setJSON' && c.key === dayOf(0) && !cut.rows('events').some((r) => r.received.startsWith(dayOf(0))); return going; };
+  await runAt(cut, 91).catch(() => {});
+  cut.breaks = null;
+  assert.deepEqual([cut.dump(mod.TOTALS_STORE)[dayOf(0)].state, dayOf(89) in cut.dump(mod.TOTALS_STORE)], ['going', false]);
+  await runAt(cut, 92);
+  assert.deepEqual(who(saved(cut, 89)), [1, 0, 1]);
+});
+
 test('who came before the start stays left out of a day that is counted again after those days have gone', async () => {
   const t = world();
   const early = createTestHandler({ t0: '2026-10-23T12:00:00.000Z', blobs: t.blobs });
@@ -213,4 +235,41 @@ test('ours on the delete page: with its rows, its id goes from every list a summ
   assert.match(page.words[0], /^Deleted: 4 rows\./);
   assert.deepEqual([at(vid('mine')), t.blobs.rows('events').map((r) => r.vid)], [[], [vid('somebody'), vid('somebody')]]);
   assert.deepEqual(who((await admin(t.blobs, night(3, 2 * HOUR))).total), [0, 1, 0]);
+});
+
+test('somebody deleted while the clean-up counts a day again, whenever that is, is in nothing it keeps: one of ours, or a visitor of the day\'s last hour', async () => {
+  const t = world();
+  await t.visit(0, 9, 'mine', PRINT);
+  await t.visit(0, 12, 'mine too', PRINT);
+  await t.visit(0, 20, 'somebody', PRINT);
+  await runAt(t.blobs, 2);
+  for (const name of ['mine', 'mine too']) await t.visit(2, 9, name, SMOKE);
+  await admin(t.blobs, night(3)); // every hour is summed
+  t.clock.set(night(3));
+  const start = t.blobs.copy();
+  let total = 0;
+  const run = (blobs, n, meanwhile, fails) => { // `fails`: the first list after it does too
+    total = 0;
+    const getStore = (options) => Object.fromEntries(Object.entries(blobs.getStore(options)).map(([op, fn]) => [op, async (...args) => {
+      if (++total === n) await meanwhile();
+      if (fails && total >= n && op === 'list') { fails = false; throw new Error('failed'); }
+      return fn(...args);
+    }]));
+    return cleanUp({ getStore, now: () => night(3), logger: quiet });
+  };
+  assert.equal((await run(start.copy())).finished, true);
+  const calls = total;
+  assert.ok(calls > 15, `${calls} calls`);
+  for (const [name, left] of [['mine', [1, 0, 1]], ['somebody', [0, 0, 2]]]) {
+    for (let n = 1; n <= calls; n++) for (const fails of [false, true]) {
+      const blobs = start.copy();
+      let page;
+      await run(blobs, n, async () => { page = await erase(deleter({ ...t, blobs }), vid(name)); }, fails).catch(() => {});
+      assert.match(page.words[0], /^Deleted: /, `call ${n}`);
+      const holds = () => ['events', 'summaries', mod.TOTALS_STORE].filter((store) => JSON.stringify(blobs.dump(store)).includes(vid(name)));
+      assert.deepEqual(holds(), [], `${name}, call ${n}, ${fails}`);
+      await runAt(blobs, 4);
+      assert.deepEqual([holds(), who(saved(blobs, 0))], [[], left], `${name}, call ${n}, ${fails}`);
+    }
+  }
 });
