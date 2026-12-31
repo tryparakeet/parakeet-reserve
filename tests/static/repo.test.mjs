@@ -210,7 +210,7 @@ test('beacon.mjs: SITE-01\'s limits, the 2 years of BEACON.md §6, and the three
 });
 
 // parakeet-app's docs/BEACON.md §3 as of Nov 29 (16573a5; the leftovers notes of ENGINE-15, SITE-05), with see_dish
-// (SITE-08), not_listed (Dec 11, SITE-09) and shared (SITE-20 §1): each note and its props. A change to the contract comes there first, with Umyt's yes, then here.
+// (SITE-08), not_listed (Dec 11, SITE-09), shared (SITE-20 §1) and Dec 30's four (59441ad8, SITE-30): each note and its props. A change to the contract comes there first, with Umyt's yes, then here.
 const BEACON_MD_3 = {
   open: ['first'],
   onboarding_page: ['page'],
@@ -236,7 +236,11 @@ const BEACON_MD_3 = {
   restored: ['found'],
   notifications: ['allowed'],
   not_listed: ['screen', 'pick', 'zip3'],
-  shared: ['what', 'done']
+  shared: ['what', 'done'],
+  buy_pressed: ['plan'],
+  buy_stopped: ['plan', 'how'],
+  no_prices: [],
+  heard: ['where']
 };
 
 // parakeet-app's docs/UI-58-DONT-SEE-YOURS.md, "The store list" (Dec 11): the 101 ids, by its five groups.
@@ -264,6 +268,8 @@ test('beacon.mjs: the notes and props are exactly BEACON.md §3\'s, with its val
   assert.deepEqual([...beacon.HOWS], ['tick', 'tap']);
   assert.deepEqual([...beacon.WHERES], ['source', 'web']); // see_dish's where (parakeet-app's src/state/beaconNotes.ts)
   assert.deepEqual([...beacon.SHARED], ['list', 'recipe']); // shared's what (SITE-20 §1)
+  assert.deepEqual([...beacon.STOPS], ['cancelled', 'waiting', 'failed']); // buy_stopped's how (SITE-30)
+  assert.deepEqual([...beacon.HEARD_IDS], ['tiktok', 'instagram_facebook', 'youtube', 'app_store', 'friends_family', 'web_email_group', 'reddit', 'other'], 'heard\'s where, in the order of the app\'s page');
   // not_listed's lists (BEACON.md §3, Dec 11): its screens, the appliances, and the 101 ids of parakeet-app's
   // docs/UI-58-DONT-SEE-YOURS.md, "The store list", none of them one of our chains but Lidl, which stays for the apps already out (SITE-20 §3)
   assert.deepEqual([...beacon.LIST_SCREENS], ['store', 'skip', 'appliance']);

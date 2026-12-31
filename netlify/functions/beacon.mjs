@@ -3,7 +3,8 @@
 // parakeet-app's docs/BEACON.md; the briefs are its docs/SITE-01-BEACON.md and, for the leftovers notes and their
 // read, docs/SITE-05-LEFTOVERS-NOTES.md; for not_listed and its read, docs/SITE-09-THE-RECEIVER-TAKES-NOT-LISTED.md; for one write a batch, the copies
 // left at the door and the read by day, offer and version, docs/SITE-18-A-NAME-THE-APP-ID-AND-A-CLEARER-COUNT.md; for
-// shared, the kind of phone and their read, docs/SITE-20-SHARES-ANDROID-PHONES-AND-LIDL.md.
+// shared, the kind of phone and their read, docs/SITE-20-SHARES-ANDROID-PHONES-AND-LIDL.md; for the notes of January's
+// version, appstore, the count of what isn't taken and the read of real people, docs/SITE-30-WHAT-THE-COUNTS-PAGE-LEARNS.md.
 //   POST /beacon                  the app's notes. The x-beacon-key header must be BEACON_KEY (401); a batch over 64 KB
 //                                 or 200 notes, an install that isn't a lowercase UUID, a build that isn't release or
 //                                 dev or a phone that isn't iphone or android is turned away (400); a batch with no
@@ -12,8 +13,10 @@
 //                                 batch, and so is one whose at is more than 90 days back or 1 day ahead. At most 2,000
 //                                 notes per install per UTC day are kept. A batch's kept notes are one value in the
 //                                 Blobs store "app-events", key day/hour/<ms>-<16 hex>-batch of the time it arrived:
-//                                 { install, build, version, phone, received, notes: [{ name, at, props }, ...] }.
-//                                 Then 204. A batch from before SITE-20 has no phone, and is an iPhone's.
+//                                 { install, build, version, phone, received, notes: [{ name, at, props }, ...] },
+//                                 with an appstore when the batch says true or false: whether the app is the App
+//                                 Store's own build. Any other appstore is read as left out, never a 400. Then 204.
+//                                 A batch from before SITE-20 has no phone, and is an iPhone's.
 //                                 Before SITE-18 each note was a value of its own, key day/hour/<ms>-<16 hex>-<name>;
 //                                 the read takes both (rowsOf).
 //   GET  /admin/app?key=ADMIN_KEY BEACON.md §5's numbers from the release rows. An install first seen before LAUNCH_AT
@@ -28,12 +31,21 @@
 //
 // iOS often stops the app before it hears the 204, so it sends the batch again. The install's counter in "app-caps" (key
 // day/install) is { n, last }: the notes kept that day, for the cap, and a short hash of each note of its last batch
-// (noteHash: its name, at and props, and the build that sent it). A note whose hash is there is a copy: it is left out and not counted toward the
+// (noteHash: its name, at and props, and the build that sent it; of a note that was dropped, the note as it came). A note
+// whose hash is there is a copy: it is left out and not counted toward the
 // cap, and the answer is the same 204. While the day has no counter for the install, yesterday's is looked at, so a copy
 // sent across midnight is known. A copy that comes later than that is stored again, and counts once everywhere but in
-// by_name. The counter is written only once the batch is stored, so a note known here is always one that is kept, and
-// a note the cap turned away is never among them. It is written after the answer, with Netlify's waitUntil, the one
+// by_name and in the count of what was taken and dropped. The counter is written only once the batch is stored, so a note known here is always one that is kept or
+// was counted as dropped, and a note the cap turned away is never among them. It is written after the answer, with Netlify's waitUntil, the one
 // thing the handler takes from what Netlify passes beside the request.
+//
+// What isn't taken is counted, since the app never sends it again (SITE-30): the notes that were dropped, and the batches
+// refused whole (400; a wrong key isn't counted). Each time it's one value more in "app-events", key day/hour/<16 hex>-lost:
+// { day, build, version, phone, appstore } as far as the batch says them, its day the one in Dallas, and dropped, how many
+// by reason and by the note's and the prop's name ("value:heard:where": 2), or refused, the reason. Never a value, and no
+// App ID, so beacon-delete.mjs has nothing to look for there. Anybody can send anything here, so a name that isn't ours is
+// kept only when it looks like one, small letters and _, and only the day's first 20 ("app-caps", key day/names); the
+// rest are one line, "?".
 //
 // Closed hours are summed once into "app-summaries" (key day/hour), and a closed day's hours are folded into one
 // summary (key day/day), the way event.mjs keeps closed hours, so a read reads raw rows only for the hours still open.
@@ -64,6 +76,7 @@ export const AT_BACK_MS = 90 * DAY;
 export const AT_AHEAD_MS = DAY;
 export const KEEP_YEARS = 2; // rows and summaries (BEACON.md §6)
 export const CAP_KEEP_DAYS = 2; // the daily counters: today and yesterday, which the copies need too
+export const MOST_NAMES = 20; // names that aren't ours, kept in a day of what was dropped: anybody can send anything
 // Version of the hour and day summaries: every change to what a summary keeps bumps it, and the summaries kept are
 // summed again from the rows. 2: the leftovers facts (SITE-05); a version-1 summary holds none, so its days are summed
 // again from their rows, which are kept 2 years. 3: each offer's earliest trial_started and the latest version
@@ -102,6 +115,11 @@ export const WHERES = Object.freeze(['source', 'web']);
 export const LIST_SCREENS = Object.freeze(['store', 'skip', 'appliance']);
 // What was shared (shared's what, SITE-20 §1): a grocery list, or a recipe.
 export const SHARED = Object.freeze(['list', 'recipe']);
+// How a purchase ended that brought no plan (buy_stopped's how, SITE-30): the store's own sheet was closed, an approval or
+// a payment is still going through, or the rest. grocery_day's how is another list (HOWS).
+export const STOPS = Object.freeze(['cancelled', 'waiting', 'failed']);
+// Where somebody first heard about Parakeet (heard's where, SITE-30), in the order of the app's own page.
+export const HEARD_IDS = Object.freeze(['tiktok', 'instagram_facebook', 'youtube', 'app_store', 'friends_family', 'web_email_group', 'reddit', 'other']);
 // A store's pick: the 101 ids of UI-58's store list (parakeet-app's docs/UI-58-DONT-SEE-YOURS.md, "The store list"; in
 // the app, the store list UI-58 §1 puts in src/state or src/data), or other. The ids never change once shipped.
 // Lidl is a chain too (CHAIN_IDS) and stays here, for the apps already out that list it as a store we don't have.
@@ -156,7 +174,12 @@ export const NOTES = deepFreeze({
   restored: { found: 'bool' },
   notifications: { allowed: 'bool' },
   not_listed: { screen: 'list_screen', pick: 'id', zip3: 'zip3?' },
-  shared: { what: 'shared', done: 'done' }
+  shared: { what: 'shared', done: 'done' },
+  // SITE-30: the app writes these from January's version on, and a note that isn't here is lost for good
+  buy_pressed: { plan: 'plan' },
+  buy_stopped: { plan: 'plan', how: 'stop' },
+  no_prices: {},
+  heard: { where: 'heard' }
 });
 
 // A recipe or ingredient id (recipes.json, ingredients.json): lowercase letters, digits, _ and -, not starting with _.
@@ -199,7 +222,9 @@ export const VALUES = Object.freeze({
   where: oneOf(WHERES), // see_dish's where (src/state/beaconNotes.ts, its WHERES)
   list_screen: oneOf(LIST_SCREENS), // not_listed's screen
   shared: oneOf(SHARED), // shared's what
-  done: (v) => v === null || typeof v === 'boolean' // shared's: sent, saved or copied; null when the phone can't tell
+  done: (v) => v === null || typeof v === 'boolean', // shared's: sent, saved or copied; null when the phone can't tell
+  stop: oneOf(STOPS), // buy_stopped's how
+  heard: oneOf(HEARD_IDS) // heard's where
 });
 
 // The notes whose props are checked together, once each prop is good on its own: a reason the note is dropped, as
@@ -260,36 +285,40 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     if (!expected) return json({ error: 'BEACON_KEY is not set in the Netlify environment' }, 503);
     if (!safeEqual(req.headers.get('x-beacon-key') || '', expected)) return json({ error: 'unauthorized' }, 401);
 
-    if (Number(req.headers.get('content-length')) > MAX_BODY) return json({ error: 'too large' }, 400);
+    const refuse = async (error, data) => {
+      await countLost({ ...senderOf(data), refused: error }, context);
+      return json({ error }, 400);
+    };
+    if (Number(req.headers.get('content-length')) > MAX_BODY) return refuse('too large');
     let bytes;
-    try { bytes = new Uint8Array(await req.arrayBuffer()); } catch { return json({ error: 'bad body' }, 400); }
-    if (bytes.byteLength > MAX_BODY) return json({ error: 'too large' }, 400);
+    try { bytes = new Uint8Array(await req.arrayBuffer()); } catch { return refuse('bad body'); }
+    if (bytes.byteLength > MAX_BODY) return refuse('too large');
     let data;
-    try { data = JSON.parse(new TextDecoder().decode(bytes)); } catch { return json({ error: 'bad json' }, 400); }
-    if (!data || typeof data !== 'object' || Array.isArray(data)) return json({ error: 'bad json' }, 400);
-    if (typeof data.install !== 'string' || !INSTALL_RE.test(data.install)) return json({ error: 'bad install' }, 400);
-    if (!BUILDS.includes(data.build)) return json({ error: 'bad build' }, 400);
-    const phone = data.phone === undefined ? 'iphone' : data.phone;
-    if (!PHONES.includes(phone)) return json({ error: 'bad phone' }, 400);
-    if (!Array.isArray(data.events)) return json({ error: 'bad events' }, 400);
-    if (data.events.length > MAX_NOTES) return json({ error: 'too many notes' }, 400);
+    try { data = JSON.parse(new TextDecoder().decode(bytes)); } catch { return refuse('bad json'); }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return refuse('bad json');
+    if (typeof data.install !== 'string' || !INSTALL_RE.test(data.install)) return refuse('bad install', data);
+    if (!BUILDS.includes(data.build)) return refuse('bad build', data);
+    const sender = senderOf(data);
+    if (!sender.phone) return refuse('bad phone', data);
+    if (!Array.isArray(data.events)) return refuse('bad events', data);
+    if (data.events.length > MAX_NOTES) return refuse('too many notes', data);
 
     const at = now();
     const received = new Date(at).toISOString();
     const day = received.slice(0, 10);
     const hour = received.slice(11, 13);
-    const version = typeof data.version === 'string' && VERSION_RE.test(data.version) ? data.version : '';
     const kept = [];
-    const dropped = {};
+    const lost = []; // [what a dropped note is counted under, its hash]
     for (const raw of data.events) {
       const checked = checkNote(raw, at);
       if (checked.note) kept.push(checked.note);
-      else count(dropped, dropReason(checked));
+      else lost.push([dropKey(checked), shortHash([data.build, raw])]);
     }
 
     let stored = 0;
     let copies = 0;
-    if (kept.length) {
+    const dropped = {};
+    if (data.events.length) {
       const caps = getStore({ name: CAPS_STORE, consistency: 'strong' });
       const { used, known } = await countedFor(caps, day, data.install);
       const fresh = kept.filter((note) => !known.has(noteHash(note, data.build)));
@@ -300,12 +329,17 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
         // a write that fails is a 500: the app keeps the batch and sends it again
         await events.setJSON(
           `${day}/${hour}/${at}-${randomBytes(8).toString('hex')}-batch`,
-          { install: data.install, build: data.build, version, phone, received, notes }
+          { install: data.install, ...sender, received, notes }
         );
         stored = notes.length;
+      }
+      const missed = lost.filter(([, hash]) => !known.has(hash));
+      for (const [key] of missed) count(dropped, key);
+      if (fresh.length > notes.length) dropped.cap = fresh.length - notes.length;
+      if (notes.length || missed.length) {
         const turnedAway = new Set(fresh.slice(notes.length));
         const last = kept.filter((note) => !turnedAway.has(note)).map((note) => noteHash(note, data.build));
-        const counting = caps.setJSON(`${day}/${data.install}`, { n: used + notes.length, last });
+        const counting = caps.setJSON(`${day}/${data.install}`, { n: used + notes.length, last: [...last, ...lost.map(([, hash]) => hash)] });
         if (context && typeof context.waitUntil === 'function') {
           // the answer doesn't wait for the counter; one that isn't written only lets a copy be stored again
           context.waitUntil(counting.catch((err) => logger.error('beacon: the counter was not written', err)));
@@ -313,12 +347,40 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
           await counting;
         }
       }
-      if (fresh.length > notes.length) dropped.cap = fresh.length - notes.length;
     }
-    // Netlify's function log shows why notes were dropped (reasons, names and props, never a value), so a note the
-    // app and this file disagree on is seen.
-    if (Object.keys(dropped).length) logger.log(`beacon: kept ${stored} of ${data.events.length} (${data.build})${copies ? `, ${copies} stored before` : ''}; dropped ${JSON.stringify(sorted(dropped))}`);
+    if (Object.keys(dropped).length) {
+      // Netlify's function log shows why notes were dropped (reasons, names and props, never a value), so a note the
+      // app and this file disagree on is seen there too.
+      logger.log(`beacon: kept ${stored} of ${data.events.length} (${data.build})${copies ? `, ${copies} stored before` : ''}; dropped ${JSON.stringify(sorted(dropped))}`);
+      await countLost({ ...sender, dropped }, context);
+    }
     return new Response(null, { status: 204, headers: noStore() });
+  }
+
+  // What wasn't taken: a batch's dropped notes, or a batch refused whole, whose notes the app throws away too. Each is a
+  // value of its own beside the batches, by the day in Dallas and what the batch says of its app and phone: no App ID is
+  // in it, nor the minute it came. The names that aren't ours are held to the day's list in "app-caps". The answer doesn't
+  // wait for any of it, and is the same when it can't be written.
+  async function countLost(what, context) {
+    const at = now();
+    const day = dayInDallas(at);
+    const key = `${new Date(at).toISOString().slice(0, 13).replace('T', '/')}/${randomBytes(8).toString('hex')}-lost`;
+    const counting = (async () => {
+      const value = { day, ...what };
+      const caps = getStore({ name: CAPS_STORE, consistency: 'strong' });
+      let names = [];
+      let before = 0;
+      if (Object.keys(what.dropped || {}).some(strangerIn)) {
+        const kept = await twice(() => caps.get(`${day}/names`, { type: 'json' }));
+        if (Array.isArray(kept)) names = kept;
+        before = names.length;
+        value.dropped = keepNames(what.dropped, names);
+      }
+      await twice(() => getStore({ name: EVENTS_STORE, consistency: 'strong' }).setJSON(key, value));
+      if (names.length > before) await twice(() => caps.setJSON(`${day}/names`, names));
+    })().catch((err) => logger.error('beacon: what was not taken was not counted', err));
+    if (context && typeof context.waitUntil === 'function') context.waitUntil(counting);
+    else await counting;
   }
 
   // The install's counter for the day: how many of its notes are kept, and the hashes of its last batch's notes, which
@@ -463,12 +525,26 @@ export const config = {
 
 /* ---------------- the notes ---------------- */
 
+// What a batch says of its app and its phone, each only in our own words: '' for what it doesn't say, and an appstore
+// only when it is true or false, since anything else is read as left out (BEACON.md §4). A batch with no phone comes from
+// an iPhone: every build before SITE-20 was one.
+function senderOf(data) {
+  if (!data) return { build: '', version: '', phone: '' };
+  const { build, version, phone = 'iphone', appstore } = data;
+  return {
+    build: BUILDS.includes(build) ? build : '',
+    version: typeof version === 'string' && VERSION_RE.test(version) ? version : '',
+    phone: PHONES.includes(phone) ? phone : '',
+    ...(typeof appstore === 'boolean' ? { appstore } : {})
+  };
+}
+
 // One note against §3 and the time the batch arrived: { note } with only §3's props, or { drop, name, prop } with
-// the reason it was dropped.
+// the reason it was dropped. A name §3 doesn't have is handed over as it came: dropKey() says how it's kept.
 export function checkNote(raw, receivedMs) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { drop: 'shape' };
   const name = raw.name;
-  if (typeof name !== 'string' || !Object.hasOwn(NOTES, name)) return { drop: 'name' };
+  if (typeof name !== 'string' || !Object.hasOwn(NOTES, name)) return { drop: 'name', name: typeof name === 'string' ? name : '' };
   // Date.parse rolls a day that doesn't exist (Feb 30) into the next month, so the date is checked as a day first
   const t = typeof raw.at === 'string' && AT_RE.test(raw.at) && isDay(raw.at.slice(0, 10)) ? Date.parse(raw.at) : NaN;
   if (!Number.isFinite(t)) return { drop: 'at', name };
@@ -496,23 +572,52 @@ export function checkNote(raw, receivedMs) {
 // same note always has the same one, and of the build, so a release build's note is never left out for the same one a
 // dev build on that phone sent before it, whose row is only counted.
 export function noteHash(note, build) {
-  return createHash('sha256').update(JSON.stringify([build, note.name, note.at, note.props])).digest('hex').slice(0, 16);
+  return shortHash([build, note.name, note.at, note.props]);
 }
 
-// The rows a stored value holds: a batch's notes, each as the row it was before SITE-18, or a row stored on its own. A
-// batch from before SITE-20 has no phone and is an iPhone's, as is a row stored on its own (addFact).
+function shortHash(what) {
+  return createHash('sha256').update(JSON.stringify(what)).digest('hex').slice(0, 16);
+}
+
+// The rows a stored value holds: a batch's notes, each as the row it was before SITE-18, or a row stored on its own; none
+// for what wasn't taken (countLost). A batch from before SITE-20 has no phone and is an iPhone's, as is a row stored on its
+// own (addFact); a row has an appstore only when its batch said one.
 export function rowsOf(value) {
-  if (!value || typeof value !== 'object') return [];
+  if (!value || typeof value !== 'object' || value.dropped || value.refused) return [];
   if (!Array.isArray(value.notes)) return [value];
-  const { install, build, version, phone = 'iphone', received } = value;
-  return value.notes.filter((n) => n && typeof n === 'object').map(({ name, at, props }) => ({ install, build, version, phone, name, at, props, received }));
+  const { install, build, version, phone = 'iphone', appstore, received } = value;
+  const said = appstore === undefined ? {} : { appstore };
+  return value.notes.filter((n) => n && typeof n === 'object').map(({ name, at, props }) => ({ install, build, version, phone, ...said, name, at, props, received }));
 }
 
-// The log's word for a drop: the reason, the note's name and the prop, never a value; a name or a prop that is not a
-// plain word shows as "?".
-function dropReason(checked) {
-  const word = (s) => (/^[A-Za-z0-9_]{1,40}$/.test(s) ? s : '?');
-  return [checked.drop, checked.name, checked.prop].filter((s) => typeof s === 'string').map((s, i) => (i ? word(s) : s)).join(':');
+// What a dropped note is counted under, in the log and in the store: the reason, the note's name and the prop's, never a
+// value. A name that isn't one of ours shows as it is only when it looks like one, small letters and _, 32 at most; any
+// other is "?", and so are those past the day's MOST_NAMES (keepNames).
+const OUR_NAMES = new Set(Object.entries(NOTES).flatMap(([name, props]) => [name, ...Object.keys(props)]));
+const LIKE_OURS = /^[a-z_]{1,32}$/;
+
+function dropKey({ drop, name, prop }) {
+  const word = (s) => (OUR_NAMES.has(s) || LIKE_OURS.test(s) ? s : '?');
+  return [drop, ...[name, prop].filter((s) => typeof s === 'string').map(word)].join(':');
+}
+
+// The name in such a key that isn't one of ours: an unknown note's, or an unknown prop's of a note we have. Else null.
+function strangerIn(key) {
+  const [reason, name, prop] = key.split(':');
+  const given = reason === 'name' ? name : reason === 'prop' ? prop : null;
+  return given && given !== '?' && !OUR_NAMES.has(given) ? given : null;
+}
+
+// The drops with no more names that aren't ours than `names` has room for: it takes the new ones until it's full, and
+// what's past them goes under "?".
+function keepNames(dropped, names) {
+  const out = {};
+  for (const [key, n] of Object.entries(dropped)) {
+    const stranger = strangerIn(key);
+    if (stranger && !names.includes(stranger) && names.length < MOST_NAMES) names.push(stranger);
+    count(out, stranger && !names.includes(stranger) ? key.replace(/[^:]+$/, '?') : key, n);
+  }
+  return out;
 }
 
 /* ---------------- summaries ---------------- */
@@ -1012,6 +1117,9 @@ export function dayInDallas(ms) {
 export function own(o, k) { return Object.hasOwn(o, k) ? o[k] : null; }
 
 function count(o, k, n = 1) { o[k] = (own(o, k) || 0) + n; }
+
+// A store call, and once more when it fails: a write under the same key can't count twice.
+function twice(call) { return call().catch(call); }
 
 function earliest(a, b) {
   if (a === null || a === undefined) return b === undefined ? null : b;
