@@ -622,15 +622,15 @@ test('terms.html: on the App Store, the plans and their prices, the Android list
   pageFooter(terms, 'terms');
 });
 
-// Terms in six parts (SITE-12 §1.2, SITE-16 §2), each an h2 over its paragraphs, as Privacy has them: the app,
-// under Apple's standard license or Google Play's terms; the plans; the prices; the Android list; the trademarks, Apple's
-// and Google's each on its own (SITE-23); the questions.
-test('terms.html: the title, its date, then six headings in order, each over its part, and nothing else', () => {
+// Terms in seven parts (SITE-12 §1.2, SITE-16 §2), each an h2 over its paragraphs, as Privacy has them: the app,
+// under Apple's standard license or Google Play's terms; the plans; the prices; food allergies (SITE-23); the Android list; the
+// trademarks, Apple's and Google's each on its own (SITE-23); the questions.
+test('terms.html: the title, its date, then seven headings in order, each over its part, and nothing else', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(terms);
   assert.ok(main, 'the main');
   const blocks = [...main[1].matchAll(/<(h1|h2|p)>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', 'h2', 'p', 'h2', ...Array(8).fill('p'), 'h2', 'p', 'h2', 'p', 'h2', 'p', 'p', 'h2', 'p'], 'the title, its date, then each heading over its paragraphs');
-  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['The app.', 'Plans.', 'Prices in the app.', 'The Android list.', 'Trademarks.', 'Questions.']);
+  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', 'h2', 'p', 'h2', ...Array(8).fill('p'), 'h2', 'p', 'h2', 'p', 'h2', 'p', 'h2', 'p', 'p', 'h2', 'p'], 'the title, its date, then each heading over its paragraphs');
+  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['The app.', 'Plans.', 'Prices in the app.', 'Food allergies.', 'The Android list.', 'Trademarks.', 'Questions.']);
   assert.equal(main[1].replace(/<(h1|h2|p)>[\s\S]*?<\/\1>/g, '').trim(), '', 'nothing else in the main');
 });
 
@@ -647,8 +647,8 @@ test('terms.html: The app.\'s words link Apple\'s Licensed Application End User 
 // Apple's license; Plans. from the page's own plan paragraphs, with the app's "free week" for "free trial";
 // the prices; from launch day (SITE-16 §2, §2b) the Android list in one paragraph, with its two free weeks and
 // "This website is provided as is." at its end, and Apple's marks; and the address as a link. SITE-23: paying, canceling
-// and refunds on an iPhone and on Android, a plan for one kind of phone, the list of testers, and Google's marks.
-test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2), for an iPhone and for Android (SITE-23)', () => {
+// and refunds on an iPhone and on Android, a plan for one kind of phone, food allergies, the list of testers, and Google's marks.
+test('terms.html: word for word, in its seven parts (SITE-12 §1, SITE-16 §2), for an iPhone and for Android (SITE-23)', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(terms);
   assert.ok(main, 'the main');
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
@@ -669,6 +669,8 @@ test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2), fo
     ['p', 'On iPhone, refunds are handled by Apple, not by us. You can ask Apple for one at reportaproblem.apple.com. On Android, you can ask Google Play for a refund, or write to us.'],
     ['h2', 'Prices in the app.'],
     ['p', 'Grocery totals in the app add up estimates of regular shelf prices, never sale prices, and any prices you type in yourself. They don’t include tax and can differ from what a store charges on the day. Parakeet isn’t affiliated with or endorsed by any store.'],
+    ['h2', 'Food allergies.'],
+    ['p', 'Parakeet plans dinners. It isn’t medical advice. Dinners with the allergies you pick are left out. But brands differ, labels change, and we haven’t read them all. So read every label, every time.'],
     ['h2', 'The Android list.'],
     ['p', 'An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also write to you about the test and add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over. Everyone on the Android list gets two free weeks (14 days) when Parakeet is on Android, sent with that email. Replying to that email, or writing to the address below, removes it. This website is provided as is.'],
     ['h2', 'Trademarks.'],
@@ -683,6 +685,20 @@ test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2), fo
   assert.doesNotMatch(main[1], /This page describes it before launch/, 'the old first paragraph is gone');
   assert.match(terms, /<footer class="footer">\n  <p>Parakeet is on the App Store\.<\/p>/, 'the footer\'s launch-day line (SITE-16 §2)');
   assert.ok(textOf(privacy).includes('An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also write to you about the test and add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over.'), 'the same four sentences as Privacy\'s (SITE-23)');
+});
+
+// SITE-23: what picking an allergy does, and right after it what it can't do, so nobody reads the first without the second.
+test('terms.html: "Food allergies." right after "Prices in the app.": no medical advice, what is left out, and then to read every label (SITE-23)', () => {
+  const [, before, part, after] = /<h2>([^<]*)<\/h2>\s*<p>[^<]*<\/p>\s*<h2>Food allergies\.<\/h2>\s*<p>([^<]*)<\/p>\s*<h2>([^<]*)<\/h2>/.exec(terms);
+  assert.deepEqual([before, after], ['Prices in the app.', 'The Android list.']);
+  assert.deepEqual(part.split(/(?<=\.) /), [
+    'Parakeet plans dinners.',
+    'It isn’t medical advice.',
+    'Dinners with the allergies you pick are left out.',
+    'But brands differ, labels change, and we haven’t read them all.',
+    'So read every label, every time.'
+  ]);
+  assert.equal(count(/allerg/gi, textOf(terms)), 2, 'Terms names allergies in this part alone: its heading, and the sentence on what is left out');
 });
 
 test('support.html: word for word (the address, seven questions and their answers, for an iPhone and for Android, SITE-23), the one link to Apple, the questions at 20/700', () => {
