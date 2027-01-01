@@ -4,8 +4,26 @@
 //
 // "Send this list" opens the phone's own share sheet with the list in words, the way the app writes one it shares. A browser that
 // can't share says "Copy this list", and copies it.
+//
+// Print and Send are counted, each once a visit (SITE-30): this says so, and app.js sends the row.
 (function () {
   'use strict';
+
+  var counted = {};
+  function count(button) {
+    if (counted[button]) return;
+    counted[button] = true;
+    document.dispatchEvent(new CustomEvent('week-tap', { detail: button }));
+  }
+
+  // However a print starts, by the button below or by the browser's own way, where the browser tells the page
+  var printed = function () { count('print'); };
+  window.addEventListener('beforeprint', printed);
+  try {
+    var paper = window.matchMedia('print');
+    var turned = function () { if (paper.matches) printed(); };
+    if (paper.addEventListener) paper.addEventListener('change', turned); else paper.addListener(turned);
+  } catch (e) { /* beforeprint alone, then */ }
 
   if (/BytedanceWebview|musical_ly|TikTok|Instagram|FBAN|FBAV|FB_IAB|FBIOS|FB4A|Pinterest/i.test(navigator.userAgent)) {
     var how = document.createElement('p');
@@ -20,7 +38,7 @@
 
   if (window.print) {
     print.hidden = false;
-    print.addEventListener('click', function () { window.print(); });
+    print.addEventListener('click', function () { printed(); window.print(); });
   } else {
     print.remove();
   }
@@ -67,6 +85,7 @@
     var words = listInWords();
     var copying = navigator.clipboard ? navigator.clipboard.writeText(words) : Promise.reject();
     copying.catch(function () { copyTheOldWay(words); }).then(function () {
+      count('send');
       send.textContent = 'Your list is copied.';
       clearTimeout(back);
       back = setTimeout(function () { send.textContent = COPY; }, 5000);
@@ -74,7 +93,7 @@
   }
 
   function share() {
-    navigator.share({ text: listInWords() }).catch(function (error) {
+    navigator.share({ text: listInWords() }).then(function () { count('send'); }, function (error) {
       if (error.name === 'AbortError' || error.name === 'InvalidStateError') return;   // the sheet was closed, or is still open
       send.textContent = COPY;
       send.removeEventListener('click', share);

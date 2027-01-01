@@ -211,7 +211,7 @@ test('a video row stores its state; seen stores nothing extra', async () => {
   assert.equal(v.video, 'playing');
   assert.equal((await one({ event: 'video', ...tagged, video: 'blocked' })).video, 'blocked');
   const s = await one({ event: 'seen', ...tagged, button: 'reserve', email: 'a@example.com', video: 'playing', seconds: 5 });
-  assert.deepEqual(Object.keys(s).sort(), ['device', 'event', 'flag', 'inapp', 'received', 'ref', 'ts', 'utm_campaign', 'utm_content', 'utm_medium', 'utm_source', 'vid']);
+  assert.deepEqual(Object.keys(s).sort(), ['device', 'event', 'flag', 'inapp', 'page', 'received', 'ref', 'ts', 'utm_campaign', 'utm_content', 'utm_medium', 'utm_source', 'vid']);
 });
 
 test('leave: seconds clamped to [0, 7 days] and rounded; the video state rides along as video or video_final', async () => {

@@ -54,26 +54,30 @@ test('the rows and summaries of days more than 2 years old go; the counters of d
   assert.equal(again.done, true);
 });
 
-test('both phones\' rows and facts go once 2 years old, their shares too; the newer ones are read as before', async () => {
+test('both phones\' rows and facts go once 2 years old, their shares and what was dropped too; the newer ones are read as before', async () => {
   const t = createBeaconTest({ env: { LAUNCH_AT: '2026-01-01T00:00:00Z' } });
   for (const day of ['2026-11-19', '2026-11-21']) {
     for (const phone of ['iphone', 'android']) {
       t.clock.set(`${day}T12:05:00.000Z`);
       await sendOk(t.handler, batch(installId(`${day} ${phone}`), [note('open', { first: true }, `${day}T12:00:00.000Z`), note('shared', { what: 'list', done: phone === 'iphone' ? true : null }, `${day}T12:01:00.000Z`)], { phone }));
     }
+    await sendOk(t.handler, batch(installId(`${day} iphone`), [note('made_up', {}, `${day}T12:02:00.000Z`)], { phone: 'iphone' }));
   }
+  const lost = () => Object.keys(t.blobs.dump('app-events')).filter((key) => key.endsWith('-lost')).map((key) => key.slice(0, 10));
+  assert.deepEqual(lost(), ['2026-11-19', '2026-11-21']);
   t.clock.set('2026-11-23T00:00:00.000Z');
   const all = await readJson(t.handler); // keeps the summaries
-  assert.deepEqual([all.launch.installs, all.android.launch.installs, all.launch.shares.list.times, all.android.launch.shares.list.times], [2, 2, 2, 2]);
+  assert.deepEqual([all.real_people.iphone.installs, all.real_people.android.installs, all.real_people.iphone.shares.list.times, all.real_people.android.shares.list.times], [2, 2, 2, 2]);
   const c = clock('2028-11-20T00:00:30.000Z');
-  assert.deepEqual((await prune({ getStore: t.blobs.getStore, now: c.now, logger: quiet })).deleted, { summaries: 2, caps: 4, rows: 2 });
+  assert.deepEqual((await prune({ getStore: t.blobs.getStore, now: c.now, logger: quiet })).deleted, { summaries: 2, caps: 6, rows: 3 });
+  assert.deepEqual(lost(), ['2026-11-21']);
   const left = JSON.stringify([t.blobs.dump('app-events'), t.blobs.dump('app-summaries'), t.blobs.dump('app-caps')]);
   for (const phone of ['iphone', 'android']) assert.ok(!left.includes(installId(`2026-11-19 ${phone}`)), phone);
   t.clock.set('2028-11-20T00:01:00.000Z');
   const kept = await readJson(t.handler);
-  assert.deepEqual([kept.launch.installs, kept.android.launch.installs], [1, 1]);
-  assert.deepEqual(kept.launch.shares.list, { times: 1, done: 1, unknown: 0, installs: 1 });
-  assert.deepEqual(kept.android.launch.shares.list, { times: 1, done: 0, unknown: 1, installs: 1 });
+  assert.deepEqual([kept.real_people.iphone.installs, kept.real_people.android.installs], [1, 1]);
+  assert.deepEqual(kept.real_people.iphone.shares.list, { times: 1, done: 1, unknown: 0, installs: 1 });
+  assert.deepEqual(kept.real_people.android.shares.list, { times: 1, done: 0, unknown: 1, installs: 1 });
 });
 
 test('a run stops at its budget and says so; the next run goes on and finishes', async () => {

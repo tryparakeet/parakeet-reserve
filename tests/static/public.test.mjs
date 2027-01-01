@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve, extname, relative } from 'node:path';
-import { BUTTONS } from '../../netlify/functions/event.mjs';
+import { BUTTONS, PAGES } from '../../netlify/functions/event.mjs';
 import { aboutPage } from '../../scripts/about-page.mjs';
 import { piecesOf } from '../../scripts/page-frame.mjs';
 
@@ -268,10 +268,17 @@ test('index.html data-tap: each is one of event.mjs\'s BUTTONS; app_store and an
     assert.match(row, /^<(a|div) class="[^"]*\bfor-reserve\b/, `${t.html}: shown on an iPhone and a computer`);
   }
   assert.deepEqual([...new Set(taps.map((t) => t.tap))].sort(), ['android', 'app_store'], 'only the App Store links and Android\'s buttons on the page');
-  assert.deepEqual([...BUTTONS].sort(), ['android', 'app_store', 'plan_monthly', 'plan_yearly', 'play', 'reserve'], 'reserve, the plans and play are still allowlisted, for pages kept from before');
+  assert.deepEqual([...BUTTONS].sort(), ['android', 'app_store', 'plan_monthly', 'plan_yearly', 'play', 'print', 'reserve', 'send'], 'reserve, the plans and play are still allowlisted, for pages kept from before');
   assert.doesNotMatch(app, /'play'/, 'app.js never sends play');
+  const said = [...read('weeks.js').matchAll(/\bcount\('([^']*)'\)/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(said)].sort(), ['print', 'send'], 'a free week\'s two are said by weeks.js (SITE-30), and app.js sends the row');
   assert.doesNotMatch(index, /data-tap="(reserve|plan_yearly|plan_monthly)"|data-plan=|role="radio"|\sid="hold"/, 'no Reserve, no plan and no Hold my spot');
   assert.doesNotMatch(index, /data-tap="[^"]*"[^>]*data-tap=/, 'no element carries two data-tap attributes');
+});
+
+test('the pages a row can say (event.mjs\'s PAGES) are the pages of public/ that load app.js, each by its address (SITE-30)', () => {
+  const counting = files.filter((f) => extname(f) === '.html' && readFileSync(f, 'utf8').includes('<script src="/app.js" defer>'));
+  assert.deepEqual([...PAGES].sort(), counting.map((f) => `/${relative(PUBLIC, f).replace(/(^index)?\.html$/, '')}`).sort());
 });
 
 test('index.html pictures: no clip; the bird and the wordmark inline (currentColor); every img sized and decoded async under /media but Apple\'s badge; the phones\' screens; no seen target', () => {
@@ -487,7 +494,7 @@ test('privacy.html: the cookie, the retention, nothing sold or shared but a test
   for (const s of ['90 days', 'ever sold or shared', 'list of testers', 'deleted', 'support.parakeet@gmail.com']) {
     assert.ok(text.toLowerCase().includes(s.toLowerCase()), `privacy says: ${s}`);
   }
-  for (const s of ['tapped', 'seconds on the page', 'device type', 'TikTok', 'Instagram', 'Facebook', 'video', 'email']) {
+  for (const s of ['tapped', 'printed', 'seconds on the page', 'device type', 'TikTok', 'Instagram', 'Facebook', 'email']) {
     assert.ok(text.includes(s), `privacy lists the row contents: ${s}`);
   }
   for (const gone of ['in development', 'launch plus 90 days', 'one email, on launch day', 'send one email when Parakeet launches']) {
@@ -504,8 +511,19 @@ test('privacy.html: the cookie, the retention, nothing sold or shared but a test
 // (P-393 makes each bold lead-in a heading over its part), the page's ’ for each apostrophe, after the page's own
 // parts and before Subscriptions. SITE-11 §1 brings it to BEACON.md §3, note by note and value by value, and
 // says the counts, not the app as a whole, never carry the phone's identifiers. SITE-18 §2 names the random id App ID,
-// as the app's Settings shows it. SITE-23: the phone's own backup, and the food to use up without the app's name for it.
-const IN_THE_APP = 'The app counts what people do in it, so we can see what works and fix what doesn’t: the app opened, setup’s pages, a week built, a recipe opened, a dish looked up on its source or the web, the list opened and ticked, a price typed, a dinner marked cooked, a thumb, a swap, a dinner hidden, a list or a recipe shared and whether it was sent, the grocery day, My Kitchen opened, an item marked gone or past its date, whether reminders are allowed, the paywall, the plans, the free week or a code’s free time, a paid plan started and a restore. Each count carries the time, the app’s version, whether your phone is an iPhone or an Android, and your App ID, a random id the app makes when it’s installed. Some also carry the store chain, the first three digits of the ZIP code, the household’s size, the diet, the budget, how many nights, the week’s estimated total, which dinners were picked, the plan, the week, night, dinner or grocery item a count is about, the screen that opened the paywall or the plans, the day the grocery day moved to, how many foods the app shows you to use up and, for a food marked gone, how many days it kept and had left. When you tell us your store, a food you skip or a way you cook is missing, we count the pick from our list, and for a store the first three digits of the ZIP code; nothing you type is sent. The counts never carry a name, an email, your exact location or full ZIP code, the phone’s identifiers, your notes, your own list items or the prices you type. Your notes, your lists and the prices you type stay on your phone. If your phone backs up its apps, to iCloud or to your Google account, that copy has them too. It’s yours, and we can’t see it. The counts are stored on Netlify, in the United States, and kept 2 years, then deleted.';
+// as the app's Settings shows it. SITE-30 §5 adds January's: whether the prices loaded, a press on the button that starts a
+// plan and how it ended, where the app came from, and where somebody first heard about it. SITE-23: the phone's own backup, the
+// food to use up without the app's name for it, and the allergies, which stay on the phone.
+const IN_THE_APP = 'The app counts what people do in it, so we can see what works and fix what doesn’t: the app opened, setup’s pages, a week built, a recipe opened, a dish looked up on its source or the web, the list opened and ticked, a price typed, a dinner marked cooked, a thumb, a swap, a dinner hidden, a list or a recipe shared and whether it was sent, the grocery day, My Kitchen opened, an item marked gone or past its date, whether reminders are allowed, the paywall, the plans and whether their prices loaded, a press on the button that starts a plan, a purchase that ended with no plan, the free week or a code’s free time, a paid plan started and a restore. Each count carries the time, the app’s version, whether your phone is an iPhone or an Android, and your App ID, a random id the app makes when it’s installed. On iPhone, a count can also say whether the app came from the App Store or is a test build. Some also carry the store chain, the first three digits of the ZIP code, the household’s size, the diet, the budget, how many nights, the week’s estimated total, which dinners were picked, the plan, how a purchase ended (closed, waiting or failed), the week, night, dinner or grocery item a count is about, the screen that opened the paywall or the plans, the day the grocery day moved to, how many foods the app shows you to use up and, for a food marked gone, how many days it kept and had left. If you answer where you first heard about Parakeet, your pick from our list is counted too. When you tell us your store, a food you skip or a way you cook is missing, we count the pick from our list, and for a store the first three digits of the ZIP code; nothing you type is sent. The counts never carry a name, an email, your exact location or full ZIP code, the phone’s identifiers, your notes, your own list items or the prices you type. Your notes, your lists, the prices you type and the allergies you pick stay on your phone. If your phone backs up its apps, to iCloud or to your Google account, that copy has them too. It’s yours, and we can’t see it. The counts are stored on Netlify, in the United States, and kept 2 years, then deleted.';
+
+// SITE-23: no note of the app has a place for an allergy, and no file of it that sends something names one. So the page says it
+// once, with the other things that stay on the phone, and right after it that a backup of the phone has them too.
+test('privacy.html: the allergies somebody picks stay on their phone, as their notes, lists and prices do, and no count is said to carry one (SITE-23)', () => {
+  const stays = 'Your notes, your lists, the prices you type and the allergies you pick stay on your phone.';
+  const [, app] = /<h2>In the app\.<\/h2>\s*<p>([\s\S]*?)<\/p>/.exec(privacy);
+  assert.ok(app.includes(` ${stays} If your phone backs up its apps, to iCloud or to your Google account, that copy has them too.`), 'after what the counts never carry, and before the backup');
+  assert.deepEqual(textOf(privacy).split(/(?<=[.?!])\s+/).filter((sentence) => /allerg/i.test(sentence)), [stays], 'the page names allergies nowhere else');
+});
 
 // Your age group. (SITE-23): what the phone tells the app where the law makes it ask, after In the app. and before
 // Subscriptions., with no tag inside.
@@ -563,18 +581,19 @@ test('privacy.html: each part under its heading; the part about the app, word fo
 // data processing terms (Umyt's answer 4). SITE-17 §2: Android's button is tapped on every device, and its date. SITE-18 §2:
 // the App ID in In the app. and Deletion., and its date. SITE-20 §4: what's shared and the kind of phone, in In the app.
 // SITE-22 §6: how long the cookie stays, the screen's size, whether a program runs the browser, the totals that stay, and
-// its date, the day of the merge. SITE-23: the list of testers, the phone's own backup, the age group, and Google Play beside
-// Apple.
-test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, SITE-17\'s buttons, SITE-16\'s launch-day words, SITE-18\'s App ID, SITE-20\'s shares and kind of phone, SITE-22\'s cookie, times, screen, address, totals and date, and SITE-23\'s testers, backup, age group and Google Play', () => {
+// its date, the day of the merge. SITE-30 §5: a free week printed, and its list sent or copied, a new Why., what January's
+// version sends, in In the app., and its date, the day it goes live. SITE-23: the list of testers, the phone's own backup, the
+// age group, and Google Play beside Apple.
+test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, SITE-17\'s buttons, SITE-16\'s launch-day words, SITE-18\'s App ID, SITE-20\'s shares and kind of phone, SITE-22\'s cookie, times, screen, address and totals, SITE-30\'s prints, sends, reasons, January\'s notes and date, and SITE-23\'s testers, backup, age group and Google Play', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   assert.deepEqual([...main[1].matchAll(/<(h1|h2|p)(?: class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Privacy'],
-    ['p', 'Last updated: December 24, 2026.'],
+    ['p', 'Last updated: January 1, 2027.'],
     ['h2', 'What this page collects.'],
-    ['p', 'A random id in a cookie named pk_v, kept until 90 days after your last visit, so one visitor is not counted twice. Event rows, each with its time: the page viewed, which buttons were tapped (the App Store links and Android’s, and before launch Reserve, Yearly and Monthly), whether the plan price came into view before launch, seconds on the page, the utm tags in the link, the website the link was opened from, the device type, the screen’s size, the browser’s identification string, whether the browser says a program is running it, and whether the page opened inside the TikTok, Instagram or Facebook app. An email address, only if one is typed in for Android, with the day it came and the source in its link.'],
+    ['p', 'A random id in a cookie named pk_v, kept until 90 days after your last visit, so one visitor is not counted twice. Event rows, each with its time: the page viewed, which buttons were tapped (the App Store links and Android’s, and before launch Reserve, Yearly and Monthly), whether a free week was printed, and whether its list was sent or copied, whether the plan price came into view before launch, seconds on the page, the utm tags in the link, the website the link was opened from, the device type, the screen’s size, the browser’s identification string, whether the browser says a program is running it, and whether the page opened inside the TikTok, Instagram or Facebook app. An email address, only if one is typed in for Android, with the day it came and the source in its link.'],
     ['h2', 'Why.'],
-    ['p', 'To count how many visitors from our videos go to the App Store (and before launch, how many picked a plan), to check the page works inside the apps, and to write to people who asked for Android.'],
+    ['p', 'To count how many visitors go to the App Store and where they came from (and before launch, how many picked a plan), to see which pages and free weeks are read, printed and sent, to check the page works inside the apps, and to write to people who asked for Android.'],
     ['h2', 'What is not collected.'],
     ['p', 'No name, no location, no advertising identifiers, no third-party analytics, no pixels. Nothing here is ever sold or shared, with one exception: if you say yes to testing the Android app, your address goes on Google Play’s list of testers.'],
     ['h2', 'How long.'],
@@ -611,15 +630,15 @@ test('terms.html: on the App Store, the plans and their prices, the Android list
   pageFooter(terms, 'terms');
 });
 
-// Terms in six parts (SITE-12 §1.2, SITE-16 §2), each an h2 over its paragraphs, as Privacy has them: the app,
-// under Apple's standard license or Google Play's terms; the plans; the prices; the Android list; the trademarks, Apple's
-// and Google's each on its own (SITE-23); the questions.
-test('terms.html: the title, its date, then six headings in order, each over its part, and nothing else', () => {
+// Terms in seven parts (SITE-12 §1.2, SITE-16 §2), each an h2 over its paragraphs, as Privacy has them: the app,
+// under Apple's standard license or Google Play's terms; the plans; the prices; food allergies (SITE-23); the Android list; the
+// trademarks, Apple's and Google's each on its own (SITE-23); the questions.
+test('terms.html: the title, its date, then seven headings in order, each over its part, and nothing else', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(terms);
   assert.ok(main, 'the main');
   const blocks = [...main[1].matchAll(/<(h1|h2|p)>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', 'h2', 'p', 'h2', ...Array(8).fill('p'), 'h2', 'p', 'h2', 'p', 'h2', 'p', 'p', 'h2', 'p'], 'the title, its date, then each heading over its paragraphs');
-  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['The app.', 'Plans.', 'Prices in the app.', 'The Android list.', 'Trademarks.', 'Questions.']);
+  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', 'h2', 'p', 'h2', ...Array(8).fill('p'), 'h2', 'p', 'h2', 'p', 'h2', 'p', 'h2', 'p', 'p', 'h2', 'p'], 'the title, its date, then each heading over its paragraphs');
+  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['The app.', 'Plans.', 'Prices in the app.', 'Food allergies.', 'The Android list.', 'Trademarks.', 'Questions.']);
   assert.equal(main[1].replace(/<(h1|h2|p)>[\s\S]*?<\/\1>/g, '').trim(), '', 'nothing else in the main');
 });
 
@@ -636,8 +655,8 @@ test('terms.html: The app.\'s words link Apple\'s Licensed Application End User 
 // Apple's license; Plans. from the page's own plan paragraphs, with the app's "free week" for "free trial";
 // the prices; from launch day (SITE-16 §2, §2b) the Android list in one paragraph, with its two free weeks and
 // "This website is provided as is." at its end, and Apple's marks; and the address as a link. SITE-23: paying, canceling
-// and refunds on an iPhone and on Android, a plan for one kind of phone, the list of testers, and Google's marks.
-test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2), for an iPhone and for Android (SITE-23)', () => {
+// and refunds on an iPhone and on Android, a plan for one kind of phone, food allergies, the list of testers, and Google's marks.
+test('terms.html: word for word, in its seven parts (SITE-12 §1, SITE-16 §2), for an iPhone and for Android (SITE-23)', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(terms);
   assert.ok(main, 'the main');
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
@@ -658,6 +677,8 @@ test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2), fo
     ['p', 'On iPhone, refunds are handled by Apple, not by us. You can ask Apple for one at reportaproblem.apple.com. On Android, you can ask Google Play for a refund, or write to us.'],
     ['h2', 'Prices in the app.'],
     ['p', 'Grocery totals in the app add up estimates of regular shelf prices, never sale prices, and any prices you type in yourself. They don’t include tax and can differ from what a store charges on the day. Parakeet isn’t affiliated with or endorsed by any store.'],
+    ['h2', 'Food allergies.'],
+    ['p', 'Parakeet plans dinners. It isn’t medical advice. Dinners with the allergies you pick are left out. But brands differ, labels change, and we haven’t read them all. So read every label, every time.'],
     ['h2', 'The Android list.'],
     ['p', 'An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also write to you about the test and add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over. Everyone on the Android list gets two free weeks (14 days) when Parakeet is on Android, sent with that email. Replying to that email, or writing to the address below, removes it. This website is provided as is.'],
     ['h2', 'Trademarks.'],
@@ -672,6 +693,20 @@ test('terms.html: word for word, in its six parts (SITE-12 §1, SITE-16 §2), fo
   assert.doesNotMatch(main[1], /This page describes it before launch/, 'the old first paragraph is gone');
   assert.match(terms, /<footer class="footer">\n  <p>Parakeet is on the App Store\.<\/p>/, 'the footer\'s launch-day line (SITE-16 §2)');
   assert.ok(textOf(privacy).includes('An address left for Android is kept until 90 days after Parakeet is on Android, then deleted. It is used to tell you when it’s out, and maybe once before, to ask if you’d like to try it early, and nothing else. If you say yes to trying it early, we also write to you about the test and add your address to Google Play’s list of testers. That’s how Google lets you in, and we take it off when the test is over.'), 'the same four sentences as Privacy\'s (SITE-23)');
+});
+
+// SITE-23: what picking an allergy does, and right after it what it can't do, so nobody reads the first without the second.
+test('terms.html: "Food allergies." right after "Prices in the app.": no medical advice, what is left out, and then to read every label (SITE-23)', () => {
+  const [, before, part, after] = /<h2>([^<]*)<\/h2>\s*<p>[^<]*<\/p>\s*<h2>Food allergies\.<\/h2>\s*<p>([^<]*)<\/p>\s*<h2>([^<]*)<\/h2>/.exec(terms);
+  assert.deepEqual([before, after], ['Prices in the app.', 'The Android list.']);
+  assert.deepEqual(part.split(/(?<=\.) /), [
+    'Parakeet plans dinners.',
+    'It isn’t medical advice.',
+    'Dinners with the allergies you pick are left out.',
+    'But brands differ, labels change, and we haven’t read them all.',
+    'So read every label, every time.'
+  ]);
+  assert.equal(count(/allerg/gi, textOf(terms)), 2, 'Terms names allergies in this part alone: its heading, and the sentence on what is left out');
 });
 
 test('support.html: word for word (the address, seven questions and their answers, for an iPhone and for Android, SITE-23), the one link to Apple, the questions at 20/700', () => {

@@ -146,7 +146,8 @@
     utm_content: param('utm_content'),
     device: device,
     inapp: inapp,
-    ref: refOrigin(doc.referrer)
+    ref: refOrigin(doc.referrer),
+    page: location.pathname.toLowerCase().replace(/(\/index)?(\.html)?\/*$/, '') || '/'
   };
 
   /* ---------- transport ---------- */
@@ -232,6 +233,10 @@
       if (button === 'android') openSheet();
     } catch (e) {}
   }
+
+  /* A free week that was printed, or whose list was sent or copied: weeks.js says so, once a visit (SITE-30). The row goes
+     the way the App Store's does, since the page may be behind the printer's or the share sheet's window by then. */
+  doc.addEventListener('week-tap', function (ev) { beacon('tap', { button: ev.detail }); });
 
   /* ---------- events ---------- */
 
