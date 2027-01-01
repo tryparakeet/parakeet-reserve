@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve, extname, relative } from 'node:path';
-import { BUTTONS } from '../../netlify/functions/event.mjs';
+import { BUTTONS, PAGES } from '../../netlify/functions/event.mjs';
 import { aboutPage } from '../../scripts/about-page.mjs';
 import { piecesOf } from '../../scripts/page-frame.mjs';
 
@@ -268,10 +268,17 @@ test('index.html data-tap: each is one of event.mjs\'s BUTTONS; app_store and an
     assert.match(row, /^<(a|div) class="[^"]*\bfor-reserve\b/, `${t.html}: shown on an iPhone and a computer`);
   }
   assert.deepEqual([...new Set(taps.map((t) => t.tap))].sort(), ['android', 'app_store'], 'only the App Store links and Android\'s buttons on the page');
-  assert.deepEqual([...BUTTONS].sort(), ['android', 'app_store', 'plan_monthly', 'plan_yearly', 'play', 'reserve'], 'reserve, the plans and play are still allowlisted, for pages kept from before');
+  assert.deepEqual([...BUTTONS].sort(), ['android', 'app_store', 'plan_monthly', 'plan_yearly', 'play', 'print', 'reserve', 'send'], 'reserve, the plans and play are still allowlisted, for pages kept from before');
   assert.doesNotMatch(app, /'play'/, 'app.js never sends play');
+  const said = [...read('weeks.js').matchAll(/\bcount\('([^']*)'\)/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(said)].sort(), ['print', 'send'], 'a free week\'s two are said by weeks.js (SITE-30), and app.js sends the row');
   assert.doesNotMatch(index, /data-tap="(reserve|plan_yearly|plan_monthly)"|data-plan=|role="radio"|\sid="hold"/, 'no Reserve, no plan and no Hold my spot');
   assert.doesNotMatch(index, /data-tap="[^"]*"[^>]*data-tap=/, 'no element carries two data-tap attributes');
+});
+
+test('the pages a row can say (event.mjs\'s PAGES) are the pages of public/ that load app.js, each by its address (SITE-30)', () => {
+  const counting = files.filter((f) => extname(f) === '.html' && readFileSync(f, 'utf8').includes('<script src="/app.js" defer>'));
+  assert.deepEqual([...PAGES].sort(), counting.map((f) => `/${relative(PUBLIC, f).replace(/(^index)?\.html$/, '')}`).sort());
 });
 
 test('index.html pictures: no clip; the bird and the wordmark inline (currentColor); every img sized and decoded async under /media but Apple\'s badge; the phones\' screens; no seen target', () => {
@@ -487,7 +494,7 @@ test('privacy.html: the cookie, the retention, nothing sold or shared but a test
   for (const s of ['90 days', 'ever sold or shared', 'list of testers', 'deleted', 'support.parakeet@gmail.com']) {
     assert.ok(text.toLowerCase().includes(s.toLowerCase()), `privacy says: ${s}`);
   }
-  for (const s of ['tapped', 'seconds on the page', 'device type', 'TikTok', 'Instagram', 'Facebook', 'video', 'email']) {
+  for (const s of ['tapped', 'printed', 'seconds on the page', 'device type', 'TikTok', 'Instagram', 'Facebook', 'email']) {
     assert.ok(text.includes(s), `privacy lists the row contents: ${s}`);
   }
   for (const gone of ['in development', 'launch plus 90 days', 'one email, on launch day', 'send one email when Parakeet launches']) {
@@ -504,8 +511,10 @@ test('privacy.html: the cookie, the retention, nothing sold or shared but a test
 // (P-393 makes each bold lead-in a heading over its part), the page's ’ for each apostrophe, after the page's own
 // parts and before Subscriptions. SITE-11 §1 brings it to BEACON.md §3, note by note and value by value, and
 // says the counts, not the app as a whole, never carry the phone's identifiers. SITE-18 §2 names the random id App ID,
-// as the app's Settings shows it. SITE-23: the phone's own backup, and the food to use up without the app's name for it.
-const IN_THE_APP = 'The app counts what people do in it, so we can see what works and fix what doesn’t: the app opened, setup’s pages, a week built, a recipe opened, a dish looked up on its source or the web, the list opened and ticked, a price typed, a dinner marked cooked, a thumb, a swap, a dinner hidden, a list or a recipe shared and whether it was sent, the grocery day, My Kitchen opened, an item marked gone or past its date, whether reminders are allowed, the paywall, the plans, the free week or a code’s free time, a paid plan started and a restore. Each count carries the time, the app’s version, whether your phone is an iPhone or an Android, and your App ID, a random id the app makes when it’s installed. Some also carry the store chain, the first three digits of the ZIP code, the household’s size, the diet, the budget, how many nights, the week’s estimated total, which dinners were picked, the plan, the week, night, dinner or grocery item a count is about, the screen that opened the paywall or the plans, the day the grocery day moved to, how many foods the app shows you to use up and, for a food marked gone, how many days it kept and had left. When you tell us your store, a food you skip or a way you cook is missing, we count the pick from our list, and for a store the first three digits of the ZIP code; nothing you type is sent. The counts never carry a name, an email, your exact location or full ZIP code, the phone’s identifiers, your notes, your own list items or the prices you type. Your notes, your lists and the prices you type stay on your phone. If your phone backs up its apps, to iCloud or to your Google account, that copy has them too. It’s yours, and we can’t see it. The counts are stored on Netlify, in the United States, and kept 2 years, then deleted.';
+// as the app's Settings shows it. SITE-30 §5 adds January's: whether the prices loaded, a press on the button that starts a
+// plan and how it ended, where the app came from, and where somebody first heard about it. SITE-23: the phone's own backup, and
+// the food to use up without the app's name for it.
+const IN_THE_APP = 'The app counts what people do in it, so we can see what works and fix what doesn’t: the app opened, setup’s pages, a week built, a recipe opened, a dish looked up on its source or the web, the list opened and ticked, a price typed, a dinner marked cooked, a thumb, a swap, a dinner hidden, a list or a recipe shared and whether it was sent, the grocery day, My Kitchen opened, an item marked gone or past its date, whether reminders are allowed, the paywall, the plans and whether their prices loaded, a press on the button that starts a plan, a purchase that ended with no plan, the free week or a code’s free time, a paid plan started and a restore. Each count carries the time, the app’s version, whether your phone is an iPhone or an Android, and your App ID, a random id the app makes when it’s installed. On iPhone, a count can also say whether the app came from the App Store or is a test build. Some also carry the store chain, the first three digits of the ZIP code, the household’s size, the diet, the budget, how many nights, the week’s estimated total, which dinners were picked, the plan, how a purchase ended (closed, waiting or failed), the week, night, dinner or grocery item a count is about, the screen that opened the paywall or the plans, the day the grocery day moved to, how many foods the app shows you to use up and, for a food marked gone, how many days it kept and had left. If you answer where you first heard about Parakeet, your pick from our list is counted too. When you tell us your store, a food you skip or a way you cook is missing, we count the pick from our list, and for a store the first three digits of the ZIP code; nothing you type is sent. The counts never carry a name, an email, your exact location or full ZIP code, the phone’s identifiers, your notes, your own list items or the prices you type. Your notes, your lists and the prices you type stay on your phone. If your phone backs up its apps, to iCloud or to your Google account, that copy has them too. It’s yours, and we can’t see it. The counts are stored on Netlify, in the United States, and kept 2 years, then deleted.';
 
 // The part about subscriptions (SITE-11 §1.4, the brief's words, with the page's ’): after In the app., before
 // Deletion., its last words a link to RevenueCat's own privacy policy. SITE-23: who takes the payment, and what RevenueCat's
@@ -557,17 +566,19 @@ test('privacy.html: each part under its heading; the part about the app, word fo
 // data processing terms (Umyt's answer 4). SITE-17 §2: Android's button is tapped on every device, and its date. SITE-18 §2:
 // the App ID in In the app. and Deletion., and its date. SITE-20 §4: what's shared and the kind of phone, in In the app.
 // SITE-22 §6: how long the cookie stays, the screen's size, whether a program runs the browser, the totals that stay, and
-// its date, the day of the merge. SITE-23: the list of testers, the phone's own backup, and Google Play beside Apple.
-test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, SITE-17\'s buttons, SITE-16\'s launch-day words, SITE-18\'s App ID, SITE-20\'s shares and kind of phone, SITE-22\'s cookie, times, screen, address, totals and date, and SITE-23\'s testers, backup and Google Play', () => {
+// its date, the day of the merge. SITE-30 §5: a free week printed, and its list sent or copied, a new Why., what January's
+// version sends, in In the app., and its date, the day it goes live. SITE-23: the list of testers, the phone's own backup, and
+// Google Play beside Apple.
+test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, SITE-17\'s buttons, SITE-16\'s launch-day words, SITE-18\'s App ID, SITE-20\'s shares and kind of phone, SITE-22\'s cookie, times, screen, address and totals, SITE-30\'s prints, sends, reasons, January\'s notes and date, and SITE-23\'s testers, backup and Google Play', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   assert.deepEqual([...main[1].matchAll(/<(h1|h2|p)(?: class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Privacy'],
-    ['p', 'Last updated: December 24, 2026.'],
+    ['p', 'Last updated: January 1, 2027.'],
     ['h2', 'What this page collects.'],
-    ['p', 'A random id in a cookie named pk_v, kept until 90 days after your last visit, so one visitor is not counted twice. Event rows, each with its time: the page viewed, which buttons were tapped (the App Store links and Android’s, and before launch Reserve, Yearly and Monthly), whether the plan price came into view before launch, seconds on the page, the utm tags in the link, the website the link was opened from, the device type, the screen’s size, the browser’s identification string, whether the browser says a program is running it, and whether the page opened inside the TikTok, Instagram or Facebook app. An email address, only if one is typed in for Android, with the day it came and the source in its link.'],
+    ['p', 'A random id in a cookie named pk_v, kept until 90 days after your last visit, so one visitor is not counted twice. Event rows, each with its time: the page viewed, which buttons were tapped (the App Store links and Android’s, and before launch Reserve, Yearly and Monthly), whether a free week was printed, and whether its list was sent or copied, whether the plan price came into view before launch, seconds on the page, the utm tags in the link, the website the link was opened from, the device type, the screen’s size, the browser’s identification string, whether the browser says a program is running it, and whether the page opened inside the TikTok, Instagram or Facebook app. An email address, only if one is typed in for Android, with the day it came and the source in its link.'],
     ['h2', 'Why.'],
-    ['p', 'To count how many visitors from our videos go to the App Store (and before launch, how many picked a plan), to check the page works inside the apps, and to write to people who asked for Android.'],
+    ['p', 'To count how many visitors go to the App Store and where they came from (and before launch, how many picked a plan), to see which pages and free weeks are read, printed and sent, to check the page works inside the apps, and to write to people who asked for Android.'],
     ['h2', 'What is not collected.'],
     ['p', 'No name, no location, no advertising identifiers, no third-party analytics, no pixels. Nothing here is ever sold or shared, with one exception: if you say yes to testing the Android app, your address goes on Google Play’s list of testers.'],
     ['h2', 'How long.'],

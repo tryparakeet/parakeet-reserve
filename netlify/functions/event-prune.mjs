@@ -13,14 +13,19 @@
 //     day again, so a run cut off in the middle is finished by the next, and /admin shows the day whole.
 //   - An address left for Android is in its own store before its row goes. If it can't be, the row stays.
 //
+// A browser that opens the test link is ours on every day (parakeet-app's docs/SITE-30-WHAT-THE-COUNTS-PAGE-LEARNS.md §4.5),
+// also on those it came before, whose totals are saved by then: as long as such a day has its rows, it is counted and saved
+// again. That never holds a day back: one that is due goes as it was saved. The marks on a day that goes are read first, for
+// the day that is saved that night.
+//
 // The report, for /admin, and the log hold days and counts only.
 
 import { getStore as blobStore } from '@netlify/blobs';
 import { isDeepStrictEqual } from 'node:util';
 import {
   DAY_RE, GATE_START, HOUR_CONCURRENCY, READS_AT_ONCE, REPORT_KEY, SUMMARY_VERSION, TOTALS_STORE,
-  createReads, finalizeDay, hasEmail, hourClosed, hourStart, isCurrent, keepAddress, keyEvent, listDirs, listKeys, mapLimit, mergeSummary, newSummary,
-  plainNames, visitsKeptFrom
+  createReads, finalizeDay, hasEmail, holdsTrue, hourClosed, hourStart, isCurrent, keepAddress, keyEvent, listDirs, listKeys, mapLimit, mergeSummary,
+  newSummary, plainNames, visitorsIn, visitsKeptFrom
 } from './event.mjs';
 
 const BUDGET_MS = 22 * 1000;
@@ -57,11 +62,14 @@ export async function cleanUp({ getStore: from = blobStore, now = Date.now, budg
   const isSaved = (day) => Boolean(state(day)) || isCurrent(saved.days.get(day));
   const waiting = new Set(over.filter((day) => due(day) || !isSaved(day)));
   let room = MOST_DAYS;
+  const leaving = await tried('the marks that go', async () => {
+    const keys = (await mapLimit(over.filter(due), HOUR_CONCURRENCY, (day) => listKeys(store('summaries'), `${day}/`))).flat();
+    return (await mapLimit(keys, READS_AT_ONCE, (key) => store('summaries').get(key, { type: 'json' }))).filter(isCurrent);
+  }) || [];
   for (const day of over.filter((day) => due(day) && isSaved(day))) if (await tried(day, () => remove(day))) waiting.delete(day);
   const swept = await tried('what is left', sweep);
   // a day whose totals couldn't be read is left alone: they may say it is going
-  const open = over.filter((day) => !isSaved(day) && !saved.unread.includes(day));
-  if (open.length) await tried('totals', () => saveAll(open));
+  await tried('totals', () => saveAll(over.filter((day) => !isSaved(day) && !saved.unread.includes(day))));
 
   report.days_waiting = [...waiting].sort();
   report.finished = swept && !waiting.size;
@@ -137,28 +145,28 @@ export async function cleanUp({ getStore: from = blobStore, now = Date.now, budg
     return !rows.includes(false);
   }
 
-  // Saves the totals of these days, one after the other, the oldest first. Whoever came before the start is left out of
-  // every day (event.mjs), so none is saved while an hour before it can't be read.
-  async function saveAll(days) {
-    const early = (await daysWithRows()).filter((day) => hourStart(`${day}/00`) < GATE_START && !state(day));
-    const { hours, kept } = await keptHours([...new Set([...early, ...days])].sort(), deadline);
-    const whole = async (hours) => { // their summaries, or null when one is missing something
-      const { sums } = await sumHours(hours, kept, deadline);
-      return hours.every((at) => sums.has(at) && !sums.get(at).failed) ? hours.map((at) => sums.get(at)) : null;
+  // Saves the totals of these days, one after the other, the oldest first, and then of every day whose saved totals count a
+  // browser that has turned out to be ours. Whoever came before the start, and whoever is ours, is left out of every day
+  // (event.mjs), so every hour that's kept is read, and none is saved while an hour before the start can't be.
+  async function saveAll(open) {
+    const days = (await daysWithRows()).filter((day) => !state(day));
+    const { hours, kept } = await keptHours(days, deadline);
+    const sum = async (hours) => {
+      for (const [at, s] of (await sumHours(hours, kept, deadline)).sums) if (!s.failed) kept.set(at, s);
+      return hours.every((at) => kept.has(at)); // false when one is missing something
     };
-    const before = await whole(hours.filter((at) => hourStart(at) < GATE_START));
-    if (!before) return;
-    const prestart = new Set(before.flatMap((s) => s.pre));
-    for (const day of days) {
-      const done = await tried(day, async () => {
-        const sums = await whole(hours.filter((at) => at.startsWith(`${day}/`)));
-        return sums && save(day, sums, prestart);
-      });
-      if (done && !due(day)) waiting.delete(day);
-    }
+    const of = (day) => hours.filter((at) => at.startsWith(`${day}/`));
+    const summed = (hours) => hours.filter((at) => kept.has(at)).map((at) => kept.get(at));
+    const marks = (list) => new Set([...leaving, ...kept.values()].flatMap((s) => s[list]));
+    const saveOne = (day) => tried(day, async () => await sum(of(day)) && save(day, summed(of(day)), marks('pre'), marks('own')));
+    if (!await sum(hours.filter((at) => hourStart(at) < GATE_START))) return;
+    for (const day of open) if (await saveOne(day) && !due(day)) waiting.delete(day);
+    await sum(hours.filter((at) => hourClosed(at, now()))); // the days that aren't over have marks too
+    const ours = marks('own');
+    for (const day of days.filter(isSaved)) if (!holdsTrue(saved.days.get(day), summed(of(day)), ours) && !await saveOne(day)) waiting.add(day);
   }
 
-  async function save(day, sums, prestart) {
+  async function save(day, sums, prestart, ours) {
     const mail = await emailRows(sums.filter(hasEmail).map((s) => `${day}/${s.hour}`), deadline);
     if (mail.failed || mail.skipped) return false;
     const first = new Map(); // each address once, as it first came that day
@@ -166,7 +174,19 @@ export async function cleanUp({ getStore: from = blobStore, now = Date.now, budg
     await mapLimit([...first.values()], READS_AT_ONCE, (row) => keepAddress(getStore, { email: row.email, day, utm_source: row.utm_source }));
     const all = newSummary(day, '');
     for (const s of sums) mergeSummary(all, s);
-    await put(day, { v: SUMMARY_VERSION, gs: GATE_START, ...finalizeDay(plainNames(all), prestart) });
+    await put(day, { v: SUMMARY_VERSION, gs: GATE_START, ...finalizeDay(plainNames(all), prestart, ours) });
+    // Whom it left out stays with its last hour, since the mark may be another day's and go before this one. That comes
+    // second: until it is there, the day is counted again.
+    const known = Object.fromEntries([['pre', prestart], ['own', ours]].map(([list, ids]) => [list, [...visitorsIn(all, new Set([...ids, ...all.known[list]]))]]));
+    if (known.pre.length + known.own.length > all.known.pre.length + all.known.own.length) {
+      const last = sums[sums.length - 1];
+      last.known = known;
+      await store('summaries').setJSON(`${day}/${last.hour}`, last);
+      // Somebody may have been deleted since these were read (beacon-delete.mjs), and this would bring their id back: a day
+      // that has lost a row in the meantime is counted again.
+      const there = await mapLimit(sums, READS_AT_ONCE, (s) => listKeys(store('events'), `${day}/${s.hour}/`).catch(() => []));
+      if (there.flat().length !== all.rows) return recount(day);
+    }
     return true;
   }
 

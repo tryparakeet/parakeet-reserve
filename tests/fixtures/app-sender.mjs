@@ -1,21 +1,22 @@
-// How the app sends its notes, to test what it makes of an answer: sendOnce() and postWithin() of parakeet-app's
-// src/state/beaconSend.ts as of Dec 24, 2026 (3a21153), without the types and the log lines. createOutbox() stands for its
-// database (src/db/eventsRepo.ts): each note is waiting, on its way or sent. It's a copy, not live code: when the app's rule
-// changes, copy it again.
+// How the app sends its notes, to test what it sends and what it makes of an answer: sendOnce() and postWithin() of
+// parakeet-app's src/state/beaconSend.ts as of Dec 30, 2026 (116099f7, on its branch january), without the types and the log
+// lines. createOutbox() stands for its database (src/db/eventsRepo.ts): each note is waiting, on its way or sent. It's a
+// copy, not live code: when the app's rule changes, copy it again.
 
 const SEND_TIMEOUT_MS = 10_000;
 const MOST_NOTES = 200;
 const MOST_BYTES = 64 * 1024;
 const utf8Bytes = (text) => Buffer.byteLength(text, 'utf8');
 
-export async function sendOnce(deps) {
+export async function sendOnce(deps, beside = false) {
   try {
-    await deps.outbox.cleanUp(deps.now());
-    const { url, key, build, version } = deps.config;
+    if (!beside) await deps.outbox.cleanUp(deps.now());
+    const { url, key, build, version, phone } = deps.config;
     if (url === null || key === null) return 'nothing';
     const install = await deps.install();
     if (install === null) return 'nothing';
-    const envelope = { install: install.id, build, version };
+    const appstore = deps.appstore();
+    const envelope = { install: install.id, build, version, phone, ...(appstore === null ? {} : { appstore }) };
     const room = MOST_BYTES - utf8Bytes(JSON.stringify({ ...envelope, events: [] })) + 2;
     const batch = await deps.outbox.take(MOST_NOTES, room);
     if (batch.length === 0) return 'nothing';

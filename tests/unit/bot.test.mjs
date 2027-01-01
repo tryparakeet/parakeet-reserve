@@ -108,7 +108,7 @@ test('bot beats smoke: a smoke visitor whose pageview carries bot evidence is a 
   const { total } = run(mod, rows);
   assert.equal(total.excluded.bot.uniques, 1);
   assert.equal(total.excluded.bot.plan_taps, 1);
-  assert.equal(total.excluded.smoke.uniques, 0);
+  assert.equal(total.excluded.ours.uniques, 0);
   assert.equal(total.sources.tiktok.uniques, 0);
 });
 

@@ -1,11 +1,15 @@
 // GET /admin/app through beacon.mjs's createHandler(): the key, LAUNCH_AT, the empty read, each of parakeet-app's
 // docs/BEACON.md §5 numbers on small sets of rows, test installs kept apart for good, dev rows only counted, the hour
 // and day summaries (kept once, never read again, summed again on a new version), partial reads, and the 2-year edge.
+// Every install here is a real person's or a test install from before LAUNCH_AT; who else there is, and the read of
+// SITE-30, are in beacon-people.test.mjs.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SUMMARY_VERSION, numbers, newSummary, addRow, mergeSummary, finalizeRead } from '../../netlify/functions/beacon.mjs';
+import { SUMMARY_VERSION, newSummary, addRow, mergeSummary, finalizeRead } from '../../netlify/functions/beacon.mjs';
 import { createBeaconTest, send, sendOk, readApp, readJson, batch, note, noteRows, storeOld, asOld, installId, ADMIN_KEY } from '../helpers/beacon.mjs';
+import { countAtOnce } from '../helpers/at-once.mjs';
+import { createMemoryBlobs } from '../helpers/memory-blobs.mjs';
 import { MINUTE, HOUR, DAY } from '../helpers/http.mjs';
 
 const LAUNCH_AT = '2026-11-02T00:00:00-06:00'; // Mon Nov 2, 06:00 UTC
@@ -36,29 +40,9 @@ const EMPTY_NOT_LISTED = { store: { picks: {}, by_state: {} }, skip: { picks: {}
 // The shares (SITE-20 §1): share sheets closed, a list's and a recipe's apart.
 const NO_SHARES = { times: 0, done: 0, unknown: 0, installs: 0 };
 
-const EMPTY_GROUP = {
-  installs: 0,
-  rows: 0,
-  by_name: {},
-  social_proof: {
-    weeks_planned: 0, dinners_cooked: 0, shelf_prices_checked: 0, groceries_planned_dollars: 0, people_who_built_a_week: 0,
-    states: { count: 0, by_state: {}, unmatched: 0 }, likes: {}
-  },
-  funnel: {},
-  by_day: {},
-  installs_by_version: {},
-  goals: {
-    price_typed_within_14_days: { reached: 0, of: 0, rate: 0 },
-    dinner_cooked_within_7_days: { reached: 0, of: 0, rate: 0 },
-    paywall: { seen: 0, free_week_started: 0, code_started: 0, subscribed: 0 },
-    weeks_built_by_week: [1, 2, 3, 4, 5, 6, 7, 8].map((week) => ({ week, of: 0, built: 0, weeks: 0 })),
-    installs_by_chain: byChain(),
-    dinners: {}
-  },
-  leftovers: EMPTY_LEFTOVERS,
-  not_listed: EMPTY_NOT_LISTED,
-  shares: { list: NO_SHARES, recipe: NO_SHARES }
-};
+// A group nobody is in (SITE-30): its count, and no page of zeros.
+const EMPTY_GROUP = { installs: 0 };
+const EMPTY_PHONES = { iphone: EMPTY_GROUP, android: EMPTY_GROUP };
 
 // One batch whose notes all carry `iso` as their at, arriving 5 minutes later.
 async function sendAt(t, iso, install, notes, opts) {
@@ -105,14 +89,16 @@ test('the empty read, as Umyt sees it after the merge: every number zero, nothin
   assert.equal(res.headers.get('cache-control'), 'no-store');
   assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow');
   const out = await res.json();
-  assert.deepEqual(Object.keys(out), ['version', 'generated', 'launch_at', 'partial', 'pending', 'launch', 'before_launch', 'android', 'dev']);
+  assert.deepEqual(Object.keys(out), ['version', 'generated', 'launch_at', 'partial', 'pending', 'goal', 'dropped', 'app_ids', 'real_people', 'people_with_a_code', 'ours', 'before_launch', 'dev']);
   assert.equal(out.version, SUMMARY_VERSION);
   assert.equal(out.launch_at, null);
   assert.equal(out.partial, false);
   assert.deepEqual(out.pending, []);
-  assert.deepEqual(out.launch, EMPTY_GROUP);
-  assert.deepEqual(out.before_launch, EMPTY_GROUP);
-  assert.deepEqual(out.android, { launch: EMPTY_GROUP, before_launch: EMPTY_GROUP });
+  const none = { installs: 0, reached_the_plans_screen: 0, started_the_free_week: 0, paid: 0 };
+  assert.deepEqual(out.goal, { real_people: none, people_with_a_code: none, ours: none });
+  assert.deepEqual(out.dropped, { counted_since: '2027-01-01', builds: {}, dev_builds: {} });
+  assert.deepEqual(out.app_ids, { that_may_be_ours: 0, that_are_ours: 0, the_list: '/admin/app/ours' });
+  for (const group of ['real_people', 'people_with_a_code', 'ours', 'before_launch']) assert.deepEqual(out[group], EMPTY_PHONES);
   assert.deepEqual(out.dev, { rows: 0, installs: 0, by_name: {} });
   const set = createBeaconTest({ env: { LAUNCH_AT } });
   assert.equal((await readJson(set.handler)).launch_at, '2026-11-02T06:00:00.000Z');
@@ -125,7 +111,7 @@ test('a rebuilt week counts once in weeks planned, with its last total in grocer
   await sendAt(t, '2026-11-03T18:00:00.000Z', I, [week('2026-11-03', 'rebuild', 61.5)]);
   await sendAt(t, '2026-11-04T09:00:00.000Z', I, [week('2026-11-03', 'rebuild', 60.07)]);
   t.clock.set(NOW);
-  const proof = (await readJson(t.handler)).launch.social_proof;
+  const proof = (await readJson(t.handler)).real_people.iphone.social_proof;
   assert.equal(proof.weeks_planned, 1);
   assert.equal(proof.groceries_planned_dollars, 60.07);
   assert.equal(proof.people_who_built_a_week, 1);
@@ -141,7 +127,7 @@ test('a thumb taken back is not a like; a cooked mark taken back is not a dinner
   await sendAt(t, '2026-11-04T16:00:00.000Z', I, [cooked('mon', false)]);
   await sendAt(t, '2026-11-04T17:00:00.000Z', I, [cooked('mon', true)]);
   t.clock.set(NOW);
-  const proof = (await readJson(t.handler)).launch.social_proof;
+  const proof = (await readJson(t.handler)).real_people.iphone.social_proof;
   assert.deepEqual(proof.likes, { bean_chili: 1 });
   assert.equal(proof.dinners_cooked, 1);
 });
@@ -158,23 +144,23 @@ test('rows of an install first seen before LAUNCH_AT stay under before_launch fo
   await sendAt(t, '2026-11-05T13:10:00.000Z', dev, [['list_opened', { week: '2026-11-05' }]], { build: 'dev' });
   t.clock.set(NOW);
   const out = await readJson(t.handler);
-  assert.equal(out.before_launch.installs, 1);
-  assert.equal(out.before_launch.social_proof.weeks_planned, 2, 'its week after launch stays with it');
-  assert.equal(out.before_launch.social_proof.groceries_planned_dollars, 105);
-  assert.equal(out.before_launch.social_proof.dinners_cooked, 1);
-  assert.deepEqual(Object.keys(out.before_launch.funnel), ['2026-10-26']);
-  assert.equal(out.launch.installs, 1, 'the install whose first row arrived at LAUNCH_AT, 5 minutes after it');
-  assert.equal(out.launch.social_proof.weeks_planned, 0);
-  assert.deepEqual(out.launch.goals.installs_by_chain, byChain({ aldi: 1 }));
+  assert.equal(out.before_launch.iphone.installs, 1);
+  assert.equal(out.before_launch.iphone.social_proof.weeks_planned, 2, 'its week after launch stays with it');
+  assert.equal(out.before_launch.iphone.social_proof.groceries_planned_dollars, 105);
+  assert.equal(out.before_launch.iphone.social_proof.dinners_cooked, 1);
+  assert.deepEqual(Object.keys(out.before_launch.iphone.funnel), ['2026-10-26']);
+  assert.equal(out.real_people.iphone.installs, 1, 'the install whose first row arrived at LAUNCH_AT, 5 minutes after it');
+  assert.equal(out.real_people.iphone.social_proof.weeks_planned, 0);
+  assert.deepEqual(out.real_people.iphone.goals.installs_by_chain, byChain({ aldi: 1 }));
   assert.deepEqual(out.dev, { rows: 3, installs: 1, by_name: { list_opened: 1, open: 1, week_built: 1 } });
-  for (const group of [out.launch, out.before_launch]) assert.ok(!('dev' in group));
-  assert.equal(out.launch.social_proof.groceries_planned_dollars + out.before_launch.social_proof.groceries_planned_dollars, 105, 'the dev week is in neither');
+  for (const group of [out.real_people.iphone, out.before_launch.iphone]) assert.ok(!('dev' in group));
+  assert.equal(out.real_people.iphone.social_proof.groceries_planned_dollars + out.before_launch.iphone.social_proof.groceries_planned_dollars, 105, 'the dev week is in neither');
 
   // while LAUNCH_AT is empty, every release install is under before_launch
   const empty = createBeaconTest({ blobs: t.blobs, t0: NOW });
   const all = await readJson(empty.handler);
-  assert.equal(all.launch.installs, 0);
-  assert.equal(all.before_launch.installs, 2);
+  assert.equal(all.real_people.iphone.installs, 0);
+  assert.equal(all.before_launch.iphone.installs, 2);
   assert.deepEqual(all.dev, out.dev);
 });
 
@@ -218,8 +204,8 @@ test('every number of BEACON.md §5 on the scripted launch', async () => {
   await launchScenario(t);
   const out = await readJson(t.handler);
   assert.equal(out.partial, false);
-  assert.deepEqual(out.before_launch, EMPTY_GROUP);
-  const g = out.launch;
+  assert.deepEqual(out.before_launch.iphone, EMPTY_GROUP);
+  const g = out.real_people.iphone;
   assert.equal(g.installs, 5);
   assert.deepEqual(g.social_proof, {
     weeks_planned: 5, // A 2 (its rebuilt week once), C 2, D 1
@@ -231,10 +217,23 @@ test('every number of BEACON.md §5 on the scripted launch', async () => {
     likes: { bean_chili: 1 } // A's tacos thumb was taken back
   });
   assert.deepEqual(g.funnel, {
-    '2026-11-02': { opened: 2, setup_done: 1, week_built: 1, list_opened: 1, dinner_cooked: 1, second_week_built: 1, onboarding_pages: { budget: 1, store: 1, welcome: 2, zip: 2 } },
-    '2026-11-09': { opened: 2, setup_done: 1, week_built: 2, list_opened: 0, dinner_cooked: 1, second_week_built: 1, onboarding_pages: {} },
-    '2026-11-16': { opened: 1, setup_done: 1, week_built: 0, list_opened: 0, dinner_cooked: 0, second_week_built: 0, onboarding_pages: {} }
+    '2026-11-02': {
+      opened: 2, setup_done: 1, week_built: 1, list_opened: 1, dinner_cooked: 1, second_week_built: 1,
+      with_a_plan: { people: 1, list_opened: 1, dinner_cooked: 1, second_week_built: 1 }, // A
+      onboarding_pages: { welcome: 2, zip: 2, store: 1, budget: 1 }
+    },
+    '2026-11-09': {
+      opened: 2, setup_done: 1, week_built: 2, list_opened: 0, dinner_cooked: 1, second_week_built: 1,
+      with_a_plan: { people: 1, list_opened: 0, dinner_cooked: 0, second_week_built: 1 }, // C; the dinner was D's, who has none
+      onboarding_pages: {}
+    },
+    '2026-11-16': {
+      opened: 1, setup_done: 1, week_built: 0, list_opened: 0, dinner_cooked: 0, second_week_built: 0,
+      with_a_plan: { people: 0, list_opened: 0, dinner_cooked: 0, second_week_built: 0 },
+      onboarding_pages: {}
+    }
   });
+  assert.deepEqual(Object.keys(g.funnel['2026-11-02'].onboarding_pages), ['welcome', 'zip', 'store', 'budget'], 'in the setup\'s order');
   const day = (counts) => ({ opened: 1, store_page: 0, setup_done: 0, week_built: 0, paywall_seen: 0, free_week: 0, code: 0, subscribed: 0, ...counts });
   assert.deepEqual(g.by_day, {
     '2026-11-02': day({ store_page: 1, setup_done: 1, week_built: 1, paywall_seen: 1, free_week: 1 }), // A, its paywall that evening
@@ -244,12 +243,12 @@ test('every number of BEACON.md §5 on the scripted launch', async () => {
     '2026-11-16': day({ setup_done: 1 }) // E
   });
   assert.deepEqual(g.installs_by_version, { '1.0.0': 5 });
-  assert.deepEqual(g.goals.price_typed_within_14_days, { reached: 1, of: 2, rate: 0.5 }, 'A and B are 14 days in; A typed a price');
-  assert.deepEqual(g.goals.dinner_cooked_within_7_days, { reached: 2, of: 4, rate: 0.5 }, 'A, B, C and D are 7 days in; A and D cooked');
+  assert.deepEqual(g.goals.price_typed_within_14_days, { reached: 1, of: 1, rate: 1 }, 'A\'s plan is 14 days old, and A typed a price; C\'s is 8');
+  assert.deepEqual(g.goals.dinner_cooked_within_7_days, { reached: 1, of: 2, rate: 0.5 }, 'A\'s and C\'s plans are 7 days old; A cooked, on the day it began');
   assert.deepEqual(g.goals.paywall, { seen: 1, free_week_started: 1, code_started: 0, subscribed: 1 });
   assert.deepEqual(g.goals.weeks_built_by_week.slice(0, 3), [
-    { week: 1, of: 4, built: 3, weeks: 4 }, // A 1, C 2, D 1; E's first week isn't over
-    { week: 2, of: 2, built: 1, weeks: 1 }, // A's next week; C and D aren't 14 days in
+    { week: 1, of: 2, built: 2, weeks: 3 }, // A 1, C 2; B, D and E have no plan
+    { week: 2, of: 1, built: 1, weeks: 1 }, // A's next week; C isn't 14 days in
     { week: 3, of: 0, built: 0, weeks: 0 }
   ]);
   assert.deepEqual(g.goals.weeks_built_by_week.slice(3).map((w) => [w.week, w.of]), [[4, 0], [5, 0], [6, 0], [7, 0], [8, 0]]);
@@ -260,6 +259,26 @@ test('every number of BEACON.md §5 on the scripted launch', async () => {
   });
   assert.equal(g.by_name.price_typed, 3, 'rows by name count the rows, the batch sent twice included');
   assert.equal(g.rows, Object.values(g.by_name).reduce((a, b) => a + b, 0));
+
+  // SITE-30's
+  assert.deepEqual(out.goal.real_people, { installs: 5, reached_the_plans_screen: 1, started_the_free_week: 1, paid: 1 });
+  assert.deepEqual(g.purchases, { saw_a_price: 1, 'of_them_in_1.2.0_or_later': 0, pressed: 0, their_last_press_came_to: { a_plan: 0, cancelled: 0, waiting: 0, failed: 0, no_end_known: 0 } });
+  assert.deepEqual(g.homes, {
+    homes: 3, // A, C and E
+    changed_none_of_the_four_answers_that_stood_there: 0,
+    people: { '2 people': 3 }, nights: { '5 nights (stood there already)': 3 }, diet: { 'anything (stood there already)': 3 }, budget: { '$100 (stood there already)': 3 }
+  });
+  assert.deepEqual(g.first_week, {
+    first_weeks: 3, at_or_under_the_budget: 3, over_by_up_to_5_dollars: 0, over_by_5_to_15_dollars: 0, over_by_more_than_15_dollars: 0, with_no_budget: 0,
+    over_by_store: {}, over_by_number_of_people: {}
+  });
+  assert.deepEqual(g.reminders, { people_with_a_plan: 2, allowed: 0, not_allowed: 0, never_answered: 2 });
+  assert.deepEqual(g.came_back, {
+    on_a_later_day: { people: 1, with_a_plan_by_then: 0, without: 1 }, // E, on Friday
+    in_the_last_7_days: { people: 1, on_a_later_day_than_their_first: 1 },
+    saw_the_plans_and_started_nothing_that_day: { people: 0, opened_on_a_later_day: 0, then_started: 0 } // A started on the day it saw them
+  });
+  assert.deepEqual(g.plans_sheet, { opened_by: 1, free_weeks: { yearly: 1, monthly: 0 }, codes: { yearly: 0, monthly: 0 }, paid: { yearly: 0, monthly: 1 } });
 });
 
 test('installs by chain names the twelve in the app\'s order and Lidl last, each 0 until an install has it; an install at a new chain counts under it', async () => {
@@ -268,14 +287,14 @@ test('installs by chain names the twelve in the app\'s order and Lidl last, each
   await sendAt(t, '2026-11-03T15:00:00.000Z', H, [openFirst, setup({ chain: 'heb' })]);
   await sendAt(t, '2026-11-04T15:00:00.000Z', J, [openFirst, setup(), week('2026-11-04', 'first', 58.12)]);
   t.clock.set(NOW);
-  const first = (await readJson(t.handler)).launch.goals.installs_by_chain;
+  const first = (await readJson(t.handler)).real_people.iphone.goals.installs_by_chain;
   assert.deepEqual(Object.keys(first), CHAINS);
   assert.deepEqual(first, byChain({ walmart: 1, heb: 1 }));
   // J's next week is at Trader Joe's, read with the days the first read kept: its latest chain counts, under the new one
   assert.ok(Object.keys(t.blobs.dump('app-summaries')).includes('2026-11-04/day'));
   await sendAt(t, '2026-11-21T09:00:00.000Z', J, [week('2026-11-16', 'next', 71.4, { chain: 'traderjoes' })]);
   t.clock.set('2026-11-21T12:30:00.000Z');
-  const second = (await readJson(t.handler)).launch.goals.installs_by_chain;
+  const second = (await readJson(t.handler)).real_people.iphone.goals.installs_by_chain;
   assert.deepEqual(Object.keys(second), CHAINS);
   assert.deepEqual(second, byChain({ heb: 1, traderjoes: 1 }));
 });
@@ -347,7 +366,7 @@ test('a batch the app sends again is one row by name when it comes soon, two whe
     t.clock.set(iso);
     await sendOk(t.handler, batch(I, events));
     t.clock.set(NOW);
-    const g = (await readJson(t.handler)).launch;
+    const g = (await readJson(t.handler)).real_people.iphone;
     return [g.by_name.price_typed, g.social_proof.shelf_prices_checked];
   };
   assert.deepEqual(await again('2026-11-03T15:00:02.000Z'), [1, 1]);
@@ -370,7 +389,17 @@ test('a row that cannot be read makes the read partial and nothing of its day is
   const again = await readJson(t.handler);
   assert.equal(again.partial, false);
   assert.ok(Object.keys(t.blobs.dump('app-summaries')).includes('2026-11-04/day'));
-  assert.equal(again.launch.installs, 5);
+  assert.equal(again.real_people.iphone.installs, 5);
+});
+
+test('a day whose hours can\'t be listed is an error, never a read that looks whole without it', async () => {
+  const t = createBeaconTest({ env: { LAUNCH_AT } });
+  await launchScenario(t);
+  t.blobs.breaks = ({ store, op, prefix }) => store === 'app-events' && op === 'list' && prefix === '2026-11-04/';
+  assert.equal((await readApp(t.handler)).status, 500);
+  t.blobs.breaks = null;
+  const out = await readJson(t.handler);
+  assert.deepEqual([out.partial, out.real_people.iphone.installs], [false, 5]);
 });
 
 test('a read out of time says partial and lists what it left; what it left is not kept; the next read finishes', async () => {
@@ -391,7 +420,7 @@ test('a read out of time says partial and lists what it left; what it left is no
   const done = await readJson(fast.handler);
   assert.equal(done.partial, false);
   assert.deepEqual(done.pending, []);
-  assert.equal(done.launch.installs, 5);
+  assert.equal(done.real_people.iphone.installs, 5);
 });
 
 test('a read leaves out any day more than 2 years old, deleted or not yet', async () => {
@@ -401,8 +430,8 @@ test('a read leaves out any day more than 2 years old, deleted or not yet', asyn
   await sendAt(t, '2024-11-20T00:10:00.000Z', J, [openFirst, week('2024-11-20', 'first', 20)]);
   t.clock.set('2026-11-20T12:00:00.000Z');
   const out = await readJson(t.handler);
-  assert.equal(out.launch.installs, 1);
-  assert.equal(out.launch.social_proof.groceries_planned_dollars, 20);
+  assert.equal(out.real_people.iphone.installs, 1);
+  assert.equal(out.real_people.iphone.social_proof.groceries_planned_dollars, 20);
 });
 
 test('summaries merge in any order and the same rows twice change nothing', () => {
@@ -424,16 +453,16 @@ test('summaries merge in any order and the same rows twice change nothing', () =
   const a = finalizeRead(forward, { launchAt: null, now: at });
   assert.deepEqual(finalizeRead(backward, { launchAt: null, now: at }), a);
   const b = finalizeRead(twice, { launchAt: null, now: at });
-  assert.deepEqual(b.before_launch.social_proof, a.before_launch.social_proof);
-  assert.deepEqual(a.before_launch.social_proof, {
+  assert.deepEqual(b.before_launch.iphone.social_proof, a.before_launch.iphone.social_proof);
+  assert.deepEqual(a.before_launch.iphone.social_proof, {
     weeks_planned: 1, dinners_cooked: 0, shelf_prices_checked: 1, groceries_planned_dollars: 52.5, people_who_built_a_week: 1,
     states: { count: 1, by_state: { GA: 1 }, unmatched: 0 }, likes: {}
   }, 'a null zip3 keeps the one before it');
-  assert.equal(b.before_launch.by_name.week_built, 4, 'rows by name do count the rows twice');
+  assert.equal(b.before_launch.iphone.by_name.week_built, 4, 'rows by name do count the rows twice');
   // rows that aren't the beacon's are skipped
   const s = newSummary();
   for (const r of [null, 'x', { ...rows[0], install: 'nope' }, { ...rows[0], name: 'tap' }, { ...rows[0], build: 'beta' }]) addRow(s, r);
-  assert.deepEqual(numbers(Object.values(s.installs), at), numbers([], at));
+  assert.deepEqual([s.installs, s.dev.rows, s.builds], [{}, 0, {}]);
 });
 
 test('dinner ids that are words of JavaScript objects count like any other', async () => {
@@ -441,7 +470,7 @@ test('dinner ids that are words of JavaScript objects count like any other', asy
   const I = installId('words');
   await sendAt(t, '2026-11-03T15:00:00.000Z', I, [openFirst, ['thumb', { dinner: 'constructor', mark: 'up' }], ['hide', { dinner: 'tostring', on: true }], ['swap', { week: '2026-11-03', night: 'mon', from: 'hasownproperty', to: 'constructor' }]]);
   t.clock.set(NOW);
-  const g = (await readJson(t.handler)).launch;
+  const g = (await readJson(t.handler)).real_people.iphone;
   assert.deepEqual(g.social_proof.likes, { constructor: 1 });
   assert.deepEqual(g.goals.dinners, { hasownproperty: { swapped_away: 1, hidden: 0, thumbs_down: 0 }, tostring: { swapped_away: 0, hidden: 1, thumbs_down: 0 } });
 });
@@ -507,14 +536,14 @@ test('the leftovers of BEACON.md §5 on a small set of rows; dev rows only count
   await leftoversScenario(t);
   const out = await readJson(t.handler);
   assert.equal(out.partial, false);
-  assert.equal(out.launch.installs, 2);
-  assert.deepEqual(out.launch.leftovers, SCENARIO_LEFTOVERS);
-  assert.deepEqual(Object.keys(out.launch.leftovers.expired_by_item), ['sour_cream', 'basil', 'spinach']);
-  assert.deepEqual(out.launch.leftovers.grocery_days.days_from_first_day.map((d) => d.day), [-14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6]);
-  assert.deepEqual(out.before_launch, EMPTY_GROUP);
+  assert.equal(out.real_people.iphone.installs, 2);
+  assert.deepEqual(out.real_people.iphone.leftovers, SCENARIO_LEFTOVERS);
+  assert.deepEqual(Object.keys(out.real_people.iphone.leftovers.expired_by_item), ['sour_cream', 'basil', 'spinach']);
+  assert.deepEqual(out.real_people.iphone.leftovers.grocery_days.days_from_first_day.map((d) => d.day), [-14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(out.before_launch.iphone, EMPTY_GROUP);
   assert.deepEqual(out.dev, { rows: 7, installs: 1, by_name: { grocery_day: 1, kitchen_opened: 1, left_expired: 1, left_gone: 1, list_opened: 1, list_tick: 1, open: 1 } });
-  assert.equal(out.launch.by_name.kitchen_opened, 4, 'rows by name count the batch sent twice: L 3 + 1, M 1');
-  assert.equal(out.launch.by_name.left_expired, 5);
+  assert.equal(out.real_people.iphone.by_name.kitchen_opened, 4, 'rows by name count the batch sent twice: L 3 + 1, M 1');
+  assert.equal(out.real_people.iphone.by_name.left_expired, 5);
 });
 
 test('the leftovers are in before_launch while LAUNCH_AT is empty, as testers come before launch', async () => {
@@ -522,13 +551,13 @@ test('the leftovers are in before_launch while LAUNCH_AT is empty, as testers co
   await leftoversScenario(t);
   const out = await readJson(t.handler);
   assert.equal(out.launch_at, null);
-  assert.deepEqual(out.launch, EMPTY_GROUP);
-  assert.equal(out.before_launch.installs, 2);
-  assert.deepEqual(out.before_launch.leftovers, SCENARIO_LEFTOVERS);
+  assert.deepEqual(out.real_people.iphone, EMPTY_GROUP);
+  assert.equal(out.before_launch.iphone.installs, 2);
+  assert.deepEqual(out.before_launch.iphone.leftovers, SCENARIO_LEFTOVERS);
 });
 
 test('a kept version-1 summary holds no leftovers facts, so its day is summed again from its rows', async () => {
-  assert.equal(SUMMARY_VERSION, 4);
+  assert.equal(SUMMARY_VERSION, 5);
   const t = createBeaconTest({ env: { LAUNCH_AT } });
   await leftoversScenario(t);
   const first = await readJson(t.handler);
@@ -547,13 +576,13 @@ test('a kept version-1 summary holds no leftovers facts, so its day is summed ag
   // read as they are, they would say the leftovers were zero
   const stale = newSummary();
   for (const key of Object.keys(kept).filter((k) => k.endsWith('/day'))) mergeSummary(stale, v1(kept[key]));
-  assert.deepEqual(finalizeRead(stale, { launchAt: Date.parse(LAUNCH_AT), now: Date.parse(NOW) }).launch.leftovers, EMPTY_LEFTOVERS);
+  assert.deepEqual(finalizeRead(stale, { launchAt: Date.parse(LAUNCH_AT), now: Date.parse(NOW) }).real_people.iphone.leftovers, EMPTY_LEFTOVERS);
   t.blobs.log.length = 0;
   const again = await readJson(t.handler);
   assert.ok(t.blobs.log.some((l) => l.store === 'app-events' && l.op === 'get'), 'the rows are read again');
   assert.deepEqual({ ...again, generated: null }, { ...first, generated: null });
-  assert.deepEqual(again.launch.leftovers, SCENARIO_LEFTOVERS);
-  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 4, 'kept again as version 4');
+  assert.deepEqual(again.real_people.iphone.leftovers, SCENARIO_LEFTOVERS);
+  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 5, 'kept again as version 5');
 });
 
 test('leftovers facts merge in any order, and the same rows twice change nothing', () => {
@@ -571,7 +600,7 @@ test('leftovers facts merge in any order, and the same rows twice change nothing
   ];
   const sum = (list) => { const s = newSummary(); for (const r of list) addRow(s, r); return s; };
   const at = Date.parse('2026-11-20T00:00:00.000Z');
-  const read = (s) => finalizeRead(s, { launchAt: null, now: at }).before_launch.leftovers;
+  const read = (s) => finalizeRead(s, { launchAt: null, now: at }).before_launch.iphone.leftovers;
   const forward = read(mergeSummary(mergeSummary(newSummary(), sum(rows.slice(0, 4))), sum(rows.slice(4))));
   assert.deepEqual(read(mergeSummary(mergeSummary(newSummary(), sum(rows.slice(4))), sum(rows.slice(0, 4)))), forward);
   assert.deepEqual(read(mergeSummary(mergeSummary(newSummary(), sum(rows)), JSON.parse(JSON.stringify(sum([...rows].reverse()))))), forward);
@@ -617,17 +646,17 @@ test('what people don\'t see: installs per pick on each screen, each install onc
   await notListedScenario(t);
   const out = await readJson(t.handler);
   assert.equal(out.partial, false);
-  assert.equal(out.launch.installs, 3);
-  assert.deepEqual(out.launch.not_listed, SCENARIO_NOT_LISTED);
-  assert.deepEqual(Object.keys(out.launch.not_listed.store.picks), ['costco', 'ralphs', 'other'], 'most installs first, ties by name');
-  assert.deepEqual(Object.keys(out.launch.not_listed.store.by_state), ['CA', 'TX', 'WA']);
-  assert.equal(out.launch.by_name.not_listed, 13, 'rows by name count every row, the batch sent twice included: P 3 + 1 + 1, Q 4, R 4');
-  assert.deepEqual(out.before_launch, EMPTY_GROUP);
+  assert.equal(out.real_people.iphone.installs, 3);
+  assert.deepEqual(out.real_people.iphone.not_listed, SCENARIO_NOT_LISTED);
+  assert.deepEqual(Object.keys(out.real_people.iphone.not_listed.store.picks), ['costco', 'ralphs', 'other'], 'most installs first, ties by name');
+  assert.deepEqual(Object.keys(out.real_people.iphone.not_listed.store.by_state), ['CA', 'TX', 'WA']);
+  assert.equal(out.real_people.iphone.by_name.not_listed, 13, 'rows by name count every row, the batch sent twice included: P 3 + 1 + 1, Q 4, R 4');
+  assert.deepEqual(out.before_launch.iphone, EMPTY_GROUP);
   assert.deepEqual(out.dev, { rows: 3, installs: 1, by_name: { not_listed: 3 } }, 'the simulator\'s picks are only counted');
 });
 
 test('a kept summary from before not_listed holds none of its facts, and reads as none', () => {
-  assert.equal(SUMMARY_VERSION, 4);
+  assert.equal(SUMMARY_VERSION, 5);
   const I = installId('before-not-listed');
   const s = newSummary('2026-11-03', '15');
   addRow(s, { install: I, build: 'release', version: '1.0.0', name: 'open', at: '2026-11-03T15:00:00.000Z', props: { first: true }, received: '2026-11-03T15:05:00.000Z' });
@@ -635,8 +664,8 @@ test('a kept summary from before not_listed holds none of its facts, and reads a
   assert.deepEqual(not_listed, {});
   const stale = mergeSummary(newSummary(), { ...s, installs: { [I]: old } });
   const read = finalizeRead(stale, { launchAt: Date.parse(LAUNCH_AT), now: Date.parse(NOW) });
-  assert.equal(read.launch.installs, 1);
-  assert.deepEqual(read.launch.not_listed, EMPTY_NOT_LISTED);
+  assert.equal(read.real_people.iphone.installs, 1);
+  assert.deepEqual(read.real_people.iphone.not_listed, EMPTY_NOT_LISTED);
 });
 
 test('not_listed facts merge in any order, and the same rows twice change nothing', () => {
@@ -648,7 +677,7 @@ test('not_listed facts merge in any order, and the same rows twice change nothin
     row({ screen: 'appliance', pick: 'rice_cooker' }, '2026-11-04T11:00:00.000Z')
   ];
   const sum = (rs) => { const s = newSummary(); for (const r of rs) addRow(s, r); return s; };
-  const read = (s) => finalizeRead(s, { launchAt: null, now: Date.parse(NOW) }).before_launch.not_listed;
+  const read = (s) => finalizeRead(s, { launchAt: null, now: Date.parse(NOW) }).before_launch.iphone.not_listed;
   const expected = { store: { picks: { safeway: 1 }, by_state: { TX: { safeway: 1 } } }, skip: { picks: {} }, appliance: { picks: { rice_cooker: 1 } } };
   assert.deepEqual(read(sum(rows)), expected);
   assert.deepEqual(read(mergeSummary(mergeSummary(newSummary(), sum(rows.slice(2))), sum(rows.slice(0, 2)))), expected);
@@ -669,7 +698,7 @@ test('by_day: the day in Dallas of the first open, on both sides of its midnight
   ];
   for (const [iso] of opens) await sendAt(t, iso, installId(`day-${iso}`), [openFirst]);
   t.clock.set('2027-03-20T12:00:00.000Z');
-  const { by_day: byDay } = (await readJson(t.handler)).launch;
+  const { by_day: byDay } = (await readJson(t.handler)).real_people.iphone;
   assert.deepEqual(byDay, {
     '2026-10-31': dayOf({ opened: 1 }), '2026-11-01': dayOf({ opened: 2 }), '2026-11-02': dayOf({ opened: 1 }),
     '2027-03-13': dayOf({ opened: 1 }), '2027-03-14': dayOf({ opened: 2 }), '2027-03-15': dayOf({ opened: 1 })
@@ -692,7 +721,7 @@ test('by_day counts an install once, on its first day, whatever day a later step
   await sendAt(t, '2026-11-09T15:00:00.000Z', K, [page('zip')]);
   await sendAt(t, '2026-11-10T15:00:00.000Z', K, [openFirst]);
   t.clock.set(NOW);
-  const g = (await readJson(t.handler)).launch;
+  const g = (await readJson(t.handler)).real_people.iphone;
   assert.deepEqual(g.by_day, {
     '2026-11-10': dayOf({ opened: 1 }),
     '2026-11-03': dayOf({ opened: 1, store_page: 1, setup_done: 1, week_built: 1, paywall_seen: 1, free_week: 1, subscribed: 1 }),
@@ -703,16 +732,19 @@ test('by_day counts an install once, on its first day, whatever day a later step
 test('a free week and a code: each counted by its own offer; an install with both counts in both, however often each came', async () => {
   const t = createBeaconTest({ env: { LAUNCH_AT } });
   const free = installId('offer-free'), code = installId('offer-code'), both = installId('offer-both'), none = installId('offer-none');
-  await sendAt(t, '2026-11-03T15:00:00.000Z', free, [openFirst, trial('free_week')]);
-  await sendAt(t, '2026-11-03T16:00:00.000Z', code, [openFirst, trial('code')]);
-  await sendAt(t, '2026-11-03T17:00:00.000Z', both, [openFirst, trial('code')]);
-  await sendAt(t, '2026-11-09T17:00:00.000Z', both, [trial('free_week')]);
-  await sendAt(t, '2026-11-10T17:00:00.000Z', both, [trial('code')]);
-  await sendAt(t, '2026-11-03T18:00:00.000Z', none, [openFirst]);
+  const january = { version: '1.2.0' }; // the first whose codes are noted right
+  await sendAt(t, '2026-11-03T15:00:00.000Z', free, [openFirst, trial('free_week')], january);
+  await sendAt(t, '2026-11-03T16:00:00.000Z', code, [openFirst, trial('code')], january);
+  await sendAt(t, '2026-11-03T17:00:00.000Z', both, [openFirst, trial('code')], january);
+  await sendAt(t, '2026-11-09T17:00:00.000Z', both, [trial('free_week')], january);
+  await sendAt(t, '2026-11-10T17:00:00.000Z', both, [trial('code')], january);
+  await sendAt(t, '2026-11-03T18:00:00.000Z', none, [openFirst], january);
   t.clock.set(NOW);
-  const g = (await readJson(t.handler)).launch;
-  assert.deepEqual(g.goals.paywall, { seen: 0, free_week_started: 2, code_started: 2, subscribed: 0 });
-  assert.deepEqual(g.by_day, { '2026-11-03': dayOf({ opened: 4, free_week: 2, code: 2 }) });
+  const { real_people: { iphone: real }, people_with_a_code: { iphone: codes } } = await readJson(t.handler);
+  assert.deepEqual(real.goals.paywall, { seen: 0, free_week_started: 1, code_started: 0, subscribed: 0 });
+  assert.deepEqual(real.by_day, { '2026-11-03': dayOf({ opened: 2, free_week: 1 }) });
+  assert.deepEqual(codes.goals.paywall, { seen: 0, free_week_started: 1, code_started: 2, subscribed: 0 });
+  assert.deepEqual(codes.by_day, { '2026-11-03': dayOf({ opened: 2, free_week: 1, code: 2 }) });
 });
 
 test('installs_by_version: the version of each install\'s latest note, so one that updates moves; oldest version first; none is unknown', async () => {
@@ -736,7 +768,7 @@ test('installs_by_version: the version of each install\'s latest note, so one th
   await sendOk(t.handler, batch(installId('same-note'), [note(...openFirst, '2026-11-05T16:00:00.000Z')], { version: '1.10.0' }));
   await sendAt(t, '2026-11-05T15:00:00.000Z', installId('simulator-version'), [openFirst], { version: '9.9.9', build: 'dev' });
   t.clock.set(NOW);
-  const g = (await readJson(t.handler)).launch;
+  const g = (await readJson(t.handler)).real_people.iphone;
   assert.deepEqual(g.installs_by_version, { '1.0.1': 1, '1.1.1': 2, '1.9.0': 1, '1.10.0': 2, unknown: 1 });
   assert.deepEqual(Object.keys(g.installs_by_version), ['1.0.1', '1.1.1', '1.9.0', '1.10.0', 'unknown']);
   assert.equal(Object.values(g.installs_by_version).reduce((a, b) => a + b, 0), g.installs);
@@ -749,12 +781,12 @@ test('the three new parts are in before_launch too, and merge in any order', asy
   await sendAt(t, '2026-11-04T15:00:00.000Z', I, [trial('free_week')], { version: '1.1.1' });
   t.clock.set(NOW);
   const out = await readJson(t.handler);
-  assert.deepEqual(out.launch, EMPTY_GROUP);
-  assert.deepEqual(out.before_launch.by_day, { '2026-11-03': dayOf({ opened: 1, free_week: 1, code: 1 }) });
-  assert.deepEqual(out.before_launch.installs_by_version, { '1.1.1': 1 });
+  assert.deepEqual(out.real_people.iphone, EMPTY_GROUP);
+  assert.deepEqual(out.before_launch.iphone.by_day, { '2026-11-03': dayOf({ opened: 1, free_week: 1, code: 1 }) });
+  assert.deepEqual(out.before_launch.iphone.installs_by_version, { '1.1.1': 1 });
   const rows = noteRows(t.blobs);
   const sum = (list) => { const s = newSummary(); for (const r of list) addRow(s, r); return s; };
-  const read = (s) => ({ ...finalizeRead(s, { launchAt: null, now: Date.parse(NOW) }).before_launch, rows: 0, by_name: {} });
+  const read = (s) => ({ ...finalizeRead(s, { launchAt: null, now: Date.parse(NOW) }).before_launch.iphone, rows: 0, by_name: {} });
   const whole = read(sum(rows));
   assert.deepEqual(read(mergeSummary(sum(rows.slice(0, 1)), sum(rows.slice(1)))), whole);
   assert.deepEqual(read(mergeSummary(sum(rows.slice(1)), JSON.parse(JSON.stringify(sum(rows.slice(0, 1)))))), whole);
@@ -768,12 +800,12 @@ test('the summaries version 2 kept are summed again from their rows, so the new 
   const first = await said(t);
   const store = t.blobs.getStore({ name: 'app-summaries' });
   for (const [key, s] of Object.entries(t.blobs.dump('app-summaries'))) {
-    const installs = Object.fromEntries(Object.entries(s.installs).map(([id, { trials, version, ...f }]) => [id, { ...f, trial: trials.free_week || null }]));
+    const installs = Object.fromEntries(Object.entries(s.installs).map(([id, { starts, version, ...f }]) => [id, { ...f, trial: (Object.keys(starts)[0] || '').split(' ')[0] || null }]));
     await store.setJSON(key, { ...s, v: 2, installs });
   }
   assert.deepEqual(await said(t), first);
-  assert.equal(first.launch.goals.paywall.free_week_started, 1);
-  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 4);
+  assert.equal(first.real_people.iphone.goals.paywall.free_week_started, 1);
+  for (const s of Object.values(t.blobs.dump('app-summaries'))) assert.equal(s.v, 5);
 });
 
 test('the first read after the deploy, with 6,200 rows stored the old way: it may run out of time, and the next one finishes', async () => {
@@ -799,10 +831,32 @@ test('the first read after the deploy, with 6,200 rows stored the old way: it ma
   const two = await readJson(handler);
   assert.equal(two.partial, false);
   assert.deepEqual(two.pending, []);
-  assert.equal(two.launch.by_name.list_tick, 6200);
+  assert.equal(two.real_people.iphone.by_name.list_tick, 6200);
 });
 
 // SITE-20 §1: what was shared.
+// The read of `days` days with `hours` hours of `batches` batches each: how much of it was under way at once at most.
+async function atOnce(days, hours, batches) {
+  const memory = createMemoryBlobs();
+  const start = Date.parse(NOW) - (days + 1) * DAY;
+  for (let i = 0; i < days * hours * batches; i++) {
+    const at = start + Math.floor(i / (hours * batches)) * DAY + Math.floor((i % (hours * batches)) / batches) * HOUR + (i % batches);
+    const received = new Date(at).toISOString();
+    await memory.getStore({ name: 'app-events' }).setJSON(`${received.slice(0, 10)}/${received.slice(11, 13)}/${at}-${String(i).padStart(16, '0')}-batch`,
+      { install: installId(`${i % 50}`), build: 'release', version: '1.0.0', phone: 'iphone', received, notes: [note('open', { first: false }, received)] });
+  }
+  const { getStore, most } = countAtOnce(memory, 'app-events');
+  const out = await readJson(createBeaconTest({ t0: NOW, env: { LAUNCH_AT }, blobs: { getStore } }).handler);
+  assert.deepEqual([out.partial, out.real_people.iphone.by_name.open], [false, days * hours * batches]);
+  return most;
+}
+
+test('the days are summed side by side when a new version sums them all again, and big hours four at a time: never more than 128 batches at once', async () => {
+  const [small, big] = [await atOnce(12, 10, 2), await atOnce(3, 5, 300)];
+  assert.ok(small.hours > 20 && small.rows <= 128, JSON.stringify(small));
+  assert.ok(big.hours <= 4 && big.rows > 64 && big.rows <= 128, JSON.stringify(big));
+});
+
 const shared = (what, done) => ['shared', { what, done }];
 
 test('shares: a list\'s and a recipe\'s apart: sheets closed, sent, can\'t tell, and the installs with one that wasn\'t closed without; a copy counts once', async () => {
@@ -819,12 +873,12 @@ test('shares: a list\'s and a recipe\'s apart: sheets closed, sent, can\'t tell,
   await sendAt(t, '2026-11-03T18:00:00.000Z', D, [shared('list', true)], { build: 'dev' });
   t.clock.set(NOW);
   const out = await readJson(t.handler);
-  assert.deepEqual(out.launch.shares, {
+  assert.deepEqual(out.real_people.iphone.shares, {
     list: { times: 5, done: 2, unknown: 1, installs: 2 }, // P 3, Q 1, R 1
     recipe: { times: 2, done: 0, unknown: 1, installs: 1 } // P closed it; Q's phone can't tell
   });
-  assert.equal(out.launch.by_name.shared, 8, 'rows by name count the copy too');
-  assert.deepEqual(out.before_launch, EMPTY_GROUP);
+  assert.equal(out.real_people.iphone.by_name.shared, 8, 'rows by name count the copy too');
+  assert.deepEqual(out.before_launch.iphone, EMPTY_GROUP);
   assert.deepEqual(out.dev, { rows: 1, installs: 1, by_name: { shared: 1 } }, 'a dev share is only counted');
 });
 
@@ -835,7 +889,7 @@ test('shares merge in any order, through a kept summary too, and the same rows t
     row('recipe', false, '2026-11-04T10:00:00.000Z'), row('recipe', true, '2026-11-04T10:00:00.000Z') // the same instant, two answers
   ];
   const sum = (list) => { const s = newSummary(); for (const r of list) addRow(s, r); return JSON.parse(JSON.stringify(s)); };
-  const read = (s) => finalizeRead(s, { launchAt: null, now: Date.parse(NOW) }).before_launch.shares;
+  const read = (s) => finalizeRead(s, { launchAt: null, now: Date.parse(NOW) }).before_launch.iphone.shares;
   const expected = { list: { times: 2, done: 1, unknown: 1, installs: 1 }, recipe: { times: 2, done: 1, unknown: 0, installs: 1 } };
   assert.deepEqual(read(sum(rows)), expected);
   assert.deepEqual(read(mergeSummary(sum(rows.slice(0, 1)), sum(rows.slice(1)))), expected);
@@ -844,8 +898,8 @@ test('shares merge in any order, through a kept summary too, and the same rows t
 });
 
 // SITE-20 §2: which kind of phone.
-test('the scripted launch from Android phones: the same numbers under android, and nothing in launch or before_launch', async () => {
-  for (const [LAUNCH, group] of [[LAUNCH_AT, 'launch'], ['', 'before_launch']]) {
+test('the scripted launch from Android phones: the same numbers under android, and nothing under iphone', async () => {
+  for (const [LAUNCH, group] of [[LAUNCH_AT, 'real_people'], ['', 'before_launch']]) {
     for (const scenario of [launchScenario, leftoversScenario, notListedScenario]) {
       const iphone = createBeaconTest({ env: { LAUNCH_AT: LAUNCH } });
       await scenario(iphone);
@@ -855,10 +909,11 @@ test('the scripted launch from Android phones: the same numbers under android, a
       await scenario({ ...android, handler: async (req, context) => handler(new Request(req, { method: 'POST', body: JSON.stringify({ ...await req.json(), phone: 'android' }) }), context) });
       const i = await readJson(iphone.handler);
       const a = await readJson(handler);
-      assert.ok(i[group].installs > 0);
-      assert.equal(JSON.stringify(a.android), JSON.stringify({ launch: i.launch, before_launch: i.before_launch }), `${scenario.name}, every key and its order`);
-      assert.deepEqual([a.launch, a.before_launch], [EMPTY_GROUP, EMPTY_GROUP]);
-      assert.deepEqual(i.android, { launch: EMPTY_GROUP, before_launch: EMPTY_GROUP });
+      assert.ok(i[group].iphone.installs > 0);
+      assert.equal(JSON.stringify([a.real_people.android, a.before_launch.android]), JSON.stringify([i.real_people.iphone, i.before_launch.iphone]), `${scenario.name}, every key and its order`);
+      assert.deepEqual([a.real_people.iphone, a.before_launch.iphone], [EMPTY_GROUP, EMPTY_GROUP]);
+      assert.deepEqual([i.real_people.android, i.before_launch.android], [EMPTY_GROUP, EMPTY_GROUP]);
+      assert.deepEqual(a.goal, i.goal, 'the goal counts both kinds of phone together');
       assert.deepEqual(a.dev, i.dev, 'dev rows are only counted, whatever the phone');
     }
   }
@@ -879,13 +934,13 @@ test('iPhones and Android phones side by side: each install in its own phone\'s 
   };
   const alone = await made(false);
   const both = await made(true);
-  assert.deepEqual([both.launch, both.before_launch], [alone.launch, alone.before_launch]);
-  assert.equal(both.launch.installs, 1);
-  assert.equal(both.android.launch.installs, 1);
-  assert.equal(both.android.before_launch.installs, 1, 'LAUNCH_AT parts Android phones too');
-  assert.deepEqual(both.android.launch.goals.installs_by_chain, byChain({ aldi: 1 }));
-  assert.deepEqual(both.android.launch.installs_by_version, { '1.2.0': 1 });
-  assert.deepEqual(both.android.launch.shares, { list: { times: 1, done: 0, unknown: 1, installs: 1 }, recipe: NO_SHARES });
+  assert.deepEqual([both.real_people.iphone, both.before_launch.iphone], [alone.real_people.iphone, alone.before_launch.iphone]);
+  assert.equal(both.real_people.iphone.installs, 1);
+  assert.equal(both.real_people.android.installs, 1);
+  assert.equal(both.before_launch.android.installs, 1, 'LAUNCH_AT parts Android phones too');
+  assert.deepEqual(both.real_people.android.goals.installs_by_chain, byChain({ aldi: 1 }));
+  assert.deepEqual(both.real_people.android.installs_by_version, { '1.2.0': 1 });
+  assert.deepEqual(both.real_people.android.shares, { list: { times: 1, done: 0, unknown: 1, installs: 1 }, recipe: NO_SHARES });
   assert.deepEqual(both.dev, { rows: 1, installs: 1, by_name: { open: 1 } });
 });
 
@@ -902,7 +957,7 @@ test('one hour with rows stored on their own, a batch from before SITE-20 and ne
   for (const now of ['2026-11-05T15:30:00.000Z', NOW, NOW]) { // the hour open, then closed, then from its kept summary
     t.clock.set(now);
     const out = await readJson(t.handler);
-    assert.deepEqual([out.launch.installs, out.launch.rows, out.android.launch.installs, out.android.launch.rows], [4, 8, 1, 2], now);
+    assert.deepEqual([out.real_people.iphone.installs, out.real_people.iphone.rows, out.real_people.android.installs, out.real_people.android.rows], [4, 8, 1, 2], now);
   }
 });
 
@@ -913,20 +968,20 @@ test('an install\'s phone is its latest note\'s: it is counted whole there, what
   await sendAt(t, '2026-11-03T15:00:00.000Z', I, [openFirst, week('2026-11-03', 'first', 50)]);
   t.clock.set(NOW);
   const first = await readJson(t.handler);
-  assert.deepEqual([first.launch.installs, first.android.launch.installs], [1, 0]);
+  assert.deepEqual([first.real_people.iphone.installs, first.real_people.android.installs], [1, 0]);
   await sendAt(t, '2026-11-20T13:00:00.000Z', I, [['list_opened', { week: '2026-11-03' }]], { phone: 'android' });
   // and an older note that arrives late, from the first build
   t.clock.set('2026-11-20T14:00:00.000Z');
   await sendOk(t.handler, batch(I, [note('list_tick', { week: '2026-11-03' }, '2026-11-04T10:00:00.000Z')]));
   const second = await readJson(t.handler);
-  assert.deepEqual([second.launch, second.before_launch], [EMPTY_GROUP, EMPTY_GROUP]);
-  assert.equal(second.android.launch.installs, 1);
-  assert.equal(second.android.launch.rows, 4, 'its notes from before too');
+  assert.deepEqual([second.real_people.iphone, second.before_launch.iphone], [EMPTY_GROUP, EMPTY_GROUP]);
+  assert.equal(second.real_people.android.installs, 1);
+  assert.equal(second.real_people.android.rows, 4, 'its notes from before too');
   const rows = noteRows(t.blobs);
   const sum = (list) => { const s = newSummary(); for (const r of list) addRow(s, r); return JSON.parse(JSON.stringify(s)); };
   const read = (s) => finalizeRead(s, { launchAt: Date.parse(LAUNCH_AT), now: Date.parse(NOW) });
   const whole = read(sum(rows));
-  assert.equal(whole.android.launch.installs, 1);
+  assert.equal(whole.real_people.android.installs, 1);
   for (let n = 1; n < rows.length; n++) {
     assert.deepEqual(read(mergeSummary(sum(rows.slice(0, n)), sum(rows.slice(n)))), whole);
     assert.deepEqual(read(mergeSummary(sum(rows.slice(n)), sum(rows.slice(0, n)))), whole);
@@ -944,9 +999,9 @@ test('Lidl: installs at it count under it, on either phone; a pick of it in "Don
   await sendAt(t, '2026-11-03T15:00:00.000Z', W, [openFirst, setup(), ['not_listed', { screen: 'store', pick: 'lidl', zip3: '221' }]]);
   t.clock.set(NOW);
   const out = await readJson(t.handler);
-  assert.deepEqual(out.launch.goals.installs_by_chain, byChain({ walmart: 1, lidl: 2 }));
-  assert.equal(out.launch.social_proof.groceries_planned_dollars, 98.2);
-  assert.equal(out.launch.social_proof.shelf_prices_checked, 1);
-  assert.deepEqual(out.launch.not_listed.store, { picks: { lidl: 1 }, by_state: { VA: { lidl: 1 } } });
-  assert.deepEqual(out.android.launch.goals.installs_by_chain, byChain({ lidl: 1 }));
+  assert.deepEqual(out.real_people.iphone.goals.installs_by_chain, byChain({ walmart: 1, lidl: 2 }));
+  assert.equal(out.real_people.iphone.social_proof.groceries_planned_dollars, 98.2);
+  assert.equal(out.real_people.iphone.social_proof.shelf_prices_checked, 1);
+  assert.deepEqual(out.real_people.iphone.not_listed.store, { picks: { lidl: 1 }, by_state: { VA: { lidl: 1 } } });
+  assert.deepEqual(out.real_people.android.goals.installs_by_chain, byChain({ lidl: 1 }));
 });

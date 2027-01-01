@@ -35,7 +35,7 @@ export function iso(when) {
 }
 
 // The common part of every row. `tags` is one of TIKTOK/TYPED/SMOKE/NO_UTM (or any utm_* fields).
-export function baseRow(event, { vid: v, received, ts, tags = TIKTOK, utm_content, device = 'ios', inapp = 'none', ref = '', flag } = {}) {
+export function baseRow(event, { vid: v, received, ts, tags = TIKTOK, utm_content, device = 'ios', inapp = 'none', ref = '', page = '', flag } = {}) {
   if (!v) throw new Error('row needs a vid');
   if (!received) throw new Error('row needs received');
   const r = iso(received);
@@ -50,7 +50,8 @@ export function baseRow(event, { vid: v, received, ts, tags = TIKTOK, utm_conten
     utm_content: utm_content !== undefined ? utm_content : (tags.utm_content || ''),
     device,
     inapp,
-    ref
+    ref,
+    page
   };
   row.flag = flag || flagOf(row);
   return row;
@@ -98,7 +99,8 @@ export function leave(v, seconds, received, o = {}) {
 
 // What finalizeBucket returns for an empty bucket: the Oct 30 contract's field names, in order, with the
 // Android counts of summary version 8: the button's taps beside the reserve taps, its emails beside the
-// reservation emails; and summary version 10's App Store taps (SITE-16) beside the reserve taps and rows.
+// reservation emails; summary version 10's App Store taps (SITE-16) beside the reserve taps and rows; and 11's Print and
+// Send (SITE-30) after the play taps and rows.
 export const ZERO_BUCKET = {
   uniques: 0,
   reserve_taps: 0,
@@ -111,6 +113,8 @@ export const ZERO_BUCKET = {
   plan_monthly_taps: 0,
   plan_rate: 0,
   play_taps: 0,
+  print_taps: 0,
+  send_taps: 0,
   taps: 0,
   emails: 0,
   android_emails: 0,
@@ -123,6 +127,8 @@ export const ZERO_BUCKET = {
   tap_events_app_store: 0,
   tap_events_android: 0,
   tap_events_play: 0,
+  tap_events_print: 0,
+  tap_events_send: 0,
   tap_events_plan_yearly: 0,
   tap_events_plan_monthly: 0,
   email_events: 0,
@@ -133,8 +139,9 @@ export const ZERO_BUCKET = {
 };
 
 // The admin's summary over `rows` with the pure functions of `mod`. Hour summaries are JSON round-tripped
-// before merging (as the per-hour cache does); prestart ids come from every day, as the admin collects
-// them, so `from`/`to` limit the days reported but not the pre-start exclusion.
+// before merging (as the per-hour cache does); the ids of who came before the start, and of the browsers
+// that opened the test link (since version 11), come from every day, as the admin collects them, so
+// `from`/`to` limit the days reported but not who is left out of them.
 export function run(mod, rows, { from = '', to = '' } = {}) {
   const byDay = new Map();
   for (const row of rows) {
@@ -146,19 +153,21 @@ export function run(mod, rows, { from = '', to = '' } = {}) {
     mod.addRow(hours.get(hour), row);
   }
   const prestart = new Set();
+  const ours = new Set();
   const perDay = [];
   for (const day of [...byDay.keys()].sort()) {
     const merged = mod.newSummary(day, '');
     const hours = byDay.get(day);
     for (const hour of [...hours.keys()].sort()) mod.mergeSummary(merged, JSON.parse(JSON.stringify(hours.get(hour))));
     for (const v of merged.pre) prestart.add(v);
+    for (const v of merged.own || []) ours.add(v);
     if ((!from || day >= from) && (!to || day <= to)) perDay.push(merged);
   }
   const total = mod.newSummary('', '');
   for (const d of perDay) mod.mergeSummary(total, d);
   return JSON.parse(JSON.stringify({
-    days: perDay.map((d) => mod.finalizeDay(d, prestart)),
-    total: mod.finalizeDay(total, prestart),
+    days: perDay.map((d) => mod.finalizeDay(d, prestart, ours)),
+    total: mod.finalizeDay(total, prestart, ours),
     prestart: [...prestart].sort()
   }));
 }

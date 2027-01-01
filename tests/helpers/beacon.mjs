@@ -19,9 +19,10 @@ export function note(name, props, at) {
   return { name, at, props };
 }
 
-// A batch as the app sends it; without a `phone` it is one from before SITE-20, an iPhone's.
-export function batch(install, events, { build = 'release', version = '1.0.0', phone } = {}) {
-  return { install, build, version, ...(phone === undefined ? {} : { phone }), events };
+// A batch as the app sends it; without a `phone` it is one from before SITE-20, an iPhone's, and without an `appstore` one
+// from before SITE-30, an Android phone's, or one whose phone didn't say.
+export function batch(install, events, { build = 'release', version = '1.0.0', phone, appstore } = {}) {
+  return { install, build, version, ...(phone === undefined ? {} : { phone }), ...(appstore === undefined ? {} : { appstore }), events };
 }
 
 // A handler wired to a memory store, an env with both keys, a frozen clock and a logger that keeps its lines.
@@ -67,13 +68,18 @@ export function noteRows(blobs) {
   return blobs.rows('app-events').flatMap(rowsOf);
 }
 
+// What app-events keeps of what wasn't taken (SITE-30): the values beside the batches whose key ends in -lost.
+export function lostValues(blobs) {
+  return Object.entries(blobs.dump('app-events')).filter(([key]) => key.endsWith('-lost')).map(([, value]) => value);
+}
+
 // Stores notes the way they were stored before SITE-18: each a blob of its own, key day/hour/<ms>-<16 hex>-<name>, with
-// no phone.
+// no phone and no appstore.
 let storedOld = 0;
 export async function storeOld(blobs, value) {
   const store = blobs.getStore({ name: 'app-events' });
   const received = value.received;
-  for (const { phone, ...row } of rowsOf(value)) {
+  for (const { phone, appstore, ...row } of rowsOf(value)) {
     const hex = (storedOld++).toString(16).padStart(16, '0');
     await store.setJSON(`${received.slice(0, 10)}/${received.slice(11, 13)}/${Date.parse(received)}-${hex}-${row.name}`, row);
   }

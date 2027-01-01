@@ -9,7 +9,8 @@
 // /admin/app stay as they are. The page is a plain form with no script.
 //
 // Where an id is (beacon.mjs): its batches and older rows in "app-events", under the hour they arrived; its facts in the
-// hour and day summaries of "app-summaries"; its daily counters in "app-caps". look() finds the days that hold it from
+// hour and day summaries of "app-summaries"; its daily counters in "app-caps"; and, when it's on the short list of ours, its key in
+// "app-ours" (beacon-ours.mjs), which goes last. look() finds the days that hold it from
 // the read's own day summaries (createSums), so a closed day whose summary doesn't hold it isn't read, and a day it had
 // to sum is kept for the next look. remove() then deletes the day's rows of the id, and after them the day's summaries,
 // so a run cut in between still finds the day by its summary. An hour's own summary goes before its rows too: with no
@@ -33,12 +34,12 @@
 import { getStore as blobStore } from '@netlify/blobs';
 import { createHash } from 'node:crypto';
 import {
-  EVENTS_STORE, SUMMARIES_STORE, CAPS_STORE, SUMMARY_VERSION, READ_CONCURRENCY, HOUR, DAY_RE, HOUR_RE, INSTALL_RE,
+  EVENTS_STORE, SUMMARIES_STORE, CAPS_STORE, OURS_STORE, SUMMARY_VERSION, READ_CONCURRENCY, HOUR, DAY_RE, HOUR_RE, INSTALL_RE,
   createSums, rowsOf, noteHash, dayInDallas, own, listDirs, listKeys, mapLimit, safeEqual, noStore, json
 } from './beacon.mjs';
 import {
   ADDRESSES_STORE, TOTALS_STORE, VID_RE, READS_AT_ONCE,
-  addressKey, hasEmail, hasVisitor, hourClosed, isCurrent, keepAddress, keyEvent, looksLikeEmail, visitsKeptFrom
+  addressKey, hasEmail, hourClosed, isCurrent, keepAddress, keyEvent, looksLikeEmail, visitorsIn, visitsKeptFrom
 } from './event.mjs';
 
 export const DELETE_BUDGET_MS = 8000; // the read's
@@ -65,34 +66,36 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     const expected = env.ADMIN_KEY;
     if (!expected) return json({ error: 'ADMIN_KEY is not set in the Netlify environment' }, 503, NO_REFERRER);
     if (!safeEqual(new URL(req.url).searchParams.get('key') || '', expected)) return json({ error: 'unauthorized' }, 401, NO_REFERRER);
-    if (req.method === 'GET') return page(findForm());
+    if (req.method === 'GET') return page(TITLE, findForm());
 
     const form = new URLSearchParams(await req.text());
     const typed = (form.get('id') || '').trim();
     const id = typed.toLowerCase();
     const erasing = form.get('do') === 'delete';
     const progress = readProgress(form.get('progress'));
-    if (INSTALL_RE.test(id)) return page(erasing ? await erase(id, progress) : await find(id, progress));
-    if (VID_RE.test(id) || looksLikeEmail(id)) return page(erasing ? await eraseVisitor(id, progress) : await findVisitor(id, progress));
-    return page(findForm(typed) + line('That isn’t a whole App ID, an email address or a visitor’s id.'), 400);
+    if (INSTALL_RE.test(id)) return page(TITLE, erasing ? await erase(id, progress) : await find(id, progress));
+    if (VID_RE.test(id) || looksLikeEmail(id)) return page(TITLE, erasing ? await eraseVisitor(id, progress) : await findVisitor(id, progress));
+    return page(TITLE, findForm(typed) + line('That isn’t a whole App ID, an email address or a visitor’s id.'), 400);
   }
 
   /* ---------------- Find and Delete ---------------- */
 
   async function find(install, progress) {
     const work = start(progress);
-    const { days, counters, whole } = await look(install, work);
+    const { days, counters, listed, whole } = await look(install, work);
     await mapDays(days, (day) => scan(install, day, work, false));
     if (!whole || work.cut) {
       if (work.failed) logger.log(`beacon-delete: find ${JSON.stringify({ failed: work.failed, done: false })}`);
       return again(install, 'Find', work);
     }
-    if (!days.length && !counters.length) return findForm(install) + line('Nothing is kept for this App ID.');
+    const counted = days.length || counters.length;
+    if (!counted && !listed) return findForm(install) + line('Nothing is kept for this App ID.');
     // its rows are gone and a summary or a counter still holds it: a Delete that was cut short, or a read behind it
-    if (!work.seen.size) return again(install, 'Delete', start());
+    if (counted && !work.seen.size) return again(install, 'Delete', start());
     return found(install)
-      + line(`This App ID has ${notes(work.seen.size)}${work.from ? `, ${span(work.from, work.to)}` : ''}.`)
-      + line('Delete them? This can’t be undone.')
+      + (counted ? line(`This App ID has ${notes(work.seen.size)}${work.from ? `, ${span(work.from, work.to)}` : ''}.`) : '')
+      + (listed ? line(counted ? 'It’s on the list of ours too.' : 'It’s on the list of ours, and nothing is counted for it.') : '')
+      + line(counted ? 'Delete them? This can’t be undone.' : 'Take it off the list?')
       + buttonForm(install, 'Delete');
   }
 
@@ -101,17 +104,21 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     let done = false;
     let any = false;
     for (let n = 0; n < MOST_LOOKS && !done && !work.cut; n++) {
-      const { days, counters, whole } = await look(install, work);
-      if (days.length || counters.length) any = true;
+      const { days, counters, listed, whole } = await look(install, work);
+      if (days.length || counters.length || listed) any = true;
       else done = whole;
-      if (!whole && !days.length && !counters.length) break;
+      if (!whole && !days.length && !counters.length && !listed) break;
       await mapDays(days, (day) => remove(install, day, work));
       if (!work.cut) await each(counters, work, async (key) => { await store(CAPS_STORE).delete(key); work.gone.counters += 1; });
+      // last, so what is left of it by a Delete that was cut short still isn't a real person's
+      if (listed) work.listed = true;
+      if (listed && !work.cut) await each([install], work, async (key) => { await store(OURS_STORE).delete(key); work.gone.ours += 1; });
     }
     logger.log(`beacon-delete: ${JSON.stringify({ ...work.gone, failed: work.failed, done })}`);
     if (!done) return again(install, 'Delete', work);
-    if (!any && !work.seen.size) return findForm(install) + line('Nothing is kept for this App ID.');
-    return line(`Deleted: ${notes(work.seen.size)}. If they still have the app, it keeps counting from now on.`);
+    if (!any && !work.seen.size && !work.listed) return findForm(install) + line('Nothing is kept for this App ID.');
+    return (work.listed && !work.seen.size ? '' : line(`Deleted: ${notes(work.seen.size)}. If they still have the app, it keeps counting from now on.`))
+      + (work.listed ? line('It’s off the list of ours.') : '');
   }
 
   /* ---------------- a visitor of the website: Find and Delete ---------------- */
@@ -226,7 +233,7 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     })) return null;
     const listed = new Set([...kept, ...[...ties.values()].filter((row) => row.plan === 'android').map((row) => addressKey(row.email))]);
     for (const key of listed) work.addresses.add(key.slice(0, 16));
-    const holds = (s) => hasVisitor(s, work.vids);
+    const holds = (s) => visitorsIn(s, work.vids).size > 0;
     const holding = [...sums].filter(([, s]) => s && holds(s)).map(([key]) => key);
     return {
       ties, kept, listed: listed.size, sums: holding, hours: work.vids.size ? hours(holds) : [],
@@ -264,7 +271,7 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
 
   function store(name) { return getStore({ name, consistency: 'strong' }); }
 
-  function start({ hours = [], days = [], seen = [], from = null, to = null, vids = [], upto = [], addresses = [] } = {}) {
+  function start({ hours = [], days = [], seen = [], from = null, to = null, listed = false, vids = [], upto = [], addresses = [] } = {}) {
     return {
       deadline: now() + DELETE_BUDGET_MS,
       hours: new Set(hours), // closed hours whose rows are done: counted by Find, deleted by Delete
@@ -272,11 +279,12 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
       seen: new Set(seen), // the notes counted so far, by noteHash, so a copy stored twice is one
       from, // the earliest and the latest of those notes' times
       to,
+      listed, // whether it was on the list of ours
       vids: new Set(vids), // a visitor's: the ids found for the address so far
       upto: new Map(upto), // and the last key gone through in each closed hour, or WHOLE
       addresses: new Set(addresses), // and the addresses found on the list, by a piece of their hash
       emails: new Set(), // the addresses this press looks for, never in the form
-      gone: { rows: 0, summaries: 0, counters: 0, addresses: 0 },
+      gone: { rows: 0, summaries: 0, counters: 0, ours: 0, addresses: 0 },
       failed: 0,
       cut: false // out of time, or a store call failed: this press ends here
     };
@@ -297,12 +305,13 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
     for (const day of days) if (!await fn(day)) return;
   }
 
-  // The days whose rows or summaries hold the id, and its counters' keys. `whole` is false when a day couldn't be looked
-  // through: what was found is right, and there may be more.
+  // The days whose rows or summaries hold the id, its counters' keys, and whether it's on the list of ours. `whole` is false
+  // when something couldn't be looked through: what was found is right, and there may be more.
   async function look(install, work) {
     const holding = new Set();
     const counters = [];
     const pending = [];
+    let listed = false;
     let whole = true;
     try {
       const events = store(EVENTS_STORE);
@@ -324,11 +333,12 @@ export function createHandler({ getStore = blobStore, env = process.env, now = D
       if (!await each(others, work, async (d) => { keys.push(...await listKeys(summaries, `${d}/`)); })) whole = false;
       if (!await each(keys, work, async (key) => { if (holds(await summaries.get(key, { type: 'json' }), install)) holding.add(key.slice(0, 10)); })) whole = false;
       if (!await each(capDays, work, async (d) => { if (await caps.get(`${d}/${install}`) !== null) counters.push(`${d}/${install}`); })) whole = false;
+      if (!await each([install], work, async (key) => { listed = await store(OURS_STORE).get(key) !== null; })) whole = false;
     } catch {
       work.failed += 1;
       whole = false;
     }
-    return { days: [...holding].sort(), counters, whole: whole && !pending.length };
+    return { days: [...holding].sort(), counters, listed, whole: whole && !pending.length };
   }
 
   // The id's rows in one day, counted, and deleted too when `erasing`: only the hours whose summary holds it, those with
@@ -405,6 +415,7 @@ function readProgress(text) {
     seen: list(p.seen, /^[0-9a-f]{16}$/),
     from: time(p.from),
     to: time(p.to),
+    listed: p.listed === true,
     vids: list(p.vids, VID_RE),
     upto: Array.isArray(p.upto) ? p.upto.filter((x) => Array.isArray(x) && list(x, /^[\w/~-]+$/).length === 2) : [],
     addresses: list(p.addresses, /^[0-9a-f]{16}$/)
@@ -413,21 +424,23 @@ function readProgress(text) {
 
 /* ---------------- the page ---------------- */
 
-const NO_REFERRER = { 'Referrer-Policy': 'no-referrer' };
+export const NO_REFERRER = { 'Referrer-Policy': 'no-referrer' };
+const TITLE = 'Delete one person’s counts';
 
 // In the look of the site's privacy page, from its own stylesheet; nothing else is loaded, and nothing can frame it.
-function page(body, status = 200) {
+// beacon-ours.mjs's page is made with it too.
+export function page(title, body, status = 200) {
   const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Delete one person’s counts</title>
+<title>${title}</title>
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="legal">
 <main class="legal-main">
-  <h1>Delete one person’s counts</h1>
+  <h1>${title}</h1>
 ${body}</main>
 </body>
 </html>
@@ -466,12 +479,12 @@ ${progress ? `    <input type="hidden" name="progress" value="${esc(progress)}">
 }
 
 function again(id, button, work) {
-  const progress = { hours: [...work.hours], days: [...work.days], seen: [...work.seen], from: work.from, to: work.to };
+  const progress = { hours: [...work.hours], days: [...work.days], seen: [...work.seen], from: work.from, to: work.to, listed: work.listed };
   if (!INSTALL_RE.test(id)) Object.assign(progress, { vids: [...work.vids], upto: [...work.upto], addresses: [...work.addresses] });
   return found(id) + line(`Not finished yet. Press ${button} again.`) + buttonForm(id, button, JSON.stringify(progress));
 }
 
-function line(words) { return `  <p>${words}</p>\n`; }
+export function line(words) { return `  <p>${words}</p>\n`; }
 
 function count(n, one) { return `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : one.endsWith('s') ? 'es' : 's'}`; }
 
@@ -501,6 +514,6 @@ function span(from, to) {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-function esc(s) {
+export function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }

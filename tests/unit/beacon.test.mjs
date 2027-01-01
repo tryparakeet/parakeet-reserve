@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { MAX_BODY, MAX_NOTES, DAILY_CAP, NOTES } from '../../netlify/functions/beacon.mjs';
 import { createMemoryBlobs } from '../helpers/memory-blobs.mjs';
-import { createBeaconTest, send, sendOk, readApp, batch, note, noteRows, netlifyContext, installId, BEACON_KEY, T0 } from '../helpers/beacon.mjs';
+import { createBeaconTest, send, sendOk, readApp, batch, note, noteRows, lostValues, netlifyContext, installId, BEACON_KEY, T0 } from '../helpers/beacon.mjs';
 import { DAY, HOUR } from '../helpers/http.mjs';
 
 const I = installId('receiver');
@@ -15,8 +15,11 @@ const AT = '2026-10-25T11:59:00.000Z'; // a minute before T0, when the batches a
 const ROW_KEYS = ['at', 'build', 'install', 'name', 'phone', 'props', 'received', 'version'];
 const BATCH_KEYS = ['build', 'install', 'notes', 'phone', 'received', 'version'];
 
-// What the counter keeps of a note (SITE-18 §4.2): 16 hex of the SHA-256 of the build, its name, at and props.
-const hashOf = (n) => createHash('sha256').update(JSON.stringify(['release', n.name, n.at, n.props])).digest('hex').slice(0, 16);
+// What the counter keeps of a note (SITE-18 §4.2): 16 hex of the SHA-256 of the build, its name, at and props; and of a note
+// that was dropped (SITE-30), of the build and the note as it came.
+const short = (what) => createHash('sha256').update(JSON.stringify(what)).digest('hex').slice(0, 16);
+const hashOf = (n) => short(['release', n.name, n.at, n.props]);
+const droppedHashOf = (raw) => short(['release', raw]);
 
 // One good note of each kind in BEACON.md §3.
 const GOOD = {
@@ -44,7 +47,11 @@ const GOOD = {
   restored: { found: false },
   notifications: { allowed: true },
   not_listed: { screen: 'store', pick: 'ralphs', zip3: '900' },
-  shared: { what: 'list', done: true }
+  shared: { what: 'list', done: true },
+  buy_pressed: { plan: 'yearly' },
+  buy_stopped: { plan: 'yearly', how: 'cancelled' },
+  no_prices: {},
+  heard: { where: 'tiktok' }
 };
 
 async function stored(body, opts) {
@@ -60,8 +67,10 @@ async function turnedAway(body, status, error, sendOpts = {}, testOpts = {}) {
   const text = await res.text();
   assert.equal(res.status, status, `${JSON.stringify(body)?.slice(0, 120)} -> ${text}`);
   assert.equal(JSON.parse(text).error, error);
-  assert.equal(t.blobs.rows('app-events').length, 0, 'nothing stored');
+  assert.equal(noteRows(t.blobs).length, 0, 'no note stored');
   assert.equal(t.blobs.rows('app-caps').length, 0, 'no count kept');
+  // a batch refused whole is counted by its reason (SITE-30; tests/unit/beacon-lost.test.mjs); a wrong key isn't
+  assert.deepEqual(t.blobs.rows('app-events').map((value) => value.refused), status === 400 ? [error] : []);
 }
 
 test('the test set covers every note of BEACON.md §3', () => {
@@ -258,7 +267,10 @@ test('a note with an unknown name or prop, a missing prop or a value §3 does no
   await sendOk(t.handler, batch(I, [...bad.slice(0, 20), good[0], ...bad.slice(20), good[1], good[2]]));
   const rows = noteRows(t.blobs);
   assert.deepEqual(rows.map((r) => r.name).sort(), ['list_opened', 'open', 'week_built']);
-  assert.deepEqual(t.blobs.dump('app-caps'), { [`2026-10-25/${I}`]: { n: 3, last: [good[0], good[1], good[2]].map(hashOf) } });
+  assert.deepEqual(t.blobs.dump('app-caps'), {
+    [`2026-10-25/${I}`]: { n: 3, last: [...good.map(hashOf), ...bad.map(droppedHashOf)] },
+    '2026-10-25/names': ['opened', 'text', 'price', 'zip'] // the names that aren't ours, of the notes and the props
+  });
   // the log names the reasons, the notes and the props, never a value
   assert.equal(t.logs.length, 1);
   const [kind, line] = t.logs[0];
@@ -266,12 +278,13 @@ test('a note with an unknown name or prop, a missing prop or a value §3 does no
   assert.match(line, new RegExp(`^beacon: kept 3 of ${bad.length + good.length} \\(release\\); dropped `));
   const dropped = JSON.parse(line.slice(line.indexOf('{')));
   assert.equal(Object.values(dropped).reduce((a, b) => a + b, 0), bad.length);
-  for (const k of ['name', 'shape', 'props:list_tick', 'prop:swap:text', 'prop:price_typed:price', 'prop:onboarding_done:zip', 'value:onboarding_done:zip3', 'value:week_built:week', 'value:recipe_opened:dinner', 'missing:cooked:on', 'missing:week_built:total', 'missing:list_opened:week', 'value:subscribed:plan']) {
+  for (const k of ['name:opened', 'name:?', 'shape', 'props:list_tick', 'prop:swap:text', 'prop:price_typed:price', 'prop:onboarding_done:zip', 'value:onboarding_done:zip3', 'value:week_built:week', 'value:recipe_opened:dinner', 'missing:cooked:on', 'missing:week_built:total', 'missing:list_opened:week', 'value:subscribed:plan']) {
     assert.ok(k in dropped, `logged ${k}: ${line}`);
   }
   for (const value of ['chicken tacos', '3.48', '75201', 'safeway', 'Chicken tacos', 'my own item', 'My notes', 'example.com', 'weekly', 'com.tryparakeet']) {
     assert.ok(!line.includes(value), `the log never holds a value: ${value}`);
   }
+  assert.deepEqual(lostValues(t.blobs), [{ day: '2026-10-25', build: 'release', version: '1.0.0', phone: 'iphone', dropped }], 'and the same counts are kept (SITE-30)');
 });
 
 // The four leftovers notes (parakeet-app's docs/BEACON.md §3, ENGINE-15; SITE-05 §1), each prop required.
@@ -433,6 +446,67 @@ test('shared is kept with a list or a recipe and a done of true, false or null; 
     await sendOk(t2.handler, batch(I, [n, ...good]));
     assert.deepEqual(noteRows(t2.blobs).map((r) => ({ name: r.name, at: r.at, props: r.props })), good, `${reason}: the rest kept`);
     assert.deepEqual(t2.logs, [['log', `beacon: kept ${good.length} of ${good.length + 1} (release); dropped ${JSON.stringify({ [reason]: 1 })}`]], JSON.stringify(n));
+  }
+});
+
+// SITE-30: the four the app writes from January's version on (parakeet-app's docs/BEACON.md §3, Dec 30)
+test('buy_pressed, buy_stopped, no_prices and heard are kept with each of their values; a missing, an extra or a wrong prop is dropped, and the same batch\'s other notes are kept', async () => {
+  const kept = [
+    ...['yearly', 'monthly'].map((plan) => note('buy_pressed', { plan }, AT)),
+    ...['yearly', 'monthly'].flatMap((plan) => ['cancelled', 'waiting', 'failed'].map((how) => note('buy_stopped', { plan, how }, AT))),
+    note('no_prices', {}, AT),
+    ...['tiktok', 'instagram_facebook', 'youtube', 'app_store', 'friends_family', 'web_email_group', 'reddit', 'other'].map((where) => note('heard', { where }, AT)),
+    note('onboarding_page', { page: 'heard' }, AT) // the question's page, a route's name like any other
+  ];
+  const good = [...kept, note('open', { first: true }, AT)];
+  const t = createBeaconTest();
+  await sendOk(t.handler, batch(I, good));
+  assert.deepEqual(noteRows(t.blobs).map((r) => ({ name: r.name, at: r.at, props: r.props })), good, 'each kept with its props as sent');
+  assert.deepEqual(t.logs, [], 'nothing dropped');
+  const bare = await stored(batch(I, [{ name: 'no_prices', at: AT }, { name: 'no_prices', at: '2026-10-25T11:58:00.000Z', props: null }]));
+  assert.deepEqual(bare.rows.map((r) => r.props), [{}, {}], 'no_prices has no props, so it may leave them out');
+
+  const bad = [
+    ['missing:buy_pressed:plan', note('buy_pressed', {}, AT)],
+    ['value:buy_pressed:plan', note('buy_pressed', { plan: 'weekly' }, AT)],
+    ['prop:buy_pressed:price', note('buy_pressed', { plan: 'yearly', price: 35.99 }, AT)],
+    ['missing:buy_stopped:how', note('buy_stopped', { plan: 'yearly' }, AT)],
+    ['missing:buy_stopped:plan', note('buy_stopped', { how: 'cancelled' }, AT)],
+    ['value:buy_stopped:how', note('buy_stopped', { plan: 'yearly', how: 'tap' }, AT)], // grocery_day's word, not this note's
+    ['value:buy_stopped:how', note('buy_stopped', { plan: 'yearly', how: null }, AT)],
+    ['value:grocery_day:how', note('grocery_day', { ...GOOD.grocery_day, how: 'cancelled' }, AT)], // and the other way
+    ['prop:no_prices:from', note('no_prices', { from: 'home' }, AT)],
+    ['missing:heard:where', note('heard', {}, AT)],
+    ['value:heard:where', note('heard', { where: 'TikTok' }, AT)],
+    ['value:heard:where', note('heard', { where: 'web' }, AT)], // see_dish's word, not this note's
+    ['value:see_dish:where', note('see_dish', { dinner: 'bean_chili', where: 'tiktok' }, AT)]
+  ];
+  for (const [reason, n] of bad) {
+    const t2 = createBeaconTest();
+    await sendOk(t2.handler, batch(I, [n, ...good]));
+    assert.deepEqual(noteRows(t2.blobs).map((r) => ({ name: r.name, at: r.at, props: r.props })), good, `${reason}: the rest kept`);
+    assert.deepEqual(t2.logs, [['log', `beacon: kept ${good.length} of ${good.length + 1} (release); dropped ${JSON.stringify({ [reason]: 1 })}`]], JSON.stringify(n));
+  }
+});
+
+test('appstore: true and false are kept with the batch and given to each of its rows; anything else is read as left out, never a 400; without it a batch is stored as before', async () => {
+  const events = [note('open', { first: true }, AT), note('heard', { where: 'reddit' }, AT)];
+  for (const phone of [undefined, 'iphone', 'android']) {
+    const kept = phone || 'iphone';
+    for (const appstore of [true, false]) {
+      const t = await stored(batch(I, events, { phone, appstore, build: appstore ? 'release' : 'dev' }));
+      assert.deepEqual(Object.keys(t.blobs.rows('app-events')[0]).sort(), [...BATCH_KEYS, 'appstore'].sort());
+      assert.equal(t.blobs.rows('app-events')[0].appstore, appstore);
+      assert.deepEqual(t.rows.map((r) => [r.appstore, r.phone, r.name]), [[appstore, kept, 'open'], [appstore, kept, 'heard']]);
+      for (const row of t.rows) assert.deepEqual(Object.keys(row).sort(), [...ROW_KEYS, 'appstore'].sort());
+    }
+    for (const appstore of [undefined, null, 'true', 'false', '', 0, 1, {}, [false], 'TestFlight']) {
+      const t = await stored(batch(I, events, { phone, appstore }));
+      assert.deepEqual(Object.keys(t.blobs.rows('app-events')[0]).sort(), BATCH_KEYS, `${JSON.stringify(appstore)}: nothing of it is kept`);
+      for (const row of t.rows) assert.deepEqual(Object.keys(row).sort(), ROW_KEYS);
+      assert.deepEqual(t.logs, []);
+      assert.equal(t.blobs.rows('app-events').length, 1);
+    }
   }
 });
 

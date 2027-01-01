@@ -26,7 +26,7 @@ test('every button has a vid set and a counter; the core sets exist', () => {
   assert.deepEqual(b.bots, []);
   assert.deepEqual(b.content, {});
   assert.deepEqual(b.leave, {});
-  assert.deepEqual(BUTTONS, new Set(['reserve', 'play', 'plan_yearly', 'plan_monthly', 'android', 'app_store']));
+  assert.deepEqual(BUTTONS, new Set(['reserve', 'play', 'plan_yearly', 'plan_monthly', 'android', 'app_store', 'print', 'send']));
 });
 
 // The vid sets and counters that belong to no button.
@@ -187,11 +187,11 @@ test('an android tap moves with its visitor at read: an untagged return joins th
   assert.equal(tt.content.sun25.android_emails, 1);
   assert.equal(tt.tap_events_android, 0, 'the rows stay where they were stored');
   assert.equal(tt.email_events_android, 0);
-  assert.equal(total.excluded.no_utm.android_taps, 0);
-  assert.equal(total.excluded.no_utm.android_emails, 0);
-  assert.equal(total.excluded.no_utm.tap_events_android, 1);
-  assert.equal(total.excluded.no_utm.email_events_android, 1);
-  for (const f of [tt, total.excluded.no_utm]) {
+  assert.equal(total.no_tag.android_taps, 0);
+  assert.equal(total.no_tag.android_emails, 0);
+  assert.equal(total.no_tag.tap_events_android, 1);
+  assert.equal(total.no_tag.email_events_android, 1);
+  for (const f of [tt, total.no_tag]) {
     assert.equal(f.reserve_taps, 0);
     assert.equal(f.emails, 0);
     assert.equal(f.email_events, 0);

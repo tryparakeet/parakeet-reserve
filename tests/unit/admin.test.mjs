@@ -113,7 +113,7 @@ test('the empty summary is exactly this JSON', async () => {
   assert.equal(res.headers.get('cache-control'), 'no-store');
   const out = await res.json();
   const expected = {
-    version: 10,
+    version: 11,
     gate_start: GATE_START_ISO,
     generated: T0,
     from: null,
@@ -131,13 +131,17 @@ test('the empty summary is exactly this JSON', async () => {
       rows: 0,
       sources: {},
       blended: ZERO_BUCKET,
-      excluded: { smoke: ZERO_BUCKET, no_utm: ZERO_BUCKET, bot: ZERO_BUCKET, prestart: ZERO_BUCKET }
+      campaigns: {},
+      campaigns_beyond_50: 0,
+      no_tag: { ...ZERO_BUCKET, sites: {}, sites_beyond_50: 0, no_site: { uniques: 0, by_page: {} } },
+      pages: {},
+      excluded: { ours: ZERO_BUCKET, bot: ZERO_BUCKET, prestart: ZERO_BUCKET }
     },
     emails: []
   };
   assert.deepEqual(out, expected);
   assert.deepEqual(Object.keys(out), Object.keys(expected));
-  assert.equal(SUMMARY_VERSION, 10);
+  assert.equal(SUMMARY_VERSION, 11);
   assert.equal(GATE_START, Date.parse(GATE_START_ISO));
   assert.equal(out.answers, undefined);
 });
@@ -146,7 +150,7 @@ test('the scripted week read on Oct 31 with no day params', async () => {
   const { handler, clock } = await scriptedWeek();
   clock.set(READ_AT);
   const out = await read(handler);
-  assert.equal(out.version, 10);
+  assert.equal(out.version, 11);
   assert.equal(out.gate_start, GATE_START_ISO);
   assert.equal(out.generated, READ_AT);
   assert.equal(out.partial, false);
@@ -224,14 +228,15 @@ test('the scripted week read on Oct 31 with no day params', async () => {
   assert.equal(blended.pageviews, 8);
 
   const ex = out.total.excluded;
-  assert.equal(ex.smoke.uniques, 1);
-  assert.equal(ex.smoke.plan_taps, 1);
-  assert.equal(ex.smoke.plan_rate, 1);
-  assert.equal(ex.no_utm.uniques, 1);
-  assert.equal(ex.no_utm.reserve_taps, 1);
-  assert.equal(ex.no_utm.plan_taps, 0, "A's untagged plan tap joined tiktok");
-  assert.equal(ex.no_utm.pageviews, 2);
-  assert.equal(ex.no_utm.tap_events, 2);
+  assert.equal(ex.ours.uniques, 1);
+  assert.equal(ex.ours.plan_taps, 1);
+  assert.equal(ex.ours.plan_rate, 1);
+  const noTag = out.total.no_tag;
+  assert.equal(noTag.uniques, 1);
+  assert.equal(noTag.reserve_taps, 1);
+  assert.equal(noTag.plan_taps, 0, "A's untagged plan tap joined tiktok");
+  assert.equal(noTag.pageviews, 2);
+  assert.equal(noTag.tap_events, 2);
   assert.equal(ex.bot.uniques, 1);
   assert.equal(ex.bot.reserve_taps, 1);
   assert.equal(ex.bot.plan_taps, 1);
@@ -268,8 +273,8 @@ test('day, from and to limit the days; the pre-start exclusion still comes from 
   assert.equal(one.total.sources.tiktok.uniques, 1);
   assert.equal(one.total.sources.typed.uniques, 1);
   assert.equal(one.total.excluded.bot.uniques, 1);
-  assert.equal(one.total.excluded.smoke.uniques, 1);
-  assert.equal(one.total.excluded.no_utm.uniques, 1);
+  assert.equal(one.total.excluded.ours.uniques, 1);
+  assert.equal(one.total.no_tag.uniques, 1);
   const range = await read(handler, { from: '2026-10-24', to: '2026-10-26' });
   assert.deepEqual(range.days.map((d) => d.day), ['2026-10-24', '2026-10-25', '2026-10-26']);
   assert.equal(range.total.excluded.prestart.uniques, 1, "P's Oct 23 pageview is outside the range but still excludes it");
@@ -326,7 +331,7 @@ test('a second read serves the cached hours: no row reads but the email keys, an
   assert.equal(blobs.log.filter((e) => e.store === 'summaries' && e.op === 'get').length, 5);
 });
 
-test('a cached hour is served as is; a v 6, a v 7, a v 8, a v 9 or an other-GATE_START entry is rebuilt', async () => {
+test('a cached hour is served as is; a v 6, a v 7, a v 8, a v 9, a v 10 or an other-GATE_START entry is rebuilt', async () => {
   const { handler, clock, blobs } = await scriptedWeek();
   clock.set(READ_AT);
   await read(handler);
@@ -337,13 +342,13 @@ test('a cached hour is served as is; a v 6, a v 7, a v 8, a v 9 or an other-GATE
   await summaries.setJSON(key, { ...good, rows: 999 });
   const served = await read(handler);
   assert.equal(served.days[1].rows, 999);
-  // previous versions: rebuilt and re-cached as v 10 (v 7 is the last version before the Android button, v 8 the
-  // last before it showed on every device, v 9 the last before the App Store taps)
-  for (const old of [6, 7, 8, 9]) {
+  // previous versions: rebuilt and re-cached as v 11 (v 7 is the last version before the Android button, v 8 the
+  // last before it showed on every device, v 9 the last before the App Store taps, v 10 before the pages, Print and Send)
+  for (const old of [6, 7, 8, 9, 10]) {
     await summaries.setJSON(key, { ...good, v: old, rows: 999 });
     const rebuilt = await read(handler);
     assert.equal(rebuilt.days[1].rows, 15, `v ${old}`);
-    assert.equal(blobs.dump('summaries')[key].v, 10, `v ${old}`);
+    assert.equal(blobs.dump('summaries')[key].v, 11, `v ${old}`);
     assert.equal(blobs.dump('summaries')[key].rows, 15, `v ${old}`);
   }
   // another GATE_START: rebuilt too
@@ -493,7 +498,7 @@ test('the emails table: EMAIL_COLUMNS with plan, as JSON and CSV', async () => {
   assert.equal(lines[2], '2026-10-25,e@example.com,typed,monthly');
   const answers = await read(handler, { table: 'answers' });
   assert.equal(answers.answers, undefined, 'no answers table any more');
-  assert.equal(answers.version, 10, 'an unknown table is the summary');
+  assert.equal(answers.version, 11, 'an unknown table is the summary');
 });
 
 test('an Android phone: its tap and its email are counted apart from the reserves; the email table lists it with plan android', async () => {
@@ -513,7 +518,7 @@ test('an Android phone: its tap and its email are counted apart from the reserve
   clock.set(READ_AT);
 
   const out = await read(handler);
-  assert.equal(out.version, 10);
+  assert.equal(out.version, 11);
   assert.equal(out.total.rows, 43);
   const tt = out.total.sources.tiktok;
   assert.equal(tt.uniques, 6, 'A B C D F, and G');
@@ -622,7 +627,7 @@ test('SITE-17: an iPhone\'s and a computer\'s "Android" tap and address are read
   clock.set(READ_AT);
 
   const out = await read(handler);
-  assert.equal(out.version, 10);
+  assert.equal(out.version, 11);
   const tt = out.total.sources.tiktok;
   assert.equal(tt.reserve_taps, 4, 'as before');
   assert.equal(tt.plan_taps, 3, 'as before');
@@ -668,7 +673,7 @@ test('SITE-16: the badge\'s and "Get it for iPhone"\'s app_store taps from an iP
   clock.set(READ_AT);
 
   const out = await read(handler);
-  assert.equal(out.version, 10);
+  assert.equal(out.version, 11);
   const tt = out.total.sources.tiktok;
   const was = before.total.sources.tiktok;
   assert.equal(tt.app_store_taps, 1);
