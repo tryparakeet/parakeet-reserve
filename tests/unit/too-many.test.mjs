@@ -25,7 +25,7 @@ function limited(t) {
 
 function phone(t, label, post) {
   const outbox = createOutbox();
-  const deps = { config: { url: URL_, key: BEACON_KEY, build: 'release', version: '1.1.1' }, install: async () => ({ id: installId(label) }), post, now: () => new Date(t.clock.now()), outbox };
+  const deps = { config: { url: URL_, key: BEACON_KEY, build: 'release', version: '1.2.0', phone: 'iphone' }, install: async () => ({ id: installId(label) }), appstore: () => true, post, now: () => new Date(t.clock.now()), outbox };
   return { note: (name, props) => outbox.write(name, props, new Date(t.clock.now()).toISOString()), chance: () => sendOnce(deps), waiting: outbox.waiting };
 }
 
@@ -67,6 +67,6 @@ test('at Netlify\'s "too many" the app keeps its notes, and sends them later: ea
 
   const stored = noteRows(t.blobs).filter((r) => r.install === installId('cafe'));
   assert.deepEqual(stored.map(({ name, at, props }) => ({ name, at, props })), all, 'all three, once each, in order, at the times they happened');
-  const { installs, rows, by_name } = (await readJson(t.handler)).before_launch;
+  const { installs, rows, by_name } = (await readJson(t.handler)).before_launch.iphone;
   assert.deepEqual({ installs, rows, by_name }, { installs: 2, rows: 4, by_name: { onboarding_page: 1, open: 3 } });
 });

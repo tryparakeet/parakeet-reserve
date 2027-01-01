@@ -107,7 +107,7 @@ test('tagged visit: the badge, "Android", email, the done state, close paths, le
 
   // the summary the admin reads for this visit
   const out = await harness.admin();
-  expect(out.version).toBe(10);
+  expect(out.version).toBe(11);
   expect(out.partial).toBe(false);
   expect(out.pending).toEqual([]);
   const tt = out.total.sources.tiktok;
@@ -121,7 +121,8 @@ test('tagged visit: the badge, "Android", email, the done state, close paths, le
   expect(tt.content.sat24.app_store_taps).toBe(1);
   expect(out.total.blended.uniques).toBe(1);
   expect(out.total.blended.app_store_rate).toBe(1);
-  for (const k of ['smoke', 'no_utm', 'bot', 'prestart']) expect(out.total.excluded[k].uniques, `excluded.${k}`).toBe(0);
+  for (const k of ['ours', 'bot', 'prestart']) expect(out.total.excluded[k].uniques, `excluded.${k}`).toBe(0);
+  expect(out.total.no_tag.uniques).toBe(0);
   expect(out.days.length).toBe(1);
   expect(out.days[0].day).toBe('2026-10-25');
   expect(out.emails.map((e) => `${e.email} ${e.plan}`)).toEqual(['test@example.com android']);

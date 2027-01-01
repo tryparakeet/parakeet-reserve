@@ -2,7 +2,7 @@
 // functions at their addresses, so the page, the client script and the functions can be driven
 // together by a browser (the Playwright e2e) or by curl (scripts/serve.mjs).
 //
-// startHarness({ port = 0, adminKey = ADMIN_KEY, beaconKey = 'dev', now = T0, blobs = createMemoryBlobs(), publicDir })
+// startHarness({ port = 0, adminKey = ADMIN_KEY, beaconKey = 'dev', launchAt = null, now = T0, blobs = createMemoryBlobs(), publicDir })
 //   -> { url, origin, port, server, blobs, clock, env, handler, beacon, admin(), adminResponse(), close() }
 //
 // What it reproduces, in the order Netlify applies it:
@@ -12,6 +12,7 @@
 //      limit on requests isn't reproduced:
 //        beacon.mjs's and beacon-admin.mjs's -> beacon.mjs's createHandler({ getStore, env, now }), the receiver and read
 //        event.mjs's and event-admin.mjs's   -> event.mjs's createHandler({ getStore, env, now })
+//        beacon-ours.mjs's     -> its createHandler(), with the same dependencies
 //        /admin/app/delete     -> beacon-delete.mjs's createHandler(), with the same dependencies (a rule of the toml);
 //                                 all through a buffered Request/Response conversion (every Set-Cookie goes out
 //                                 separately via getSetCookie())
@@ -27,7 +28,7 @@
 // `now` may be an ISO string / epoch ms (a frozen clock starts there), a function, or a clock object from
 // tests/helpers/http.mjs ({ now, advance, set }); the returned `clock` is always the object form so a test
 // can advance the function's time. `adminKey: null` starts the harness without ADMIN_KEY (the 503 case), and
-// `beaconKey: null` without BEACON_KEY.
+// `beaconKey: null` without BEACON_KEY; without a `launchAt` LAUNCH_AT is empty, as before the launch.
 // Chromium stores the function's `Secure` cookie from http://localhost, so no TLS is needed here.
 
 import { createServer } from 'node:http';
@@ -38,6 +39,7 @@ import { createHandler, config as eventConfig } from '../../netlify/functions/ev
 import { config as eventAdminConfig } from '../../netlify/functions/event-admin.mjs';
 import { createHandler as createBeaconHandler, config as beaconConfig } from '../../netlify/functions/beacon.mjs';
 import { config as beaconAdminConfig } from '../../netlify/functions/beacon-admin.mjs';
+import { createHandler as createOursHandler, config as beaconOursConfig } from '../../netlify/functions/beacon-ours.mjs';
 import { createHandler as createDeleteHandler } from '../../netlify/functions/beacon-delete.mjs';
 import { createMemoryBlobs } from './memory-blobs.mjs';
 import { clock as makeClock, ADMIN_KEY, T0 } from './http.mjs';
@@ -120,7 +122,7 @@ function toClock(now) {
   return makeClock(now === undefined ? T0 : now);
 }
 
-export async function startHarness({ port = 0, adminKey = ADMIN_KEY, beaconKey = 'dev', now = T0, blobs = createMemoryBlobs(), publicDir = PUBLIC_DIR, quiet = true } = {}) {
+export async function startHarness({ port = 0, adminKey = ADMIN_KEY, beaconKey = 'dev', launchAt = null, now = T0, blobs = createMemoryBlobs(), publicDir = PUBLIC_DIR, quiet = true } = {}) {
   const clock = toClock(now);
   const env = { ...process.env };
   // the three Netlify origin variables never leak in from the shell: the function's allowed origins are
@@ -128,11 +130,14 @@ export async function startHarness({ port = 0, adminKey = ADMIN_KEY, beaconKey =
   for (const k of ['URL', 'DEPLOY_PRIME_URL', 'DEPLOY_URL']) delete env[k];
   if (adminKey === null || adminKey === undefined) delete env.ADMIN_KEY; else env.ADMIN_KEY = adminKey;
   if (beaconKey === null || beaconKey === undefined) delete env.BEACON_KEY; else env.BEACON_KEY = beaconKey;
+  if (launchAt === null) delete env.LAUNCH_AT; else env.LAUNCH_AT = launchAt;
   const handler = createHandler({ getStore: blobs.getStore, env, now: clock.now });
   const beacon = createBeaconHandler({ getStore: blobs.getStore, env, now: clock.now, logger: quiet ? { log() {}, error() {} } : console });
   const beaconDelete = createDeleteHandler({ getStore: blobs.getStore, env, now: clock.now, logger: quiet ? { log() {}, error() {} } : console });
+  const beaconOurs = createOursHandler({ getStore: blobs.getStore, env, now: clock.now, logger: quiet ? { log() {}, error() {} } : console });
   const functions = new Map([
-    [eventConfig.path, handler], [eventAdminConfig.path, handler], [beaconConfig.path, beacon], [beaconAdminConfig.path, beacon], ['/admin/app/delete', beaconDelete]
+    [eventConfig.path, handler], [eventAdminConfig.path, handler], [beaconConfig.path, beacon], [beaconAdminConfig.path, beacon],
+    [beaconOursConfig.path, beaconOurs], ['/admin/app/delete', beaconDelete]
   ]);
   const headerRules = parseHeaderRules(await fs.readFile(TOML_PATH, 'utf8'));
   const publicRoot = resolve(publicDir);

@@ -195,7 +195,7 @@ for (const browser of BROWSERS) {
         expect(rowsOf(blobs, { event: 'tap', button: 'android' }).length).toBe(3);
 
         const out = await harness.admin();
-        expect(out.version).toBe(10);
+        expect(out.version).toBe(11);
         const tt = out.total.sources.tiktok;
         expect(tt).toMatchObject({
           uniques: 1, app_store_taps: 0, tap_events_app_store: 0, android_taps: 1, tap_events_android: 3, android_emails: 1, email_events_android: 1,
