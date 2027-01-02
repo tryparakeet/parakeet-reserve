@@ -778,9 +778,11 @@ const ABOUT = [
   ['How accurate are the prices?', 'Every price is an estimate of the regular shelf price at your store’s chain, for the whole pack you’d actually buy, and never a sale price. It says “est.” beside it until you type what you paid. At some stores we read a few prices and estimate the rest. Your total at the register may come out a little different.'],
   ['Does it remember what I paid?', 'When you type what you paid, Parakeet remembers that price for that item at that store. It stays on your iPhone.'],   // 7
   ['How does the grocery list work?', 'Your list counts whole packs, the way the store sells them, and adds up the total before you shop. Totals don’t include tax.'],   // 6
-  ['Does it help me waste less food?', 'The dinners share ingredients, so one pack goes into more than one dinner. If half a bag of spinach is left over, the app shows the day it’s good until. It doesn’t plan next week around that spinach yet.'],   // 8
-  ['Can it plan around a diet or an allergy?', 'A week can be vegetarian, vegan or pescatarian. Pick an allergy, and dinners with that food are left out. Brands may differ, so still read the labels.',   // 9
-    'The allergies you can pick are dairy, eggs, gluten, peanuts, tree nuts, soy, sesame, shellfish and fish. Allergic to something else? We can’t leave it out, so read each recipe’s ingredients and swap any dinner that has it.'],
+  ['Does it help me waste less food?', 'We pick dinners that share ingredients, so one bunch of parsley can go into two. If half a bag of spinach is left over, the app shows the day it’s good until. Food can go bad sooner, so check it before you cook. And the app doesn’t plan next week around what’s left yet.',   // 8, and 9 under it: as the home's part on the two says it
+    'More about leftovers'],
+  ['Can it plan around a diet or an allergy?', 'A week can be vegetarian, vegan or pescatarian. Pick an allergy, like dairy, and dinners with that food are left out. If a label we’ve read says “may contain milk,” dinners with that food are left out too. But brands differ, labels change, and we haven’t read them all. So read every label, every time.',
+    'The allergies you can pick are dairy, eggs, gluten, peanuts, tree nuts, soy, sesame, shellfish and fish. Allergic to something else? We can’t leave it out, so read each recipe’s ingredients and swap any dinner that has it.',
+    'What we can’t know about allergies'],
   ['How many dinners does it have?', `Parakeet has ${DATA.live.dinners} dinners. Some of them are Chicken Fajitas, Skillet Lasagna and Spinach Quesadillas. Each recipe shows who published it.`],   // 10
   ['Where do the recipes come from?', 'The recipes come from food and health groups. Most link to the original. None will be made by AI. These are some of the groups.', ...SOURCES.map(([name]) => name), 'Being listed here doesn’t mean a group endorses, recommends or approves of Parakeet.'],
   ['Is it a chatbot?', 'There’s no chatbot in Parakeet. The app works out your week on your iPhone, from recipes their publishers wrote.'],   // 11
@@ -823,7 +825,7 @@ test('about.html: every other fact stands on another page already, and its links
   stands(['isn’t affiliated with or endorsed by any'], terms, 'the stores, as Terms says it');
   assert.ok(index.includes(SOURCES_NOTE) && about.includes(SOURCES_NOTE.replace(' class="sources-note"', '')), 'the line under the groups, as the home has it');
   const main = /<main[\s\S]*<\/main>/.exec(about)[0];
-  assert.deepEqual(main.match(/<a [^>]*>[^<]*<\/a>/g), [...ABOUT_APP_STORE, ...SOURCES.map((s) => aboutLink(s).replace(/<\/?li>/g, '')), '<a href="/privacy">Our privacy page</a>']);
+  assert.deepEqual(main.match(/<a [^>]*>[^<]*<\/a>/g), [...ABOUT_APP_STORE, '<a href="/#left-over">More about leftovers</a>', '<a href="/allergies">What we can’t know about allergies</a>', ...SOURCES.map((s) => aboutLink(s).replace(/<\/?li>/g, '')), '<a href="/privacy">Our privacy page</a>']);
   assert.equal(count(/<button /g, main), 1, 'one button: the email step for Android');
   assert.ok(main.includes('<button class="alt" type="button" data-tap="android">Email me when it’s on Android</button>'));
 });

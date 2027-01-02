@@ -134,8 +134,9 @@ test('each address has its spot, once, which can take the focus: the card\'s own
   assert.ok(part.includes('<h3 class="ask-name" id="food-allergies" tabindex="-1"><span id="food-allergies-open" tabindex="-1">Food allergies</span></h3>'));
   assert.ok(app.includes(`\n  var PART = /^#(${ADDRESSES.join('|')})$/;\n`), 'app.js knows the same three');
   const pages = readdirSync(join(ROOT, 'public'), { recursive: true }).filter((name) => name.endsWith('.html'));
-  const links = pages.flatMap((name) => [...read('public', name).matchAll(/<a\b[^>]*\shref="([^"]*)"/g)].map(([, href]) => href)).filter((href) => /allerg|more-questions/i.test(href));
-  assert.deepEqual(links, ['#food-allergies'], 'one link leads there, in the answer about skipping foods');
+  const links = pages.flatMap((name) => [...read('public', name).matchAll(/<a\b[^>]*\shref="([^"]*)"/g)].map(([, href]) => [name, href])).filter(([, href]) => /allerg|more-questions|left-over/i.test(href));
+  assert.deepEqual(links.sort(), [['about.html', '/#left-over'], ['about.html', '/allergies'], ['index.html', '#food-allergies']], 'About leads to the first card and to the allergies, and the answer about skipping foods does too');
+  assert.ok(part.includes('<section class="case" aria-labelledby="left-over" data-reveal>\n      <h2 class="case-title" id="left-over">'), 'the first card by its title');
 });
 
 // What somebody is allergic to is nobody's business, so there is nothing here to count or to keep: not that the card or a
@@ -146,14 +147,15 @@ test('nothing notes who opens this part or who comes to it: not the page, not it
   const landing = /\n {2}\/\* -+ the addresses that open the card under the pair[\s\S]*?(?=\n {2}\/\* -+ sheet -+ \*\/)/.exec(app)[0];
   assert.doesNotMatch(landing.replace(/\/\*[\s\S]*?\*\//g, ''), /\b(send|beacon|post|ask|payload|request|xhr|fetch|sendBeacon)\(|XMLHttpRequest|cookie|[sS]torage|indexedDB|history\.|dataset|setAttribute/, 'the landing sends and keeps nothing');
   // A visit that lands there leaves out the site it came from and its link's tags: a site about allergies, or a newsletter's
-  // own tag, would say who came for this. That's all the rest of the script does with what stands after a #.
+  // own tag, would say who came for this. From a page of ours it says so, or it would be the one visit from there that doesn't.
+  // That's all the rest of the script does with what stands after a #.
   const rest = app.replace(landing, '').replace(/\/\*[\s\S]*?\*\//g, '');
   const known = /\bPART\b|\bplain\b|\.hash\b|\.href\b|document\.URL|documentURI|hashchange|:target|ask-|more-questions|[aA]llerg/;
   assert.deepEqual(rest.split('\n').filter((line) => known.test(line)).map((line) => line.trim()), [
     `var PART = /^#(${ADDRESSES.join('|')})$/;`,
     'var plain = PART.test(location.hash);',
     'try { params = plain ? null : new URLSearchParams(location.search); } catch (e) { params = null; }',
-    'ref: plain ? \'\' : refOrigin(doc.referrer),',
+    'ref: plain && refOrigin(doc.referrer) !== location.origin ? \'\' : refOrigin(doc.referrer),',
   ]);
   assert.match(rest, /\n {4}page: location\.pathname\./, 'a row says the page alone');
 

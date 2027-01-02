@@ -122,7 +122,8 @@
 
   /* The addresses of the part on wasted food and food allergies (SITE-31). A link there can stand on a site about allergies,
      or in a newsletter that puts tags of its own in every link. What somebody is allergic to is nobody's business, so a visit
-     that lands there says neither: it's a plain visit to the home, as if the address had been typed. */
+     that lands there says neither: it's a plain visit to the home, as if the address had been typed. One that comes from a
+     page of ours says that, as every other visit from there does: without it, these alone would have none. */
   var PART = /^#(more-questions|food-allergies|food-allergies-open)$/;
   var plain = PART.test(location.hash);
 
@@ -152,7 +153,7 @@
     utm_content: param('utm_content'),
     device: device,
     inapp: inapp,
-    ref: plain ? '' : refOrigin(doc.referrer),
+    ref: plain && refOrigin(doc.referrer) !== location.origin ? '' : refOrigin(doc.referrer),
     page: location.pathname.toLowerCase().replace(/(\/index)?(\.html)?\/*$/, '') || '/'
   };
 
