@@ -47,10 +47,11 @@ const group = (id, { questions }, plus, title) => [
   '        </section>',
 ];
 
-/** The last lines, with the site's own support address, the day this part changed and the month of its newest label. */
-const last = ({ last: text, day, labels, stand_ins: standIns }, address) => {
-  const real = (words) => (standIns ? `<span data-stand-in>${html(words)}</span>` : html(words));
-  return html(text).replace('{address}', address).replace('{day}', real(day)).replace('{labels}', real(labels));
+/** The last lines, with the site's own support address, the day this part changed and the month of its newest label. Either of
+ *  the two can stand in for the real one (`stand_ins` has its name), and is marked then. */
+const last = (words, address) => {
+  const shown = (name) => (words.stand_ins.includes(name) ? `<span data-stand-in>${html(words[name])}</span>` : html(words[name]));
+  return html(words.last).replace('{address}', address).replace('{day}', shown('day')).replace('{labels}', shown('labels'));
 };
 
 const START = '  <!-- Down to the stores, made by scripts/make-pages.mjs from data/more-questions.json: never typed here (README.md). -->\n';

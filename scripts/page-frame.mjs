@@ -13,6 +13,8 @@ export const inARow = (names) => (names.length < 2 ? names.join('') : `${names.s
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** "February 12", from "2027-02-12". */
 export const monthDay = (date) => `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8))}`;
+/** "February 12, 2027", from "2027-02-12". */
+export const fullDay = (date) => `${monthDay(date)}, ${date.slice(0, 4)}`;
 
 /** What the home has and these pages show too, as the home writes it. */
 export function piecesOf(home) {

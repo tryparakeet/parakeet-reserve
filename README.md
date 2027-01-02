@@ -24,7 +24,7 @@ public/                             index.html, styles.css, app.js, privacy.html
 data/weeks.json                     the free weeks' dinners and lists, written by scripts/weeks-pick.mjs (SITE-24)
 data/more-questions.json, hand.svg  the words and the drawing of the home's part on wasted food and food allergies, written by scripts/more-questions-words.mjs (SITE-31)
 netlify.toml                        rewrites (/admin/app/delete → beacon-delete; /go, /from and /allergies → 302; /privacy, /terms, /support, /about, /weeks and each week), headers (CSP), the check before the live site's deploy; the other functions' addresses are in their own files
-scripts/                            serve.mjs (local harness), make-site-images.sh, make-placeholder-media.sh, make-test-clip.sh, make-icons.mjs; for the free weeks and About: weeks-pick.mjs (with weeks-app, weeks-groups, weeks-kinds and weeks-search), make-pages.mjs (with page-frame, weeks-pages, scan-code and about-page), make-pictures.mjs (with weeks-pictures) and weeks-links.mjs; for the home's part on wasted food and food allergies: more-questions-words.mjs, more-questions.mjs (which make-pages.mjs runs) and no-stand-ins.mjs
+scripts/                            serve.mjs (local harness), make-site-images.sh, make-placeholder-media.sh, make-test-clip.sh, make-icons.mjs; for the free weeks and About: weeks-pick.mjs (with weeks-app, weeks-groups, weeks-kinds and weeks-search), make-pages.mjs (with page-frame, weeks-pages, scan-code and about-page), make-pictures.mjs (with weeks-pictures) and weeks-links.mjs; for the home's part on wasted food and food allergies: more-questions-words.mjs and more-questions.mjs (which make-pages.mjs runs); for days that aren't known yet: no-stand-ins.mjs and put-the-day.mjs
 tests/unit                          the functions and their summaries (node --test, no browser)
 tests/static                        netlify.toml, public/, repo checks (node --test)
 tests/e2e                           Playwright against the harness (tests/helpers/harness.mjs)
@@ -47,7 +47,7 @@ The e2e needs a Playwright Chromium matching 1.56.1 at `PLAYWRIGHT_BROWSERS_PATH
 
 ## Deploy
 
-Netlify site `tryparakeet` → `https://tryparakeet.netlify.app`, production branch `main`. `netlify.toml` sets `publish = "public"`, the functions dir, esbuild, Node 22 and `NPM_FLAGS = "--omit=dev"` (Playwright, jsQR and Outfit are never installed on Netlify). If the site name is taken, pick another and change `SITE_ORIGINS` in `netlify/functions/event.mjs` (one line); branch and deploy-preview URLs are allowed through `URL` / `DEPLOY_PRIME_URL` / `DEPLOY_URL`. The live site's deploy starts with one check, which stops it while a page has a stand-in for words that aren't known yet (see "Wasted food and food allergies").
+Netlify site `tryparakeet` → `https://tryparakeet.netlify.app`, production branch `main`. `netlify.toml` sets `publish = "public"`, the functions dir, esbuild, Node 22 and `NPM_FLAGS = "--omit=dev"` (Playwright, jsQR and Outfit are never installed on Netlify). If the site name is taken, pick another and change `SITE_ORIGINS` in `netlify/functions/event.mjs` (one line); branch and deploy-preview URLs are allowed through `URL` / `DEPLOY_PRIME_URL` / `DEPLOY_URL`. The live site's deploy starts with one check, which stops it while a page has a stand-in for words that aren't known yet (see "Days that aren't known yet").
 
 The site's address is https://tryparakeet.app, its custom domain (SITE-14), and `public/sitemap.xml` lists the pages that search may show: `/`, `/privacy`, `/terms`, `/support`, `/about`, `/weeks` and its four open weeks.
 
@@ -113,7 +113,7 @@ node scripts/weeks-links.mjs                  # opens each dinner's link once an
 - A link can open one of Lent's dinners: `/weeks/lent#spinach-quesadillas`, or with its source, `/weeks/lent?utm_source=pinterest&utm_campaign=lent#spinach-quesadillas`, the part after the # last, or the visit isn't counted under it. The name is the dinner's own, made by `spot` in `weeks-pages.mjs`. People keep such a link, so a dinner's name there stays as it is, and a static test holds the eight.
 - A link to `/weeks` or to a week shows a picture of its own where it's sent: the title and the first of the list, from the same data (`weeksPictures` in `weeks-pages.mjs`). `/media` is kept for a year, so a picture's name ends with a mark of what's on it. A changed title or list makes `make-pages.mjs` name a new picture, and a static test fails until `make-pictures.mjs` has drawn it and taken the old one away. It needs a browser, as the e2e does. Lent's page names a second, tall picture after that one, since Pinterest wants a tall picture or a square one when somebody saves a page. The wide one stays first, for what a message shows. The tall one is a file from parakeet-app as it is, and any week can have one: `tall` in `WEEKS`, in `weeks-pages.mjs`.
 - `node scripts/weeks-pick.mjs ../parakeet-app --show` writes nothing. It prints what each dinner's page prints and what the list buys, to shop it as a person would, and why each of the other dinners can't be picked.
-- The day at About's foot changes by itself when the page's words do.
+- The day at About's foot changes by itself when the page's words do. One that stands in there stays (see "Days that aren't known yet").
 - When a version of the app with other dinners or allergies goes live, put its commit in `LIVE` in `weeks-pick.mjs`, then run `node scripts/weeks-pick.mjs ../parakeet-app --live` and `make-pages.mjs`: About says its own, and the weeks stay as they are. The three dinners About names are `SOME` there, and the script stops where that version doesn't have one.
 - Dinner Tonight's week and Potatoes USA's are out of `/weeks`, the sitemap and search until each group has seen its own. Once one has, take it off `NOT_SEEN_YET` in `weeks-pages.mjs` and in `tests/static/seo.test.mjs`, add its address to `public/sitemap.xml`, above Lent's, and run `make-pages.mjs`.
 
@@ -128,12 +128,22 @@ node scripts/more-questions-words.mjs ../parakeet-app --day YYYY-MM-DD --labels 
 node scripts/make-pages.mjs                                                               # puts them on the home
 ```
 
-- `--day` is the day this part changes on the site, and `--labels` the month of the newest label we've read. Its last line says both.
-- Without the two, stand-ins hold their places, marked `data-stand-in` on the page. No merge puts them live: before Netlify deploys the live site it runs `node scripts/no-stand-ins.mjs` (`[context.production]` in `netlify.toml`), which stops while a page has one. The site then stays as it was, whatever else is merged, until the real ones are in. A preview is made all the same. A deploy sent from a computer, or a preview published by hand on Netlify, isn't checked.
+- `--day` is the day this part changes on the site, and `--labels` the month of the newest label we've read. Its last line says both. Without `--day` a stand-in holds the day's place, and without the two the month's too.
 - A static test holds the words, and the drawing, to digests of the ones that were agreed on, so a change to either needs a new one there. The day and the month aren't in them.
 - Three addresses open this part (`land` in `app.js`). `#more-questions` is the card under the two. `#food-allergies` is its card on food allergies, with every answer closed. `/allergies` forwards to `/#food-allergies-open`, that card with its seven answers open. Each lands with its card 16 px under the top of the window, or under the header on a computer. So does `/#left-over`, the first of the two cards, which opens nothing and needs no script. About leads to that one and to `/allergies`.
 - Nothing here notes who opens this part or who comes by these addresses, and nothing may: what somebody is allergic to is nobody's business. What stands after a # is never sent to a server, and no row says it. A visit that lands there leaves out the site it came from and the tags in its link (`plain` in `app.js`), so its rows are those of somebody who typed the home's address. A visit from one of our own pages keeps our own address, as every visit from there has it: a row without one would tell. The request for `/allergies` itself does reach Netlify, as every address does; `/#food-allergies-open` is the same place and asks for the home alone.
 - The drawing stands in the page itself, so the words on its pack are in the page's own font.
+
+## Days that aren't known yet
+
+Privacy says at its top when it was last updated, About at its foot when it last changed, and so does the last line of the home's part on wasted food and food allergies. Words that are ready before their day is known have a stand-in where the day goes, marked `data-stand-in` on the page.
+
+```sh
+node scripts/put-the-day.mjs YYYY-MM-DD   # puts the real day in all three places, and makes the pages again
+```
+
+- It's the last thing before the merge, and it changes nothing else. Privacy's test then wants the same day.
+- No merge puts a stand-in live: before Netlify deploys the live site it runs `node scripts/no-stand-ins.mjs` (`[context.production]` in `netlify.toml`), which stops while a page has one. The site then stays as it was, whatever else is merged, until the real ones are in. A preview is made all the same. A deploy sent from a computer, or a preview published by hand on Netlify, isn't checked.
 
 ## The app's beacon
 
