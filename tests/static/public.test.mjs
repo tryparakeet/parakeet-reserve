@@ -382,7 +382,7 @@ test('index.html copy, verbatim', () => {
     'If half a bag of spinach is left over, it shows the day it’s good until.',   // the rest of this part: more-questions.test.mjs
     'What if somebody at home can’t have milk?',
     'More questions, and what we can’t know',
-    'Stores Walmart Kroger Target Aldi H-E-B Sprouts Whole Foods Trader Joe’s Meijer Wegmans Hy-Vee Albertsons',
+    'Stores Walmart Kroger Target Aldi H-E-B Sprouts Whole Foods Trader Joe’s Meijer Wegmans Hy-Vee Albertsons Lidl',
     'Prices',
     'We use the regular price for the whole pack you’d actually buy. At some stores we read a few prices and estimate the rest. Your total at the register may come out a little different.',
     'Recipes',
@@ -414,8 +414,10 @@ test('index.html copy, verbatim', () => {
   }
   assert.match(index, /<h1>What’s for dinner this week\?<\/h1>/);
   assert.match(index, /<h2>Planning dinners for the whole week\?<\/h2>/);
-  assert.match(index, /<ul class="chips">(<li class="chip">[^<]+<\/li>){12}<\/ul>/, 'the twelve stores as chips, nothing else in the list');
-  assert.equal(count(/<h2 class="label">Stores<\/h2>\s*<ul class="chips">(<li class="chip">[^<]+<\/li>){12}<\/ul>/g, index), 2, 'the stores twice: on a computer\'s first screen and, on a phone, further down');
+  assert.match(index, /<ul class="chips">(<li class="chip">[^<]+<\/li>){13}<\/ul>/, 'the thirteen stores as chips, nothing else in the list');
+  const stores = [...index.matchAll(/<h2 class="label">Stores<\/h2>\s*(<ul class="chips">(?:<li class="chip">[^<]+<\/li>){13}<\/ul>)/g)].map((m) => m[1]);
+  assert.equal(stores.length, 2, 'the stores twice: on a computer\'s first screen and, on a phone, further down');
+  assert.equal(stores[1], stores[0], 'the same stores, in the same order');
   assert.match(index, /<div class="first-stores">\s*<h2 class="label">Stores<\/h2>/, 'the computer\'s stores tile');
   assert.ok(index.includes(`<p class="android-line for-android">Parakeet is iPhone only for now. We plan to bring it to Android. Leave your email and you’ll get 2 free weeks when it’s there.</p>
       <div class="reserve-row first-row for-reserve">
@@ -820,7 +822,7 @@ test('about.html: word for word, each fact under a person\'s question with its a
 test('about.html: every other fact stands on another page already, and its links are the App Store\'s, the twelve groups\' and our own', () => {
   const answer = (question) => ABOUT.find(([q]) => q === question)[1];
   const stands = (words, page, name) => { for (const sentence of words) assert.ok(textOf(page).includes(sentence), `${name}: ${sentence}`); };
-  assert.equal(aboutStores.length, 12, 'the home\'s twelve stores');
+  assert.equal(aboutStores.length, 13, 'the home\'s thirteen stores');
   const cost = answer('What does it cost?');
   stands([cost], index, 'the plans, as the home says them');
   // Terms has them too, and says in its own words that you pay to use the app, and through whom on each kind of phone: this

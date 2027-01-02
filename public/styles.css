@@ -778,7 +778,7 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
   margin-left: 3.52%;
 }
 
-/* The stores: twelve chips in our own type on a sky-soft tile, never a logo */
+/* The stores: thirteen chips in our own type on a sky-soft tile, never a logo */
 .stores {
   margin: 16px 12px 0;
   padding: 24px var(--gutter);

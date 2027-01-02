@@ -635,7 +635,7 @@ for (const vp of [{ width: 900, height: 700 }, { width: 1024, height: 768 }, { w
       expect(got.h1, 'the H1, 56 to 72').toBeCloseTo(lerp(vp.width, 56, 72), 1);
       expect(got.answer[0], 'the answer line, 20 to 24').toBeCloseTo(lerp(vp.width, 20, 24), 1);
       expect(got.answer[1], 'on a line of 28 to 32').toBeCloseTo(lerp(vp.width, 28, 32), 1);
-      expect(got.chips).toHaveLength(12);
+      expect(got.chips).toHaveLength(13);
       for (const [height, size, weight, left, right] of got.chips) {
         expect(height, 'a chip, 32 to 36 tall').toBeCloseTo(lerp(vp.width, 32, 36), 1);
         expect(size, 'at 14 to 15').toBeCloseTo(lerp(vp.width, 14, 15), 1);

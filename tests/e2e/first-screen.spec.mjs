@@ -230,7 +230,7 @@ function expectSet({ m, css }, s) {
   expect(css.answerLh).toBe(`${s.answerLh}px`);
   expect(m.answer.top - m.h1.bottom, `${s.board}: the answer line's margin`).toBeCloseTo(s.answerMt, 1);
   expect(m.phone.top - m.tile.top, `${s.board}: the tile's padding over the phone`).toBeCloseTo(s.tilePad, 1);
-  expect(css.chips, 'the stores\' twelve chips').toHaveLength(12);
+  expect(css.chips, 'the stores\' thirteen chips').toHaveLength(13);
   for (const h of css.chips) expect(h, 'a chip is 34 tall on a phone').toBeCloseTo(34, 1);
 }
 
