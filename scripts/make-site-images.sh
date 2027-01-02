@@ -5,7 +5,7 @@
 #   scripts/make-site-images.sh icon <icon.png> [ver]      the app's icon -> icon-<ver>-<px>.webp (ver: v1)
 #   scripts/make-site-images.sh placeholders               six placeholder screens -> screen-<name>-placeholder-<w>.webp
 #   SCREENS="yours" scripts/make-site-images.sh ...         only the screens named (placeholders or stills)
-#   scripts/make-site-images.sh stills <folder> <ver>      build 2's screens -> screen-<name>-<ver>-<w>.webp
+#   scripts/make-site-images.sh stills <folder> <ver>      the app's screens -> screen-<name>-<ver>-<w>.webp
 #
 # /media/* is served immutable for a year (netlify.toml), so a changed picture gets a new name: every mode
 # stops rather than overwrite a file that is there (FORCE=1 remakes one that has never shipped).
@@ -28,8 +28,8 @@
 # wide, about twice the screen box it fills (the box is 90.69% of the phone's width; the phones are 151-256
 # wide on a phone and up to 343 on a computer or an iPad), at 393 x 852's aspect: 420 x 911 and 640 x 1387.
 # Lossy WebP at quality Q (80), method 6, with no alpha: ImageMagick resizes (Lanczos), ffmpeg's libwebp encodes.
-#   <img src="/media/screen-week-v1-420.webp" srcset="/media/screen-week-v1-420.webp 420w,
-#        /media/screen-week-v1-640.webp 640w" sizes="..." width="420" height="911" alt="">
+#   <img src="/media/screen-week-v2-420.webp" srcset="/media/screen-week-v2-420.webp 420w,
+#        /media/screen-week-v2-640.webp 640w" sizes="..." width="420" height="911" alt="">
 #
 #   placeholders: until build 2's screens come, a plain cream (#FBF6EC) screen with the screen's name in ink
 #     and "Placeholder" under it, in Inter at generation time only (ffmpeg drawtext; no font ships). They are
@@ -37,12 +37,11 @@
 #     tests that mode. Their names carry "placeholder" instead of a version: they never ship (the PR waits
 #     for build 2), and the later static test that no placeholder is referenced can match that word.
 #
-#   stills: build 2's real screens. Claude Code on Umyt's Mac commits them to parakeet-app's
-#     docs/screens/site/ as PNGs at 393 x 852 points; ask for the simulator's own 1179 x 2556 pixels (the
-#     640 still needs more than 393 px). Name them nights.png, budget.png, week.png, list.png, total.png
-#     and yours.png in one folder (copy or rename them first if build 2 named them otherwise), then:
-#       scripts/make-site-images.sh stills ../parakeet-app/docs/screens/site v1
-#     which writes screen-<name>-v1-420.webp and -640.webp for all six. A later set takes v2, and so on.
+#   stills: the app's real screens, PNGs at the simulator's own 1179 x 2556 pixels (the 640 still needs more
+#     than 393 px). Name them nights.png, budget.png, week.png, list.png, total.png and yours.png in one
+#     folder (README.md says which of parakeet-app's captures each of them is), then:
+#       scripts/make-site-images.sh stills <folder> v2
+#     which writes screen-<name>-v2-420.webp and -640.webp for all six. A later set takes v3, and so on.
 #     A PNG with a colour profile other than sRGB (the simulator may tag Display P3) is converted to sRGB
 #     first, with SRGB_ICC (macOS's own sRGB profile by default). Then change the names in the pages, add the
 #     set to CREDITS.md and run npm test (tests/static/images.test.mjs checks the sizes and the metadata).

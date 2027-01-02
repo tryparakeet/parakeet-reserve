@@ -157,19 +157,24 @@ test('every picture in public/media is logged in CREDITS.md, by its name or a pa
 
 // SITE-04 §6.7 and SITE-10 §2.4: once the app's own screens are in, no placeholder is referenced. No page, style or
 // script names a placeholder still, none is left in public/media, and every screen the pages show is a versioned
-// still that is there, all six of them.
-test('no placeholder is referenced: the pages show the app\'s own six screens, each a versioned still that is there', () => {
+// still that is there, all six of them, from one set: two would show two versions of the app. An older set's files go
+// with the change.
+test('no placeholder is referenced: the pages show the app\'s own six screens, each a versioned still that is there, all of one set and the only one there', () => {
   const texts = walk(PUBLIC).filter((f) => ['.html', '.css', '.js'].includes(extname(f).toLowerCase()));
   for (const f of texts) assert.doesNotMatch(readFileSync(f, 'utf8'), /screen-[a-z]+-placeholder|-placeholder-\d+\.webp/, `${rel(f)} names no placeholder still`);
   assert.deepEqual(media.filter((n) => /placeholder/.test(n)), [], 'no placeholder file is left in public/media');
   const shown = new Set();
+  const sets = new Set();
   for (const f of texts.filter((t) => extname(t) === '.html')) {
     for (const [, name] of readFileSync(f, 'utf8').matchAll(/\/media\/(screen-[^"\s,]+\.webp)/g)) {
       const m = SCREEN_RE.exec(name);
       assert.ok(m && /^v\d+$/.test(m[2]), `${rel(f)}: ${name} is a versioned still`);
       assert.ok(media.includes(name), `${rel(f)}: ${name} is in public/media`);
       shown.add(m[1]);
+      sets.add(m[2]);
     }
   }
   assert.deepEqual([...shown].sort(), [...SCREENS].sort(), 'all six screens are shown');
+  assert.equal(sets.size, 1, `all of one set: ${[...sets].join(', ')}`);
+  assert.deepEqual(versionsOf(screens, SCREEN_RE, 2), [...sets], 'no other set is in public/media');
 });
