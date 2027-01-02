@@ -1,15 +1,15 @@
 // The home's pair of cards, the card under it and the fourteen questions that opens (SITE-31): every word on the page against
 // data/more-questions.json, which scripts/more-questions-words.mjs takes out of the paper with the final words, and those
 // against the digest of the ones that were said yes to, the drawing too; the day and the month, which can't go live while
-// others stand in for them; the drawing's colours and the words on its label; the spots that the addresses lead to; and that
-// nothing on the page or in the counters notes who opens this part. What the opened page shows is
-// tests/e2e/more-questions.spec.mjs's.
+// others stand in for them, and the command that puts the real day there, on Privacy and on About; the drawing's colours and
+// the words on its label; the spots that the addresses lead to; and that nothing on the page or in the counters notes who
+// opens this part. What the opened page shows is tests/e2e/more-questions.spec.mjs's.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
@@ -72,11 +72,12 @@ test('"AI" stands on the home twice: in the promise about the recipes, and in th
 
 test('the last lines say the day of the last change and the month of the newest label; a stand-in for them is marked', () => {
   const marked = [...index.matchAll(/<span data-stand-in>([^<]*)<\/span>/g)].map(([, text]) => text);
-  assert.deepEqual(marked, standIns ? [day, labels] : []);
+  assert.deepEqual(marked, ['day', 'labels'].filter((name) => standIns.includes(name)).map((name) => words[name]));
   assert.match(day, /^(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, 20\d\d$/);
   assert.match(labels, /^(January|February|March|April|May|June|July|August|September|October|November|December) 20\d\d$/);
+  assert.ok(new Date(`1 ${labels} UTC`) <= new Date(`${day} UTC`), 'no label is newer than the day');
 
-  const real = withMoreQuestions(index, { ...said, day: 'March 3, 2031', labels: 'February 2031', stand_ins: false }, hand);
+  const real = withMoreQuestions(index, { ...said, day: 'March 3, 2031', labels: 'February 2031', stand_ins: [] }, hand);
   assert.doesNotMatch(real, /data-stand-in/);
   assert.ok(real.includes('This part last changed on March 3, 2031, and the newest labels we’ve read are from February 2031.</p>'));
 });
@@ -86,20 +87,52 @@ test('no page with a stand-in goes live: what Netlify runs before a deploy of th
   const folder = mkdtempSync(join(tmpdir(), 'stand-ins-'));
   try {
     mkdirSync(join(folder, 'weeks'));
-    writeFileSync(join(folder, 'index.html'), withMoreQuestions(index, { ...said, day, labels, stand_ins: false }, hand));
+    writeFileSync(join(folder, 'index.html'), withMoreQuestions(index, { ...said, day, labels, stand_ins: [] }, hand));
     writeFileSync(join(folder, 'weeks', 'lent.html'), '<p>February 12</p>');
     assert.deepEqual([guard(folder).status, guard(folder).stdout], [0, 'No page holds a stand-in.\n']);
 
     writeFileSync(join(folder, 'weeks', 'lent.html'), '<p><time class="day" data-stand-in>February 12</time></p>');
     assert.deepEqual([guard(folder).status, guard(folder).stderr.split('\n').slice(1)], [1, [`${join('weeks', 'lent.html')}: February 12`, '']], 'on any page');
 
-    writeFileSync(join(folder, 'index.html'), withMoreQuestions(index, { ...said, day, labels, stand_ins: true }, hand));
+    writeFileSync(join(folder, 'index.html'), withMoreQuestions(index, { ...said, day, labels, stand_ins: ['day', 'labels'] }, hand));
     assert.equal(guard(folder).status, 1);
     assert.ok(guard(folder).stderr.includes(`index.html: ${day}\nindex.html: ${labels}\n`));
   } finally {
     rmSync(folder, { recursive: true });
   }
-  assert.equal(guard().status, standIns ? 1 : 0, standIns ? 'the site as it is now can\'t go live' : 'the site as it is now can go live');
+  const waits = ['index', 'privacy', 'about'].some((name) => read('public', `${name}.html`).includes(' data-stand-in'));
+  assert.equal(guard().status, waits ? 1 : 0, waits ? 'the site as it is now can\'t go live' : 'the site as it is now can go live');
+});
+
+// The three places that have a day, as they stand before it's known: the home's from its data, Privacy's, and About's, which
+// keeps its stand-in when its other words change. Then the command, as it's run on the day.
+test('one command puts the real day in the three places where one stands in, and nothing else changes', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'the-day-'));
+  const at = (...name) => join(folder, ...name);
+  const texts = () => Object.fromEntries(['data/more-questions.json', 'public/index.html', 'public/privacy.html', 'public/about.html', 'public/terms.html'].map((name) => [name, readFileSync(at(name), 'utf8')]));
+  const run = (script, ...args) => spawnSync(process.execPath, [at('scripts', script), ...args], { encoding: 'utf8' });
+  const put = (name, from, to) => writeFileSync(at(name), texts()[name].replace(from, to));
+  try {
+    for (const name of ['scripts', 'data', 'public']) cpSync(join(ROOT, name), at(name), { recursive: true, filter: (from) => !/[\\/](?:assets|media)$/.test(from) });
+    writeFileSync(at('data', 'more-questions.json'), `${JSON.stringify({ ...said, day: 'March 9, 2031', labels: 'February 2031', stand_ins: ['day'] }, null, 2)}\n`);
+    put('public/privacy.html', /Last updated: .+\.<\/p>/, 'Last updated: <span data-stand-in>March 9, 2031</span>.</p>');
+    put('public/about.html', /<time [^>]*>[^<]*<\/time>/, '<time datetime="2031-03-09" data-stand-in>March 9, 2031</time>');
+    put('public/about.html', 'What is Parakeet?', 'An older question');
+    assert.equal(run('make-pages.mjs').status, 0);
+    const before = texts();
+    assert.ok(before['public/about.html'].includes('What is Parakeet?') && before['public/about.html'].includes('data-stand-in>March 9, 2031<'), 'About\'s words are new, and its day still stands in');
+    assert.equal(run('no-stand-ins.mjs').stderr.match(/: March 9, 2031$/gm).length, 3);
+
+    for (const day of ['2031-01-31', '2031-02-29', '2031-3-7', '']) assert.notEqual(run('put-the-day.mjs', day).status, 0, `${day}: before the newest label's month, or not a day`);
+    assert.deepEqual(texts(), before, 'a day that can\'t be changes nothing');
+
+    const done = run('put-the-day.mjs', '2031-03-07');
+    assert.deepEqual([done.status, done.stdout.trim().split('\n').at(-1)], [0, 'No page holds a stand-in.'], done.stderr);
+    const real = (text) => text.replace(/<time datetime="2031-03-09" data-stand-in>/, '<time datetime="2031-03-07">').replace(/<span data-stand-in>(March 9, 2031)<\/span>/, '$1').replace('"stand_ins": [\n    "day"\n  ]', '"stand_ins": []').replace('March 9, 2031', 'March 7, 2031');
+    assert.deepEqual(texts(), Object.fromEntries(Object.entries(before).map(([name, text]) => [name, real(text)])), 'the day, and nothing else');
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
 });
 
 /* ---------- the drawing and the rows ---------- */

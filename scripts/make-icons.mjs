@@ -1,11 +1,12 @@
 // Icons for the reserve page: public/favicon.svg, public/assets/favicon-32.png,
 // public/assets/apple-touch-icon.png and public/favicon.ico.
 //
-// The app icon (DESIGN.md §7): the head close up, white on sky. The drawing is
+// The app icon (DESIGN.md §7): the head close up, white on a sky that fades,
+// light at the top and deep at the bottom. The drawing is
 // scripts/parakeet-icon.svg, a byte-for-byte copy of parakeet-app's
-// docs/brand/parakeet-icon.svg (Umyt, Nov 12), used exactly as it is: never
-// redrawn, retraced or simplified. When the app icon changes, copy the new file
-// over it and run this again.
+// docs/ui-84-icons/icon.svg, used exactly as it is: never redrawn, retraced or
+// simplified. When the app icon changes, copy the new file over it and run this
+// again.
 //
 // Usage: node scripts/make-icons.mjs
 //   - writes favicon.svg (rounded corners, used by browsers that take SVG): the
@@ -31,7 +32,7 @@ const ASSETS = join(PUBLIC, 'assets');
 const ICON = readFileSync(join(ROOT, 'scripts', 'parakeet-icon.svg'), 'utf8');
 
 // The icon with round corners: the root element and its title as they are, then a clip the size of
-// the viewBox, and the drawing (the sky square, the bird) inside a group that uses it.
+// the viewBox, and the drawing (the ground with its fade, the bird) inside a group that uses it.
 function rounded(svg) {
   const m = /^(<svg\b[^>]*>)(\s*<title>[^<]*<\/title>)?([\s\S]*?)(\s*<\/svg>\s*)$/.exec(svg);
   if (!m) throw new Error('parakeet-icon.svg: expected one <svg> root');

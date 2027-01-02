@@ -82,9 +82,9 @@ test('every WebP under public/ is a plain one: its image chunk alone (VP8 or VP8
   }
 });
 
-test('the logo: the app\'s icon at 28, 30 and 34 px at 1x, 2x and 3x, square, lossless, each under 1 KB, as full sets', () => {
+test('the logo: the app\'s icon at 28, 30 and 34 px at 1x, 2x and 3x, square, lossless, each under 2 KB, as full sets', () => {
   const versions = versionsOf(icons, ICON_RE, 1);
-  assert.ok(versions.includes('v1'), 'icon-v1-*.webp');
+  assert.ok(versions.length >= 1, 'icon-v<n>-*.webp');
   for (const name of icons) {
     const m = ICON_RE.exec(name);
     assert.ok(m, `${name}: named icon-v<n>-<px>.webp`);
@@ -92,12 +92,27 @@ test('the logo: the app\'s icon at 28, 30 and 34 px at 1x, 2x and 3x, square, lo
     assert.ok(ICON_SIZES.includes(px), `${name}: ${px} px is one of the logo's sizes`);
     const w = webp(join(MEDIA, name));
     assert.deepEqual([w.width, w.height], [px, px], `${name}: ${px} x ${px}`);
-    assert.ok(w.lossless, `${name}: lossless (the sky stays #4FA8E8)`);
-    assert.ok(w.bytes < 1024, `${name}: ${w.bytes} bytes, under 1 KB`);
+    assert.ok(w.lossless, `${name}: lossless (the ground fades as it is drawn)`);
+    assert.ok(w.bytes < 2048, `${name}: ${w.bytes} bytes, under 2 KB`);
   }
   for (const v of versions) {
     for (const px of ICON_SIZES) assert.ok(icons.includes(`icon-${v}-${px}.webp`), `icon-${v}-${px}.webp`);
   }
+});
+
+// A tab keeps an icon for long, and /assets/ and /media/ are cached for a year: a page left with an older name shows the older icon.
+test('every page asks for one and the same icon, in the tab, on the Home Screen and beside the name, and the tab\'s is the app\'s own drawing', () => {
+  const asks = (html) => [html.match(/<link rel="(?:icon|apple-touch-icon)"[^>]*>/g), html.match(/<img class="logo-icon"[^>]*>/g)];
+  const [links, logos] = asks(readFileSync(join(PUBLIC, 'index.html'), 'utf8'));
+  for (const f of walk(PUBLIC).filter((name) => extname(name) === '.html')) assert.deepEqual(asks(readFileSync(f, 'utf8')), [links, logos], rel(f));
+  const files = links.map((link) => /\shref="([^"?]+)\?v=(\d+)"/.exec(link).slice(1));
+  assert.deepEqual(files.map(([name]) => name), ['/favicon.ico', '/favicon.svg', '/assets/favicon-32.png', '/assets/apple-touch-icon.png']);
+  assert.equal(new Set(files.map(([, version]) => version)).size, 1, 'the four under one number');
+  assert.equal(logos.length, 1, 'the logo once');
+  assert.deepEqual([...new Set(logos[0].match(/icon-v\d+/g))], versionsOf(icons, ICON_RE, 1).map((v) => `icon-${v}`), 'the logo\'s set is the one in the folder');
+
+  const lines = (...name) => readFileSync(join(ROOT, ...name), 'utf8').split('\n').map((line) => line.trim()).filter(Boolean);
+  assert.deepEqual(lines('public', 'favicon.svg').filter((line) => !/^<\/?(?:clipPath|g)\b/.test(line)), lines('scripts', 'parakeet-icon.svg'), 'favicon.svg: the drawing, in a clip with round corners');
 });
 
 test('the phone\'s six screens: each at 420 and 640 wide in 393 x 852\'s aspect, as full sets; the placeholders are tiny', () => {
@@ -142,19 +157,24 @@ test('every picture in public/media is logged in CREDITS.md, by its name or a pa
 
 // SITE-04 §6.7 and SITE-10 §2.4: once the app's own screens are in, no placeholder is referenced. No page, style or
 // script names a placeholder still, none is left in public/media, and every screen the pages show is a versioned
-// still that is there, all six of them.
-test('no placeholder is referenced: the pages show the app\'s own six screens, each a versioned still that is there', () => {
+// still that is there, all six of them, from one set: two would show two versions of the app. An older set's files go
+// with the change.
+test('no placeholder is referenced: the pages show the app\'s own six screens, each a versioned still that is there, all of one set and the only one there', () => {
   const texts = walk(PUBLIC).filter((f) => ['.html', '.css', '.js'].includes(extname(f).toLowerCase()));
   for (const f of texts) assert.doesNotMatch(readFileSync(f, 'utf8'), /screen-[a-z]+-placeholder|-placeholder-\d+\.webp/, `${rel(f)} names no placeholder still`);
   assert.deepEqual(media.filter((n) => /placeholder/.test(n)), [], 'no placeholder file is left in public/media');
   const shown = new Set();
+  const sets = new Set();
   for (const f of texts.filter((t) => extname(t) === '.html')) {
     for (const [, name] of readFileSync(f, 'utf8').matchAll(/\/media\/(screen-[^"\s,]+\.webp)/g)) {
       const m = SCREEN_RE.exec(name);
       assert.ok(m && /^v\d+$/.test(m[2]), `${rel(f)}: ${name} is a versioned still`);
       assert.ok(media.includes(name), `${rel(f)}: ${name} is in public/media`);
       shown.add(m[1]);
+      sets.add(m[2]);
     }
   }
   assert.deepEqual([...shown].sort(), [...SCREENS].sort(), 'all six screens are shown');
+  assert.equal(sets.size, 1, `all of one set: ${[...sets].join(', ')}`);
+  assert.deepEqual(versionsOf(screens, SCREEN_RE, 2), [...sets], 'no other set is in public/media');
 });

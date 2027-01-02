@@ -4,11 +4,12 @@
 // of My Kitchen, the two lines for VoiceOver, the drawing, and where a text parts.
 //
 //   node scripts/more-questions-words.mjs ../parakeet-app --day 2027-02-01 --labels 2027-01
-//   node scripts/more-questions-words.mjs ../parakeet-app              the day and the month stand in for the real ones
+//   node scripts/more-questions-words.mjs ../parakeet-app --labels 2027-01      the day stands in for the real one
+//   node scripts/more-questions-words.mjs ../parakeet-app                       the day and the month both do
 //
 // `--day` is the day these words change on the site, and `--labels` the month of the newest label read: the last lines say
 // both. Without them the hand-off's own stand in, marked so that they can't go live (scripts/no-stand-ins.mjs). So a change
-// to the words always asks for its day.
+// to the words always asks for its day. scripts/put-the-day.mjs puts in the day alone.
 //
 // It reads the app's repo as its main stands on GitHub (`git fetch` first), and writes nothing there.
 
@@ -16,11 +17,11 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fullDay } from './page-frame.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WORDS = 'docs/SITE-31-A-PAGE-THAT-SHOWS-WHAT-WE-DO.md';
 const HAND_OFF = 'docs/SITE-31-THE-HAND-OFF.md';
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** The first group of `re` in `text`, or all of what it found. It has to be there. */
 function found(text, re, what) {
@@ -102,7 +103,7 @@ export function wordsFrom(page, handOff) {
     skip: { question: curly(question), answer: curly(answer) },
     day,
     labels,
-    stand_ins: true,
+    stand_ins: ['day', 'labels'],
   };
 }
 
@@ -119,7 +120,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   };
   const day = flag('--day', /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
   const labels = flag('--labels', /^\d{4}-(0[1-9]|1[0-2])$/);
-  if (args.length !== 1 || !day !== !labels) throw new Error('node scripts/more-questions-words.mjs <the app\'s repo> [--day YYYY-MM-DD --labels YYYY-MM]');
+  if (args.length !== 1 || (day && !labels)) throw new Error('node scripts/more-questions-words.mjs <the app\'s repo> [[--day YYYY-MM-DD] --labels YYYY-MM]');
   if (day && !new Date(`${day}T00:00Z`).toISOString().startsWith(day)) throw new Error(`No calendar has the day ${day}`);
   if (day && labels > day.slice(0, 7)) throw new Error(`On ${day} no label of ${labels} can have been read`);
 
@@ -128,11 +129,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const handOff = read(HAND_OFF);
   const words = wordsFrom(read(WORDS), handOff);
   const drawing = drawingFrom(handOff);   // both are whole before either is written
-  if (day) {
-    const month = (date) => MONTHS[Number(date.slice(5, 7)) - 1];
-    Object.assign(words, { day: `${month(day)} ${Number(day.slice(8))}, ${day.slice(0, 4)}`, labels: `${month(labels)} ${labels.slice(0, 4)}`, stand_ins: false });
-  }
+  if (day) words.day = fullDay(day);
+  if (labels) words.labels = fullDay(`${labels}-01`).replace(' 1,', '');
+  words.stand_ins = words.stand_ins.filter((name) => !{ day, labels }[name]);
   writeFileSync(path.join(ROOT, 'data', 'more-questions.json'), `${JSON.stringify(words, null, 2)}\n`);
   writeFileSync(path.join(ROOT, 'data', 'hand.svg'), drawing);
-  console.log(`data/more-questions.json and data/hand.svg, from ${git('rev-parse', '--short', 'origin/main').trim()}; the last lines say ${words.day} and ${words.labels}${words.stand_ins ? ', which stand in' : ''}`);
+  console.log(`data/more-questions.json and data/hand.svg, from ${git('rev-parse', '--short', 'origin/main').trim()}; the last lines say ${words.day} and ${words.labels}${words.stand_ins.length ? `; to come: the real ${words.stand_ins.join(' and ')}` : ''}`);
 }

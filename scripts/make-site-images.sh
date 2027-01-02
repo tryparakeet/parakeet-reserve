@@ -5,30 +5,31 @@
 #   scripts/make-site-images.sh icon <icon.png> [ver]      the app's icon -> icon-<ver>-<px>.webp (ver: v1)
 #   scripts/make-site-images.sh placeholders               six placeholder screens -> screen-<name>-placeholder-<w>.webp
 #   SCREENS="yours" scripts/make-site-images.sh ...         only the screens named (placeholders or stills)
-#   scripts/make-site-images.sh stills <folder> <ver>      build 2's screens -> screen-<name>-<ver>-<w>.webp
+#   scripts/make-site-images.sh stills <folder> <ver>      the app's screens -> screen-<name>-<ver>-<w>.webp
 #
 # /media/* is served immutable for a year (netlify.toml), so a changed picture gets a new name: every mode
 # stops rather than overwrite a file that is there (FORCE=1 remakes one that has never shipped).
 #
-# The icon (SITE-04 §6.1): parakeet-app's assets/icon.png (1024 x 1024, the bird's head on sky), made small
-# for the logo at 28, 30 and 34 px, each at 1x, 2x and 3x: icon-v1-28/56/84, -30/60/90 and -34/68/102.webp,
-# named by their pixel size, so one srcset with w descriptors serves all three logo sizes:
-#   <img src="/media/icon-v1-30.webp" srcset="/media/icon-v1-28.webp 28w, /media/icon-v1-30.webp 30w, ...,
-#        /media/icon-v1-102.webp 102w" sizes="(min-width: 900px) 34px, (min-width: 390px) 30px, 28px"
+# The icon (SITE-04 §6.1): parakeet-app's docs/ui-84-icons/icon.png (1024 x 1024, the bird's head on a sky
+# that fades, light at the top and deep at the bottom), made small for the logo at 28, 30 and 34 px, each at
+# 1x, 2x and 3x: icon-v2-28/56/84, -30/60/90 and -34/68/102.webp, named by their pixel size, so one srcset
+# with w descriptors serves all three logo sizes:
+#   <img src="/media/icon-v2-30.webp" srcset="/media/icon-v2-28.webp 28w, /media/icon-v2-30.webp 30w, ...,
+#        /media/icon-v2-102.webp 102w" sizes="(min-width: 900px) 34px, (min-width: 390px) 30px, 28px"
 #        width="30" height="30" alt="">
-# (or, for one fixed size, x descriptors: icon-v1-30.webp 1x, icon-v1-60.webp 2x, icon-v1-90.webp 3x).
-# Each is the area average of the big icon (no ringing, so every pixel stays between its two colours), its
-# colours snapped to 32 steps between the icon's two colours (both kept exactly: the sky is #4FA8E8), then
-# lossless WebP: 0.2-0.6 KB each, two thirds of a palette PNG of the same pixels and two fifths of an RGB one.
-# An icon with more than two colours skips the snapping. The corners stay square in the file; the page rounds them with CSS (border-radius: 22.37%).
+# (or, for one fixed size, x descriptors: icon-v2-30.webp 1x, icon-v2-60.webp 2x, icon-v2-90.webp 3x).
+# Each is the area average of the big icon (no ringing, so every pixel stays between its colours), then
+# lossless WebP: 0.4-1.6 KB each. An icon of two flat colours, as v1 was, also has its colours snapped to 32
+# steps between the two (both kept exactly), and is a third of that. The corners stay square in the file; the
+# page rounds them with CSS (border-radius: 22.37%).
 #
 # The screens (SITE-04 §6.7): the nights question, the budget question, the week, the list, the total card
 # and a list row priced "yours", named nights, budget, week, list, total and yours. Each is made 420 and 640
 # wide, about twice the screen box it fills (the box is 90.69% of the phone's width; the phones are 151-256
 # wide on a phone and up to 343 on a computer or an iPad), at 393 x 852's aspect: 420 x 911 and 640 x 1387.
 # Lossy WebP at quality Q (80), method 6, with no alpha: ImageMagick resizes (Lanczos), ffmpeg's libwebp encodes.
-#   <img src="/media/screen-week-v1-420.webp" srcset="/media/screen-week-v1-420.webp 420w,
-#        /media/screen-week-v1-640.webp 640w" sizes="..." width="420" height="911" alt="">
+#   <img src="/media/screen-week-v2-420.webp" srcset="/media/screen-week-v2-420.webp 420w,
+#        /media/screen-week-v2-640.webp 640w" sizes="..." width="420" height="911" alt="">
 #
 #   placeholders: until build 2's screens come, a plain cream (#FBF6EC) screen with the screen's name in ink
 #     and "Placeholder" under it, in Inter at generation time only (ffmpeg drawtext; no font ships). They are
@@ -36,12 +37,11 @@
 #     tests that mode. Their names carry "placeholder" instead of a version: they never ship (the PR waits
 #     for build 2), and the later static test that no placeholder is referenced can match that word.
 #
-#   stills: build 2's real screens. Claude Code on Umyt's Mac commits them to parakeet-app's
-#     docs/screens/site/ as PNGs at 393 x 852 points; ask for the simulator's own 1179 x 2556 pixels (the
-#     640 still needs more than 393 px). Name them nights.png, budget.png, week.png, list.png, total.png
-#     and yours.png in one folder (copy or rename them first if build 2 named them otherwise), then:
-#       scripts/make-site-images.sh stills ../parakeet-app/docs/screens/site v1
-#     which writes screen-<name>-v1-420.webp and -640.webp for all six. A later set takes v2, and so on.
+#   stills: the app's real screens, PNGs at the simulator's own 1179 x 2556 pixels (the 640 still needs more
+#     than 393 px). Name them nights.png, budget.png, week.png, list.png, total.png and yours.png in one
+#     folder (README.md says which of parakeet-app's captures each of them is), then:
+#       scripts/make-site-images.sh stills <folder> v2
+#     which writes screen-<name>-v2-420.webp and -640.webp for all six. A later set takes v3, and so on.
 #     A PNG with a colour profile other than sRGB (the simulator may tag Display P3) is converted to sRGB
 #     first, with SRGB_ICC (macOS's own sRGB profile by default). Then change the names in the pages, add the
 #     set to CREDITS.md and run npm test (tests/static/images.test.mjs checks the sizes and the metadata).
@@ -87,7 +87,8 @@ icon() {  # icon <icon.png> <ver>
   size="$("${IM[@]}" "$src" -format '%wx%h' info:)"
   [ "${size%x*}" = "${size#*x}" ] || { echo "$src is $size; the icon must be square" >&2; exit 1; }
   # the icon's two commonest colours: the ground and the bird
-  colours=$("${IM[@]}" "$src" -format %c histogram:info:- | sort -t: -k1,1 -rn | head -2 \
+  # (sed and not head: head closes the pipe early, and on an icon with many colours that stops the script)
+  colours=$("${IM[@]}" "$src" -format %c histogram:info:- | sort -t: -k1,1 -rn | sed -n 1,2p \
             | grep -o '#[0-9A-Fa-f]\{6\}' | cut -c1-7 | tr '\n' ' ')
   set -- $colours
   pal="$TMP/palette.png"

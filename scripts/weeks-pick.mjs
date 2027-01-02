@@ -3,6 +3,8 @@
 //
 //   node scripts/weeks-pick.mjs ../parakeet-app            the data of its branch january
 //   node scripts/weeks-pick.mjs ../parakeet-app main       another branch's or commit's, January's update or later
+//   node scripts/weeks-pick.mjs ../parakeet-app --live     only what /about says of the version on the App Store (LIVE,
+//                                                          below): the weeks stay as they are
 //   node scripts/weeks-pick.mjs ../parakeet-app --show     writes nothing: prints every line each dinner's page prints,
 //                                                          then what the list buys, to shop it as a person would, and
 //                                                          why each of the other dinners can't be picked
@@ -23,10 +25,10 @@ import { fewestFoods, freshFirst, ordersOf } from './weeks-search.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PEOPLE = 4;
 /**
- * The commit of the version on the App Store, 1.1.1 (parakeet-app, docs/ENGINE-51): /about says how many dinners it has, and
- * which allergies it knows. When a version with others goes live, put its commit here and run this again.
+ * The commit of the version on the App Store: /about says how many dinners it has, and which allergies it knows. When a
+ * version with others goes live, put its commit here and run this again with --live.
  */
-const LIVE = 'dd5c681b1990bddf993defc190567b55095795ac';
+const LIVE = '3ec94efde72aa50614869280b625719b5555aeec';
 /** Three of its dinners, for /about to name (docs/SITE-27). A version without one of them stops the script. */
 const SOME = ['Chicken Fajitas', 'Skillet Lasagna', 'Spinach Quesadillas'];
 
@@ -380,6 +382,12 @@ async function main() {
   const args = process.argv.slice(2);
   const [repo, ref = 'january'] = args.filter((arg) => !arg.startsWith('--'));
   if (!repo) throw new Error('Say where the app\'s repo is: node scripts/weeks-pick.mjs ../parakeet-app');
+  const file = path.join(ROOT, 'data', 'weeks.json');
+  const write = (data) => {
+    writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+    console.log(`The app has ${data.live.dinners} dinners in ${data.live.version}, the live version.`);
+  };
+  if (args.includes('--live')) return write({ ...JSON.parse(readFileSync(file, 'utf8')), live: liveVersion(repo) });
   const commit = commitOf(repo, ref);
   const folder = mkdtempSync(path.join(tmpdir(), 'weeks-'));
   try {
@@ -394,12 +402,9 @@ async function main() {
       for (const dinner of all.filter((d) => d.not !== null)) console.log(`  ${dinner.recipe.title}: ${dinner.not}`);
       return;
     }
-    const file = path.join(ROOT, 'data', 'weeks.json');
     mkdirSync(path.dirname(file), { recursive: true });
     const made = { by: 'scripts/weeks-pick.mjs', from: 'tryparakeet/parakeet-app', branch: ref, commit };
-    const live = liveVersion(repo);
-    writeFileSync(file, `${JSON.stringify({ made, live, people: PEOPLE, pages: pages.map(({ search, ...page }) => page) }, null, 2)}\n`);
-    console.log(`The app has ${live.dinners} dinners in ${live.version}, the live version.`);
+    write({ made, live: liveVersion(repo), people: PEOPLE, pages: pages.map(({ search, ...page }) => page) });
     for (const page of pages) {
       const count = page.nights ? `${page.nights.length} dinners, lists of ${page.nights.map((night) => night.groceries).join(', ')}` : `${page.dinners.length} dinners on ${page.groceries} groceries`;
       console.log(`${page.slug}: ${count}, from ${page.lookedThrough}`);

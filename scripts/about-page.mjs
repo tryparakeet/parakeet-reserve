@@ -4,7 +4,7 @@
 // and the number of dinners and the three it names are data/weeks.json's.
 
 import { groupsOnHome } from './weeks-groups.mjs';
-import { html, inARow, lines, monthDay, page } from './page-frame.mjs';
+import { fullDay, html, inARow, lines, page } from './page-frame.mjs';
 
 const TITLE = 'About Parakeet: Budget Meal Planner';
 const DESCRIPTION = 'Parakeet is an iPhone app that plans a week of dinners for your grocery budget, at the store you pick, and adds up one grocery list before you shop.';
@@ -71,8 +71,8 @@ const questions = ({ live, home }) => [
     'Parakeet is made by Umytjan Baynazarov.'],
 ];
 
-/** The page whole, with the day it last changed, "2026-12-25", at its foot. */
-export const aboutPage = (data, home, pieces, changed) => page({
+/** The page whole, with the day it last changed, "2026-12-25", at its foot, or one that stands in for it. */
+export const aboutPage = (data, home, pieces, { day, standsIn = false }) => page({
   address: '/about',
   title: TITLE,
   description: DESCRIPTION,
@@ -84,15 +84,17 @@ export const aboutPage = (data, home, pieces, changed) => page({
       `  <h2>${question}</h2>`,
       ...under.map((what) => `  ${what.piece ?? `<p>${what}</p>`}`),
     ]),
-    `  <p class="legal-sign-off">This page last changed on <time datetime="${changed}">${monthDay(changed)}, ${changed.slice(0, 4)}</time>.</p>`,
+    `  <p class="legal-sign-off">This page last changed on <time datetime="${day}"${standsIn ? ' data-stand-in' : ''}>${fullDay(day)}</time>.</p>`,
     '</main>',
   ]),
 }, pieces);
 
-/** The day on the page as it is: its own while its words are the same, else today, in Dallas. */
+/** The day on the page as it is: its own while its words are the same, else today, in Dallas. One that stands in there stays,
+ *  whatever the words do, until scripts/put-the-day.mjs puts the real one in its place. */
 export function aboutChanged(data, home, pieces, before) {
-  const day = /<time datetime="([\d-]+)">/.exec(before ?? '')?.[1];
+  const [, day, standIn] = /<time datetime="([\d-]+)"( data-stand-in)?>/.exec(before ?? '') ?? [];
+  if (standIn) return { day, standsIn: true };
   const main = (whole) => /<main[\s\S]*<\/main>/.exec(whole)[0];
-  if (day && main(aboutPage(data, home, pieces, day)) === main(before)) return day;
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
+  if (day && main(aboutPage(data, home, pieces, { day })) === main(before)) return { day };
+  return { day: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date()) };
 }

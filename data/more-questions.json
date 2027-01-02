@@ -147,7 +147,9 @@
     "question": "Can it skip foods I don’t eat?",
     "answer": "Yes. Pick your diet and the foods you skip, like pork, mushrooms or cilantro, and we leave out the dinners that don’t fit. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer. Is it an allergy? Read the part on food allergies."
   },
-  "day": "January 2, 2027",
-  "labels": "December 2026",
-  "stand_ins": false
+  "day": "January 11, 2027",
+  "labels": "January 2027",
+  "stand_ins": [
+    "day"
+  ]
 }

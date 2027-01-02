@@ -303,7 +303,7 @@ test('index.html pictures: no clip; the bird and the wordmark inline (currentCol
     assert.match(img, /\sdecoding="async"/, `${img}: decoding async`);
     assert.match(img, /\salt=""/, `${img}: decorative (the phone carries the label)`);
   }
-  assert.match(imgs[0], /^<img class="logo-icon" src="\/media\/icon-v1-30\.webp" srcset="[^"]*\/media\/icon-v1-90\.webp 90w[^"]*" sizes="[^"]+" width="30" height="30"/, 'the icon: one srcset for its three sizes at 1x to 3x');
+  assert.match(imgs[0], /^<img class="logo-icon" src="\/media\/icon-v2-30\.webp" srcset="[^"]*\/media\/icon-v2-90\.webp 90w[^"]*" sizes="[^"]+" width="30" height="30"/, 'the icon: one srcset for its three sizes at 1x to 3x');
   const screens = imgs.filter((i) => /class="shot/.test(i));
   const name = (i) => /\/media\/screen-([a-z]+)-/.exec(i)[1];
   assert.deepEqual(screens.map(name), ['week', 'list', 'total', 'nights', 'budget', 'week', 'list', 'yours'], 'the first screen\'s three, the story\'s four, the price\'s one');
@@ -382,7 +382,7 @@ test('index.html copy, verbatim', () => {
     'If half a bag of spinach is left over, it shows the day it’s good until.',   // the rest of this part: more-questions.test.mjs
     'What if somebody at home can’t have milk?',
     'More questions, and what we can’t know',
-    'Stores Walmart Kroger Target Aldi H-E-B Sprouts Whole Foods Trader Joe’s Meijer Wegmans Hy-Vee Albertsons',
+    'Stores Walmart Kroger Target Aldi H-E-B Sprouts Whole Foods Trader Joe’s Meijer Wegmans Hy-Vee Albertsons Lidl',
     'Prices',
     'We use the regular price for the whole pack you’d actually buy. At some stores we read a few prices and estimate the rest. Your total at the register may come out a little different.',
     'Recipes',
@@ -414,8 +414,10 @@ test('index.html copy, verbatim', () => {
   }
   assert.match(index, /<h1>What’s for dinner this week\?<\/h1>/);
   assert.match(index, /<h2>Planning dinners for the whole week\?<\/h2>/);
-  assert.match(index, /<ul class="chips">(<li class="chip">[^<]+<\/li>){12}<\/ul>/, 'the twelve stores as chips, nothing else in the list');
-  assert.equal(count(/<h2 class="label">Stores<\/h2>\s*<ul class="chips">(<li class="chip">[^<]+<\/li>){12}<\/ul>/g, index), 2, 'the stores twice: on a computer\'s first screen and, on a phone, further down');
+  assert.match(index, /<ul class="chips">(<li class="chip">[^<]+<\/li>){13}<\/ul>/, 'the thirteen stores as chips, nothing else in the list');
+  const stores = [...index.matchAll(/<h2 class="label">Stores<\/h2>\s*(<ul class="chips">(?:<li class="chip">[^<]+<\/li>){13}<\/ul>)/g)].map((m) => m[1]);
+  assert.equal(stores.length, 2, 'the stores twice: on a computer\'s first screen and, on a phone, further down');
+  assert.equal(stores[1], stores[0], 'the same stores, in the same order');
   assert.match(index, /<div class="first-stores">\s*<h2 class="label">Stores<\/h2>/, 'the computer\'s stores tile');
   assert.ok(index.includes(`<p class="android-line for-android">Parakeet is iPhone only for now. We plan to bring it to Android. Leave your email and you’ll get 2 free weeks when it’s there.</p>
       <div class="reserve-row first-row for-reserve">
@@ -527,7 +529,11 @@ test('privacy.html: the allergies somebody picks stay on their phone, as their n
   assert.deepEqual(textOf(privacy).split(/(?<=[.?!])\s+/).filter((sentence) => /allerg/i.test(sentence)), [stays], 'the page names allergies nowhere else');
 });
 
-// The part about subscriptions (SITE-11 §1.4, the brief's words, with the page's ’): after In the app., before
+// Your age group. (SITE-23): what the phone tells the app where the law makes it ask, after In the app. and before
+// Subscriptions., with no tag inside.
+const AGE_GROUP = 'Some states make every app ask the phone how old the person is. Where that’s the law, your phone tells Parakeet one of four groups: under 13, 13 to 15, 16 or 17, or 18 and over. Parakeet doesn’t keep the group and sends it to nobody. If the answer is under 18, the app tells us nothing about how you use it.';
+
+// The part about subscriptions (SITE-11 §1.4, the brief's words, with the page's ’): after Your age group., before
 // Deletion., its last words a link to RevenueCat's own privacy policy. SITE-23: who takes the payment, and what RevenueCat's
 // code sends, on each kind of phone.
 const SUBSCRIPTIONS = 'On iPhone, Apple takes the payment for a plan, and on Android, Google Play does. We never see your card, your Apple Account or your Google account. To know whether you have a plan, the app uses RevenueCat, a subscription service. The app sends it nothing about you: no name, no email and no location. RevenueCat gets your purchases from Apple or Google Play under an id it makes itself. On iPhone, its code also sends the id Apple gives your iPhone for our apps, which isn’t the advertising id, and with a purchase, that the app hasn’t asked to track you, which it never does. On Android, it sends neither the advertising id nor the phone’s Android ID. RevenueCat keeps these under its data processing terms with us.';
@@ -541,12 +547,12 @@ const OUTSIDE = 'Two outside services keep your data for us: Netlify, which stor
 // (SITE-23).
 const DELETION = 'Any address or id is deleted on request, at any time: support.parakeet@gmail.com. For the app’s counts, send us your App ID. It’s at the bottom of the app’s Settings, and a tap copies it. To have your purchase record deleted at RevenueCat, delete the app first, since it starts a new record whenever it opens, then send us the order ID from Apple’s receipt email, or the order number from Google Play’s, which starts with GPA. This doesn’t cancel your plan. You cancel it in your iPhone’s Settings, or in Google Play.';
 
-test('privacy.html: each part under its heading; the part about the app, word for word, after Where. and before Subscriptions.; Outside services. after Subscriptions. and before Deletion.', () => {
+test('privacy.html: each part under its heading; the part about the app, word for word, after Where.; then Your age group. (SITE-23), Subscriptions., Outside services. and Deletion.', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   assert.ok(main, 'the main');
   const blocks = [...main[1].matchAll(/<(h1|h2|p)( class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1] + (m[2] || ''), m[3]]);
-  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', ...Array(9).fill(['h2', 'p']).flat(), 'p class="legal-sign-off"'], 'the title, its date, nine headings each over its part, then the closing line');
-  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['What this page collects.', 'Why.', 'What is not collected.', 'How long.', 'Where.', 'In the app.', 'Subscriptions.', 'Outside services.', 'Deletion.']);
+  assert.deepEqual(blocks.map((b) => b[0]), ['h1', 'p', ...Array(10).fill(['h2', 'p']).flat(), 'p class="legal-sign-off"'], 'the title, its date, ten headings each over its part, then the closing line');
+  assert.deepEqual(blocks.filter((b) => b[0] === 'h2').map((b) => b[1]), ['What this page collects.', 'Why.', 'What is not collected.', 'How long.', 'Where.', 'In the app.', 'Your age group.', 'Subscriptions.', 'Outside services.', 'Deletion.']);
   assert.equal(main[1].replace(/<(h1|h2|p)( class="[^"]+")?>[\s\S]*?<\/\1>/g, '').trim(), '', 'nothing else in the main');
   assert.doesNotMatch(main[1], /<b>/, 'no bold lead-in left');
   const app = blocks[13][1];
@@ -556,17 +562,19 @@ test('privacy.html: each part under its heading; the part about the app, word fo
   assert.doesNotMatch(app, /'/, 'no straight apostrophe: the page uses ’');
   assert.equal(count(/In the app\./g, privacy), 1);
   assert.ok(!app.includes('It never sends'), 'the counts, not the app, never carry the phone’s identifiers');
-  assert.equal(blocks[14][1], 'Subscriptions.');
-  assert.equal(blocks[15][1].replace(/<[^>]+>/g, ''), SUBSCRIPTIONS);
-  assert.equal(blocks[15][1].replace(/<a href="https:\/\/www\.revenuecat\.com\/dpa">its data processing terms<\/a> with us\.$/, ''), SUBSCRIPTIONS.replace(/its data processing terms with us\.$/, ''), 'its words "its data processing terms", and only they, link to RevenueCat\'s Data Processing Addendum');
+  assert.equal(blocks[14][1], 'Your age group.');
+  assert.equal(blocks[15][1], AGE_GROUP);
+  assert.equal(blocks[16][1], 'Subscriptions.');
+  assert.equal(blocks[17][1].replace(/<[^>]+>/g, ''), SUBSCRIPTIONS);
+  assert.equal(blocks[17][1].replace(/<a href="https:\/\/www\.revenuecat\.com\/dpa">its data processing terms<\/a> with us\.$/, ''), SUBSCRIPTIONS.replace(/its data processing terms with us\.$/, ''), 'its words "its data processing terms", and only they, link to RevenueCat\'s Data Processing Addendum');
   assert.equal(count(/<a href="https:\/\/www\.revenuecat\.com\/dpa">/g, privacy), 1);
   assert.doesNotMatch(privacy, /revenuecat\.com\/privacy-policy|its own privacy policy/, 'the old link and its words are gone');
-  assert.equal(blocks[16][1], 'Outside services.');
-  assert.equal(blocks[17][1], OUTSIDE);
-  assert.doesNotMatch(blocks[17][1], /</, 'no tag inside');
-  assert.doesNotMatch(blocks[17][1], /\bonly\b/, 'claims nothing more than the processors\' terms promise');
+  assert.equal(blocks[18][1], 'Outside services.');
+  assert.equal(blocks[19][1], OUTSIDE);
+  assert.doesNotMatch(blocks[19][1], /</, 'no tag inside');
+  assert.doesNotMatch(blocks[19][1], /\bonly\b/, 'claims nothing more than the processors\' terms promise');
   assert.equal(count(/Outside services\./g, privacy), 1);
-  assert.equal(blocks[18][1], 'Deletion.');
+  assert.equal(blocks[20][1], 'Deletion.');
 });
 
 // Privacy, word for word: today's words with SITE-03 §2's three edits for Android (the buttons and the email in
@@ -578,14 +586,14 @@ test('privacy.html: each part under its heading; the part about the app, word fo
 // the App ID in In the app. and Deletion., and its date. SITE-20 §4: what's shared and the kind of phone, in In the app.
 // SITE-22 §6: how long the cookie stays, the screen's size, whether a program runs the browser, the totals that stay, and
 // its date, the day of the merge. SITE-30 §5: a free week printed, and its list sent or copied, a new Why., what January's
-// version sends, in In the app., and its date, the day it goes live. SITE-23: the list of testers, the phone's own backup, and
-// Google Play beside Apple.
-test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, SITE-17\'s buttons, SITE-16\'s launch-day words, SITE-18\'s App ID, SITE-20\'s shares and kind of phone, SITE-22\'s cookie, times, screen, address and totals, SITE-30\'s prints, sends, reasons, January\'s notes and date, and SITE-23\'s testers, backup and Google Play', () => {
+// version sends, in In the app., and its date, the day it goes live. SITE-23: the list of testers, the phone's own backup, the
+// age group, and Google Play beside Apple.
+test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE-11\'s subscriptions and deletion, SITE-12\'s outside services and Subscriptions.\' last words, SITE-17\'s buttons, SITE-16\'s launch-day words, SITE-18\'s App ID, SITE-20\'s shares and kind of phone, SITE-22\'s cookie, times, screen, address and totals, SITE-30\'s prints, sends, reasons, January\'s notes and date, and SITE-23\'s testers, backup, age group and Google Play', () => {
   const main = /<main class="legal-main">([\s\S]*?)<\/main>/.exec(privacy);
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   assert.deepEqual([...main[1].matchAll(/<(h1|h2|p)(?: class="[^"]+")?>([\s\S]*?)<\/\1>/g)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Privacy'],
-    ['p', 'Last updated: January 2, 2027.'],
+    ['p', 'Last updated: January 11, 2027.'],
     ['h2', 'What this page collects.'],
     ['p', 'A random id in a cookie named pk_v, kept until 90 days after your last visit, so one visitor is not counted twice. Event rows, each with its time: the page viewed, which buttons were tapped (the App Store links and Android’s, and before launch Reserve, Yearly and Monthly), whether a free week was printed, and whether its list was sent or copied, whether the plan price came into view before launch, seconds on the page, the utm tags in the link, the website the link was opened from, the device type, the screen’s size, the browser’s identification string, whether the browser says a program is running it, and whether the page opened inside the TikTok, Instagram or Facebook app. An email address, only if one is typed in for Android, with the day it came and the source in its link.'],
     ['h2', 'Why.'],
@@ -598,6 +606,8 @@ test('privacy.html: word for word, with SITE-03 §2\'s three Android edits, SITE
     ['p', 'The page and its counter run on Netlify; the data is stored there, in the United States.'],
     ['h2', 'In the app.'],
     ['p', IN_THE_APP],
+    ['h2', 'Your age group.'],
+    ['p', AGE_GROUP],
     ['h2', 'Subscriptions.'],
     ['p', SUBSCRIPTIONS],
     ['h2', 'Outside services.'],
@@ -793,7 +803,7 @@ const ABOUT = [
 test('about.html: word for word, each fact under a person\'s question with its answer first, and the day it last changed at its foot', () => {
   const main = /<main class="legal-main legal-questions">([\s\S]*?)<\/main>/.exec(about);
   assert.ok(main, 'the main');
-  const day = /<p class="legal-sign-off">This page last changed on <time datetime="(\d{4}-\d\d-\d\d)">([^<]+)<\/time>\.<\/p>\s*$/.exec(main[1]);   // 14
+  const day = /<p class="legal-sign-off">This page last changed on <time datetime="(\d{4}-\d\d-\d\d)"(?: data-stand-in)?>([^<]+)<\/time>\.<\/p>\s*$/.exec(main[1]);   // 14; a day can stand in until the real one is known
   assert.ok(day, 'the day, at the foot');
   assert.equal(day[2], new Date(`${day[1]}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' }), 'one day, written twice');
   const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
@@ -806,7 +816,7 @@ test('about.html: word for word, each fact under a person\'s question with its a
   assert.equal(plain(main[1]), [...blocks.map(([, words]) => words), `This page last changed on ${day[2]}.`].join(' '), 'and nothing else in the main');
   assert.equal(/<meta name="description" content="([^"]*)">/.exec(about)[1], ABOUT[0][1].replace(': Budget Meal Planner', ''), 'its description is its first answer');
   for (const [question] of ABOUT) assert.match(question, /^[A-Z][^?]*\?$/, 'a question, by its mark');
-  assert.ok(about === aboutPage(DATA, index, piecesOf(index), day[1]), 'public/about.html: run node scripts/make-pages.mjs again');
+  assert.ok(about === aboutPage(DATA, index, piecesOf(index), { day: day[1], standsIn: day[0].includes(' data-stand-in') }), 'public/about.html: run node scripts/make-pages.mjs again');
   legalHeader(about, 'about', { emailStep: true });
   pageFooter(about, 'about');
 });
@@ -814,7 +824,7 @@ test('about.html: word for word, each fact under a person\'s question with its a
 test('about.html: every other fact stands on another page already, and its links are the App Store\'s, the twelve groups\' and our own', () => {
   const answer = (question) => ABOUT.find(([q]) => q === question)[1];
   const stands = (words, page, name) => { for (const sentence of words) assert.ok(textOf(page).includes(sentence), `${name}: ${sentence}`); };
-  assert.equal(aboutStores.length, 12, 'the home\'s twelve stores');
+  assert.equal(aboutStores.length, 13, 'the home\'s thirteen stores');
   const cost = answer('What does it cost?');
   stands([cost], index, 'the plans, as the home says them');
   // Terms has them too, and says in its own words that you pay to use the app, and through whom on each kind of phone: this

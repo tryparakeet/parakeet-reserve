@@ -262,13 +262,13 @@ test('each page\'s picture: its title over the first of its list, in the site\'s
 
 test('no price, no "$", no word about saving, no store\'s name, no "AI" and no picture but our icon and Apple\'s badge', () => {
   const stores = each(/<li class="chip">([^<]+)<\/li>/g, /<div class="first-stores">[\s\S]*?<\/ul>/.exec(home)[0]).map(decode);
-  assert.equal(stores.length, 12);
+  assert.equal(stores.length, 13);
   for (const [name, html] of [['weeks', allWeeks], ...pages.map((week) => [week.slug, week.html])]) {
     const text = `${textOf(/<head>[\s\S]*?<\/head>/.exec(html)[0].replace(/content="([^"]*)"/g, '>$1<'))} ${textOf(mainOf(html))}`.replaceAll(MADE_BY, ' ');
     assert.doesNotMatch(text, /[$¢€£]|\b(cents?|dollars?|bucks|prices?|priced|costs?|cheap\w*|afford\w*|budgets?|sav(e|es|ed|ing|ings)|deals?|sales?|coupons?|discounts?|bargains?|money|spend\w*|est\.)(?!\w)/i, name);
     assert.doesNotMatch(text, /\bA\.?I\b\.?|artificial intelligence/i, name);
     for (const store of stores) assert.doesNotMatch(text, new RegExp(`(?<![\\w-])${store.replace(/[’']/g, '[’\']')}(?![\\w-])`), `${name}: ${store}`);
-    assert.deepEqual(each(/<img [^>]*\bsrc="([^"]+)"/g, html), ['/media/icon-v1-30.webp', '/download-on-the-app-store.svg'], name);
+    assert.deepEqual(each(/<img [^>]*\bsrc="([^"]+)"/g, html), ['/media/icon-v2-30.webp', '/download-on-the-app-store.svg'], name);
     assert.doesNotMatch(html, /<(video|picture|iframe|audio|object|embed)\b/i, name);
   }
 });
