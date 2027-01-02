@@ -674,7 +674,8 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
 
 /* About leads to the first of the two by its title, #left-over: its card lands 16 px under the top, and both are in place at
    once, with no rise, as where the addresses of the card under them lead. A jump lands a box as it is drawn, and one that
-   still rises is up to 14 px low. */
+   still rises is up to 14 px low: the tile over them too, which would reach into the top of a phone's window. */
+.tile-yours:has(+ .pair :target),
 .pair:has(:target) .case {
   opacity: 1;
   transform: none;

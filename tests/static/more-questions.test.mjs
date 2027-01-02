@@ -1,9 +1,9 @@
 // The home's pair of cards, the card under it and the fourteen questions that opens (SITE-31): every word on the page against
 // data/more-questions.json, which scripts/more-questions-words.mjs takes out of the paper with the final words, and those
 // against the digest of the ones that were said yes to, the drawing too; the day and the month, which can't go live while
-// others stand in for them, and the command that puts the real day there, on Privacy and on About; the drawing's colours and the words on its label; the spots that the addresses lead to; and that
-// nothing on the page or in the counters notes who opens this part. What the opened page shows is
-// tests/e2e/more-questions.spec.mjs's.
+// others stand in for them, and the command that puts the real day there, on Privacy and on About; the drawing's colours and
+// the words on its label; the spots that the addresses lead to; and that nothing on the page or in the counters notes who
+// opens this part. What the opened page shows is tests/e2e/more-questions.spec.mjs's.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

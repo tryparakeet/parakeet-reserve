@@ -471,21 +471,25 @@ const landed = (page) => page.evaluate(() => {
   };
 });
 
-/** The same of the first of the two cards, where #left-over leads: how far it is from the top, and that both are in place. */
+/** The same of the first of the two cards, where #left-over leads: how far it is from the top, and that both are in place, and
+ *  the tile over them, which ends 16 px above them. */
 const firstCard = (page) => page.evaluate(() => {
+  const over = document.querySelector('.tile-yours');
   const cards = [...document.querySelectorAll('.case')];
+  const top = cards[0].getBoundingClientRect().top;
   return {
     at: location.pathname + location.search + location.hash,
     open: document.querySelectorAll('.ask[open], .ask details[open]').length,
-    top: Math.round(cards[0].getBoundingClientRect().top),
+    top: Math.round(top),
+    gap: Math.round(top - over.getBoundingClientRect().bottom),
     inPlace: cards.every((card) => getComputedStyle(card).opacity === '1' && getComputedStyle(card).transform === 'none'),
-    moves: cards.flatMap((card) => card.getAnimations()).length
+    moves: [over, ...cards].flatMap((box) => box.getAnimations()).length
   };
 });
 
 for (const { name, use, computer } of PHONE_AND_COMPUTER) {
   const top = computer ? 72 + 16 : 16;
-  const leftOver = { at: '/#left-over', open: 0, top, inPlace: true, moves: 0 };
+  const leftOver = { at: '/#left-over', open: 0, top, gap: 16, inPlace: true, moves: 0 };
 
   test.describe(`the addresses, ${name}`, () => {
     test.use(use);
