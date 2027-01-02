@@ -1,0 +1,153 @@
+{
+  "pair": [
+    {
+      "title": "If half a bag of spinach is left over, it shows the day it’s good until.",
+      "does": "Before you shop, mark the rice or pasta you already have, and it stays off your list. We pick dinners that share ingredients, so one bunch of parsley can go into two. At home, the list says what to freeze.",
+      "cannot": "Food can go bad before its good-until day, so check it. The app can’t see your fridge, and it doesn’t plan next week around what’s left yet.",
+      "picture": "My Kitchen in the app, with what’s left: ground beef, good until tomorrow; about half a bag of spinach, good until Tuesday; and mushrooms, good until Wednesday.",
+      "head": [
+        "My Kitchen",
+        "Good until"
+      ],
+      "rows": [
+        [
+          "Ground beef",
+          "About a quarter of the 1 lb roll",
+          "Tomorrow"
+        ],
+        [
+          "Spinach",
+          "About half the 10 oz bag",
+          "Tuesday"
+        ],
+        [
+          "Mushrooms",
+          "About three quarters of the 8 oz package",
+          "Wednesday"
+        ]
+      ]
+    },
+    {
+      "title": "What if somebody at home can’t have milk?",
+      "does": "Pick dairy, and dinners with milk, butter or cheese are left out. You can also pick eggs, gluten, peanuts, tree nuts, soy, sesame, shellfish and fish. If a label we’ve read says “may contain milk,” dinners with that food are left out too.",
+      "cannot": "But brands differ, labels change, and we haven’t read them all. So read every label, every time. What you pick stays on your phone.",
+      "picture": "A drawing of a hand that holds a pack to read its label. The label says: Ingredients. Wheat flour, water, sugar, butter, yeast, milk powder, salt. Contains wheat and milk."
+    }
+  ],
+  "link": "More questions, and what we can’t know",
+  "name": "Questions about wasted food and food allergies",
+  "groups": [
+    {
+      "title": "Wasted food",
+      "questions": [
+        {
+          "question": "What happens to the other half of a bunch of parsley?",
+          "answer": [
+            "It can go into another dinner. We pick dinners that share ingredients, and in most weeks at least one pack goes into two dinners or more."
+          ]
+        },
+        {
+          "question": "Why is food left at all?",
+          "answer": [
+            "Your list counts whole packs, the way the store sells them. A dinner may need half a bag."
+          ]
+        },
+        {
+          "question": "What do I do with what’s left?",
+          "answer": [
+            "When you get home, the list says what to put in the freezer and which night to take it out. My Kitchen in the app shows the fresh food your dinners didn’t use, with the day each one is good until."
+          ]
+        },
+        {
+          "question": "How does it know the good-until day?",
+          "answer": [
+            "The days come from FoodKeeper, a food storage guide from USDA, and we use the shorter end of its range. Food can still go bad sooner, so check it before you cook."
+          ]
+        },
+        {
+          "question": "Does it know what’s in my fridge?",
+          "answer": [
+            "No. It goes by what you check off on your list and the dinners you mark cooked.",
+            "You can mark the pantry, dairy and frozen food you already have, and it stays off your list. Fresh fruit, vegetables and meat can’t be marked, so they stay on your list even if you have some. Look in your fridge before you shop, and skip what you have.",
+            "And the app doesn’t plan next week around what’s left yet."
+          ]
+        },
+        {
+          "question": "What if I cook for one?",
+          "answer": [
+            "More will be left, because the packs stay the same size."
+          ]
+        },
+        {
+          "question": "How much food will I save?",
+          "answer": [
+            "We don’t know. We haven’t measured it, so we don’t give a number."
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Food allergies",
+      "questions": [
+        {
+          "question": "Which allergies can I pick?",
+          "answer": [
+            "Dairy, eggs, gluten, peanuts, tree nuts, soy, sesame, shellfish and fish. Dinners with the ones you pick are left out. What you pick stays on your phone."
+          ]
+        },
+        {
+          "question": "What does each choice cover?",
+          "answer": [
+            "Gluten is wheat, barley, rye and regular oats. If you need gluten-free food, look for those words on the pack. Check rice, beans and spices too. Your list doesn’t remind you of that yet.",
+            "Refined soybean oil doesn’t count as soy, so vegetable oil stays in.",
+            "Coconut doesn’t count as a tree nut.",
+            "Clams and oyster sauce count as shellfish."
+          ]
+        },
+        {
+          "question": "What about “may contain”?",
+          "answer": [
+            "If a label we’ve read says “may contain milk,” dinners with that food are left out too."
+          ]
+        },
+        {
+          "question": "How do you know what’s in a food?",
+          "answer": [
+            "We read ingredient lists, more than 1,200 so far. If one store’s label names an allergen, we count it for that food at every store. One store’s hamburger buns list milk, so they count as dairy at every store. We read each recipe’s steps too, so bread on the side counts."
+          ]
+        },
+        {
+          "question": "Who reads the labels?",
+          "answer": [
+            "We use AI for the reading, and we check it step by step. It reads each ingredient list from the first word to the last, and we keep the label’s exact words and the day.",
+            "In December, it read every list we had a second time, without seeing its first result. Then a separate check looked for all nine allergens in each one. When a picture isn’t clear, a person looks at the pack itself.",
+            "Something can still be missed, so the label on your pack always comes first."
+          ]
+        },
+        {
+          "question": "What can’t you know?",
+          "answer": [
+            "For Kroger, Target, Aldi, Albertsons and Sprouts, our ingredient lists come from USDA’s public records of the stores’ brands, not from the stores’ own pages. None of those records shows a “may contain” warning for an allergen. So if you shop at one of these five, a pack can carry a warning we haven’t seen.",
+            "At the other stores we read the store’s page, and a page can leave out a warning that’s on the pack.",
+            "At every store, your brand may differ from the one we read, and labels change. No law makes a company print a “may contain” warning, so a label without one doesn’t tell us there are no traces.",
+            "We know nothing about what touches what in your kitchen. An allergy outside these nine can’t be left out."
+          ]
+        },
+        {
+          "question": "So I can stop reading labels?",
+          "answer": [
+            "No. Read the label on everything you buy, every time, even if you bought it before. Read each recipe before you cook. When we find something new on a label, it comes with the next update of the app."
+          ]
+        }
+      ]
+    }
+  ],
+  "last": "Parakeet plans dinners. It isn’t medical advice. USDA and the stores don’t endorse Parakeet. It’s made by Umytjan Baynazarov. Questions go to {address}. This part last changed on {day}, and the newest labels we’ve read are from {labels}.",
+  "skip": {
+    "question": "Can it skip foods I don’t eat?",
+    "answer": "Yes. Pick your diet and the foods you skip, like pork, mushrooms or cilantro, and we leave out the dinners that don’t fit. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer. Is it an allergy? Read the part on food allergies."
+  },
+  "day": "January 2, 2027",
+  "labels": "December 2026",
+  "stand_ins": false
+}

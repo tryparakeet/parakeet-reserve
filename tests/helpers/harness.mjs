@@ -18,6 +18,8 @@
 //                                 separately via getSetCookie())
 //        /go and /from         -> 302 with the exact Location of the toml rule (the request's own query is
 //                                 dropped, as Netlify does when `to` carries one)
+//        /allergies            -> 302 with the exact Location of the toml rule, its # included, and before the # the
+//                                 request's own query, which Netlify passes on when `to` carries none
 //   3. a static file under public/ (a directory serves its index.html), with a MIME map, Range support
 //      and the toml's [[headers]] rules applied to static responses only (Netlify never applies them to
 //      function responses or redirects)
@@ -52,7 +54,9 @@ export const TOML_PATH = join(ROOT, 'netlify.toml');
 export const GO_LOCATION = '/?utm_source=typed&utm_medium=organic&utm_campaign=gate0&utm_content=endcard';
 // The /from rule, the same way (SITE-24 §6).
 export const FROM_LOCATION = '/?utm_source=share&utm_medium=app&utm_campaign=sent';
-const FORWARDS = { '/go': GO_LOCATION, '/from': FROM_LOCATION };
+// The /allergies rule, the same way (SITE-31): what it says stands after the # alone, so no server is sent it.
+export const ALLERGIES_LOCATION = '/#food-allergies-open';
+const FORWARDS = { '/go': GO_LOCATION, '/from': FROM_LOCATION, '/allergies': ALLERGIES_LOCATION };
 
 // The pages whose address is their file's less its .html, as netlify.toml's rewrites with status 200 have them.
 export const REWRITTEN = [
@@ -82,13 +86,16 @@ export const MIME = {
   '.xml': 'application/xml; charset=utf-8'
 };
 
+/** A line of netlify.toml without its comment. A # inside quotes is no comment: /allergies leads to one. */
+export const uncommented = (line) => line.replace(/("(?:[^"\\]|\\.)*")|#.*$/g, '$1').trim();
+
 // [[headers]] blocks of netlify.toml: [{ for: '/*', values: { Header: 'value' } }], in file order.
 export function parseHeaderRules(toml) {
   const rules = [];
   let current = null;
   let inValues = false;
   for (const raw of toml.split(/\r?\n/)) {
-    const line = raw.replace(/#.*$/, '').trim();
+    const line = uncommented(raw);
     if (!line) continue;
     if (line === '[[headers]]') { current = { for: '', values: {} }; rules.push(current); inValues = false; continue; }
     if (/^\[\[/.test(line)) { current = null; inValues = false; continue; }
@@ -162,8 +169,10 @@ export async function startHarness({ port = 0, adminKey = ADMIN_KEY, beaconKey =
     const fn = functions.get(address);
     if (fn) return viaFunction(req, res, fn);
     if (Object.hasOwn(FORWARDS, address)) {
+      const to = new URL(FORWARDS[address], url);
+      if (!to.search) to.search = url.search;
       res.statusCode = 302;
-      res.setHeader('location', FORWARDS[address]);
+      res.setHeader('location', to.pathname + to.search + to.hash);
       res.setHeader('content-length', '0');
       return res.end();
     }

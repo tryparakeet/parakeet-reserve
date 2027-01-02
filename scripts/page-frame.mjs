@@ -35,8 +35,19 @@ export function piecesOf(home) {
 /** What a link to the site shows, but for the pages with a picture of their own (SITE-15). */
 const SHARED = { file: 'share-1200x630.png', alt: 'Parakeet. What’s for dinner this week?' };
 
-/** A page whole. `main` is its main element; `listed`, the names and links it tells search engines; `picture`, what a link to it shows. */
-export function page({ address, title, description, hidden, script, listed, picture = SHARED, body, main }, pieces) {
+/** The lines in a page's head on a picture its link shows: where it is, its size, and what's on it in words. */
+const shown = ({ file, alt }, width, height) => lines([
+  `<meta property="og:image" content="${ORIGIN}/media/${file}">`,
+  `<meta property="og:image:width" content="${width}">`,
+  `<meta property="og:image:height" content="${height}">`,
+  `<meta property="og:image:alt" content="${html(alt)}">`,
+]);
+
+/**
+ * A page whole. `main` is its main element; `listed`, the names and links it tells search engines; `picture`, what a link to it
+ * shows; `tall`, a second one after it, since Pinterest wants a tall picture or a square one when somebody saves a page.
+ */
+export function page({ address, title, description, hidden, script, listed, picture = SHARED, tall, body, main }, pieces) {
   const url = `${ORIGIN}${address}`;
   return `<!doctype html>
 <html lang="en">
@@ -52,10 +63,7 @@ export function page({ address, title, description, hidden, script, listed, pict
 <meta property="og:title" content="${html(title)}">
 <meta property="og:description" content="${html(description)}">
 <meta property="og:url" content="${url}">
-<meta property="og:image" content="${ORIGIN}/media/${picture.file}">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${html(picture.alt)}">
+${shown(picture, 1200, 630)}${tall ? `\n${shown(tall, 1000, 1500)}\n<meta property="pin:media" content="${ORIGIN}/media/${tall.file}">` : ''}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="${ORIGIN}/media/${picture.file}">
 <meta name="theme-color" content="#FBF6EC">

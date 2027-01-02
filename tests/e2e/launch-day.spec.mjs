@@ -37,11 +37,10 @@ const QUESTIONS = [
   ['How do I cancel?', 'Cancel in your iPhone’s Settings, at least a day before your free week ends. The app reminds you 2 days before, if you turn on its reminders.'],
   ['Does it fit my family?', null],
   ['Can it skip foods I don’t eat?', null],
-  ['Does it help with leftovers?', null],
   ['Can it remind me?', null],
   ['Do I need an account?', null],
   ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Android” and we’ll tell you when it’s there, with 2 free weeks.'],
-  ['What do you do with my email?', 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never share or sell it, and we delete it 90 days after it’s on Android.']
+  ['What do you do with my email?', 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never sell or share it, with one exception: if you say yes to testing the Android app, your address goes on Google Play’s list of testers. We delete it 90 days after Parakeet is on Android.']
 ];
 
 const VISITORS = [
@@ -240,8 +239,8 @@ for (const v of VISITORS) {
       }
 
       // the questions: §2's, the two gone, every one opened
-      const qs = page.locator('.faq details').filter({ has: page.locator('summary:visible') });
-      const asked = await page.evaluate(() => [...document.querySelectorAll('.faq details')].filter((d) => d.getClientRects().length > 0).map((d) => d.querySelector('.faq-q').innerText.trim()));
+      const qs = page.locator('#faq details').filter({ has: page.locator('summary:visible') });
+      const asked = await page.evaluate(() => [...document.querySelectorAll('#faq details')].filter((d) => d.getClientRects().length > 0).map((d) => d.querySelector('.faq-q').innerText.trim()));
       expect(asked).toEqual(QUESTIONS.map(([q]) => q));
       for (const [question, answer] of QUESTIONS) {
         if (!answer) continue;

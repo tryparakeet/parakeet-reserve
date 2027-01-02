@@ -120,8 +120,15 @@
 
   /* ---------- context ---------- */
 
+  /* The addresses of the part on wasted food and food allergies (SITE-31). A link there can stand on a site about allergies,
+     or in a newsletter that puts tags of its own in every link. What somebody is allergic to is nobody's business, so a visit
+     that lands there says neither: it's a plain visit to the home, as if the address had been typed. One that comes from a
+     page of ours says that, as every other visit from there does: without it, these alone would have none. */
+  var PART = /^#(more-questions|food-allergies|food-allergies-open)$/;
+  var plain = PART.test(location.hash);
+
   var params;
-  try { params = new URLSearchParams(location.search); } catch (e) { params = null; }
+  try { params = plain ? null : new URLSearchParams(location.search); } catch (e) { params = null; }
   function param(name) {
     var v = params ? params.get(name) : null;
     return v ? String(v).slice(0, 100) : '';
@@ -146,7 +153,7 @@
     utm_content: param('utm_content'),
     device: device,
     inapp: inapp,
-    ref: refOrigin(doc.referrer),
+    ref: plain && refOrigin(doc.referrer) !== location.origin ? '' : refOrigin(doc.referrer),
     page: location.pathname.toLowerCase().replace(/(\/index)?(\.html)?\/*$/, '') || '/'
   };
 
@@ -321,6 +328,7 @@
           if (!entries[i].isIntersecting) continue;
           var part = entries[i].target;
           obs.unobserve(part);
+          if (!part.classList.contains('wait')) continue;   // an address landed on it, and it is in place already
           part.classList.remove('wait');
           part.classList.add('in');
         }
@@ -456,10 +464,55 @@
         var h = line4.getBoundingClientRect().height;
         if (h) line4.parentNode.style.setProperty('--line-4-h', h + 'px');
       };
+      setLine4();   // at once too, so the page below has its place when an address lands on it
       new win.ResizeObserver(setLine4).observe(line4);
       if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(setLine4, function () {});
     }
   } } catch (e) {}
+
+  /* ---------- the addresses that open the card under the pair (SITE-31) ----------
+     #more-questions is the card's own row. #food-allergies and #food-allergies-open, where /allergies leads, are the title of
+     the second card inside it: with every answer closed, and with all of that card's open. A landing is the same however it
+     comes: the page opened there, a link tapped here, or tapped again, which changes no address. What the address leads to
+     opens first, in place at once, with no rise. Then the page lands there, 16 px above it (its scroll-margin-top), and the
+     keyboard and VoiceOver start there: the browser's own landing came while it was closed. The row draws its focus ring once
+     a key is pressed (.landed, styles.css). Whoever goes back finds the link they tapped where it stood, though the part is
+     open above it now. What stands after a # never reaches a server, and nothing here sends or keeps it, nor that somebody
+     opened a question. */
+
+  var moreRow = doc.getElementById('more-questions');
+  function land() {
+    var spot = PART.test(win.location.hash) && doc.getElementById(win.location.hash.slice(1));
+    if (!spot || !moreRow) return;
+    var more = moreRow.parentNode;
+    more.open = true;
+    more.classList.remove('wait', 'in');
+    if (spot !== moreRow) {
+      var answers = more.querySelectorAll('details');
+      var card = spot.closest('.ask-group');
+      for (var i = 0; i < answers.length; i++) answers[i].open = spot.id === 'food-allergies-open' && card.contains(answers[i]);
+    }
+    moreRow.classList.add('landed');
+    spot.scrollIntoView();
+    spot.focus({ preventScroll: true });
+  }
+  if (moreRow) {
+    var tapped = null;   // the link here that led to the part last, and where it stood in the window
+    try { land(); } catch (e) {}
+    win.addEventListener('hashchange', function () {
+      if (root.classList.contains('sheet-open')) return;   // the page behind the sheet stays as it is
+      if (!tapped || PART.test(win.location.hash)) { land(); return; }
+      win.scrollBy(0, tapped.link.getBoundingClientRect().top - tapped.top);
+      tapped.link.focus({ preventScroll: true });
+    });
+    doc.addEventListener('click', function (ev) {
+      var link = ev.target && ev.target.closest && ev.target.closest('a');
+      if (!link || !link.hash || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;   // the last three open it elsewhere
+      tapped = PART.test(link.hash) ? { link: link, top: link.getBoundingClientRect().top } : null;
+      if (link.hash === win.location.hash) setTimeout(land, 0);   // once the browser has made its own jump
+    });
+    doc.addEventListener('keydown', function () { moreRow.classList.remove('landed'); });
+  }
 
   /* ---------- sheet ---------- */
 

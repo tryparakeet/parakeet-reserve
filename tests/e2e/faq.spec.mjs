@@ -1,9 +1,9 @@
-// The questions above the footer (SITE-04 §6.10, eleven since SITE-06 §3 and nine from launch day, SITE-16 §2;
+// The questions above the footer (SITE-04 §6.10, eight since SITE-31; those that open under the pair are more-questions.spec's;
 // DESIGN.md §4, §6 and §8):
 // - with the script off, every question still opens, and the iPhone's words show;
 // - a tap opens one at once, with no motion, and its plus turns to a minus; another tap closes it, and any
 //   number can be open;
-// - an Android phone shows seven questions, with its own answer to Android;
+// - an Android phone shows six questions, with its own answer to Android;
 // - the computer header's FAQ jumps to the questions at once and lands 'Questions' 16 px under the sticky
 //   header, with the script on or off; a phone's header has no FAQ;
 // - the boards' numbers at 393 and 375 (a phone), 1024 and 1440 (a computer), and half way at 1232;
@@ -21,21 +21,19 @@ const IPHONE = [
   ['What does it cost?', 'Yearly is $29.99 a year and starts with a free week for new subscribers. Monthly is $9.99 a month, with no free week. You need one of the two to use the app. Billing is through Apple.'],
   ['How do I cancel?', 'Cancel in your iPhone’s Settings, at least a day before your free week ends. The app reminds you 2 days before, if you turn on its reminders.'],
   ['Does it fit my family?', 'You pick your budget, how many people and which nights. You can keep every dinner kid-friendly, and make some nights vegetarian.'],
-  ['Can it skip foods I don’t eat?', 'Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and we leave out the dinners that don’t fit. Brands may differ, so still read the labels. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer.'],
-  ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home.'],
+  ['Can it skip foods I don’t eat?', 'Yes. Pick your diet and the foods you skip, like pork, mushrooms or cilantro, and we leave out the dinners that don’t fit. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer. Is it an allergy? Read the part on food allergies.'],
   ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners.'],
   ['Do I need an account?', 'No. There’s nothing to sign up for. Your notes, your lists and the prices you type stay on your phone.'],
   ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Android” and we’ll tell you when it’s there, with 2 free weeks.'],
-  ['What do you do with my email?', 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never share or sell it, and we delete it 90 days after it’s on Android.']
+  ['What do you do with my email?', 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never sell or share it, with one exception: if you say yes to testing the Android app, your address goes on Google Play’s list of testers. We delete it 90 days after Parakeet is on Android.']
 ];
 const ANDROID = [
   ['Does it fit my family?', 'You pick your budget, how many people and which nights. You can keep every dinner kid-friendly, and make some nights vegetarian.'],
-  ['Can it skip foods I don’t eat?', 'Yes. Pick your diet, your allergies and the foods you skip, like pork, mushrooms or cilantro, and we leave out the dinners that don’t fit. Brands may differ, so still read the labels. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer.'],
-  ['Does it help with leftovers?', 'Yes. After you shop, it shows what your dinners didn’t use, with the day each one is good until, and the list says what to freeze when you get home.'],
+  ['Can it skip foods I don’t eat?', 'Yes. Pick your diet and the foods you skip, like pork, mushrooms or cilantro, and we leave out the dinners that don’t fit. It also plans around what you cook with, whether that’s an oven, a slow cooker or an air fryer. Is it an allergy? Read the part on food allergies.'],
   ['Can it remind me?', 'Yes, if you turn reminders on. It can remind you about tonight’s dinner, planning next week, typing what you paid, and what’s left after your dinners.'],
   ['Do I need an account?', 'No. There’s nothing to sign up for. Your notes, your lists and the prices you type stay on your phone.'],
   ['Is it on Android?', 'Parakeet is iPhone only for now. We plan to bring it to Android. Tap “Email me when it’s on Android” and we’ll tell you when it’s there, with 2 free weeks.'],
-  ['What do you do with my email?', 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never share or sell it, and we delete it 90 days after it’s on Android.']
+  ['What do you do with my email?', 'We’ll email you when it’s on Android, and maybe once before, to ask if you’d like to try it early, and never for anything else. We never sell or share it, with one exception: if you say yes to testing the Android app, your address goes on Google Play’s list of testers. We delete it 90 days after Parakeet is on Android.']
 ];
 
 async function load(page) {
@@ -47,7 +45,7 @@ async function load(page) {
 
 // Each question shown, in order: its words, whether it is open, the answer shown under it, and the plus.
 function questions(page) {
-  return page.evaluate(() => [...document.querySelectorAll('.faq details')].filter((d) => d.getClientRects().length).map((d) => {
+  return page.evaluate(() => [...document.querySelectorAll('#faq details')].filter((d) => d.getClientRects().length).map((d) => {
     // drawn: a closed question's answer has a box but isn't rendered (the details' content is hidden)
     const shown = [...d.querySelectorAll('p')].filter((p) => p.checkVisibility());
     const upright = d.querySelector('.faq-v');
@@ -62,7 +60,7 @@ function questions(page) {
 }
 
 // A question by its words: its summary, to tap.
-const summary = (page, q) => page.locator('.faq details').filter({ has: page.locator('.faq-q', { hasText: q }) }).locator('summary');
+const summary = (page, q) => page.locator('#faq details').filter({ has: page.locator('.faq-q', { hasText: q }) }).locator('summary');
 
 // Each in the middle of the window first, clear of a phone's pinned bar, as a visitor scrolls to it.
 async function tap(page, q) {
@@ -82,7 +80,7 @@ for (const layout of [{ name: 'a phone at 393x852', use: { viewport: { width: 39
   test.describe(`the script off, ${layout.name}`, () => {
     test.use({ ...layout.use, javaScriptEnabled: false });
 
-    test('the nine questions start closed, and every one opens with its iPhone answer', async ({ page }) => {
+    test('the eight questions start closed, and every one opens with its iPhone answer', async ({ page }) => {
       await page.goto(TAGGED_QS);
       const before = await questions(page);
       expect(before.map((x) => x.q)).toEqual(IPHONE.map(([q]) => q));
@@ -105,7 +103,7 @@ test.describe('on an iPhone at 393x852', () => {
     const cancel = summary(page, 'How do I cancel?');
     await cancel.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     // the tile's own rise, once, as it comes into view; then it rests
-    await expect(page.locator('.faq')).toHaveClass(/\bin\b/);
+    await expect(page.locator('#faq')).toHaveClass(/\bin\b/);
     await page.evaluate(() => { for (const a of document.getAnimations()) a.finish(); });
     // the same task as the tap: the answer is drawn whole and the minus shows, with no animation or transition to wait for
     const atOnce = await cancel.evaluate((s) => {
@@ -117,7 +115,7 @@ test.describe('on an iPhone at 393x852', () => {
         height: p.getBoundingClientRect().height,
         opacity: getComputedStyle(p).opacity,
         minus: getComputedStyle(d.querySelector('.faq-v')).opacity,
-        running: document.querySelector('.faq').getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName || a.constructor.name),
+        running: document.querySelector('#faq').getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => a.animationName || a.constructor.name),
         transitions: [d, s, p, d.querySelector('.faq-plus'), d.querySelector('.faq-v')].map((el) => getComputedStyle(el).transitionDuration)
       };
     });
@@ -152,13 +150,13 @@ test.describe('on an iPhone at 393x852', () => {
   });
 });
 
-/* ---------- an Android phone: seven questions, its own answer ---------- */
+/* ---------- an Android phone: six questions, its own answer ---------- */
 
 for (const [ua, win] of [['chrome_android', { width: 412, height: 915 }], ['chrome_android', { width: 360, height: 800 }], ['tiktok_android', { width: 412, height: 915 }]]) {
   test.describe(`Android (${ua}) at ${win.width}x${win.height}`, () => {
     test.use({ viewport: win, userAgent: REAL_UAS[ua] });
 
-    test('seven questions: the two about the price hide, and Android takes Android\'s answer', async ({ page }) => {
+    test('six questions: the two about the price hide, and Android takes Android\'s answer', async ({ page }) => {
       await load(page);
       expect(await page.evaluate(() => document.documentElement.classList.contains('android'))).toBe(true);
       const before = await questions(page);
@@ -166,8 +164,8 @@ for (const [ua, win] of [['chrome_android', { width: 412, height: 915 }], ['chro
       const after = await openEach(page, ANDROID);
       expect(after.map((x) => [x.q, x.answers])).toEqual(ANDROID.map(([q, a]) => [q, [a]]));
       // the hairline still runs between the rows shown: every row after the first has one
-      const lines = await page.evaluate(() => [...document.querySelectorAll('.faq details')].filter((d) => d.getClientRects().length).map((d) => getComputedStyle(d).borderTopWidth));
-      expect(lines).toEqual(['0px', ...Array(6).fill('1px')]);
+      const lines = await page.evaluate(() => [...document.querySelectorAll('#faq details')].filter((d) => d.getClientRects().length).map((d) => getComputedStyle(d).borderTopWidth));
+      expect(lines).toEqual(['0px', ...Array(5).fill('1px')]);
     });
   });
 }
@@ -207,7 +205,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }])
         expect(await page.evaluate(() => scrollY), 'it jumped; nothing scrolled after').toBe(at.y);
         const land = await page.evaluate(() => ({
           header: document.querySelector('.top').getBoundingClientRect().bottom,
-          tile: document.querySelector('.faq').offsetTop - scrollY,
+          tile: document.querySelector('#faq').offsetTop - scrollY,
           label: document.querySelector('#faq-title').getBoundingClientRect().top
         }));
         expect(land.tile - land.header, 'the tile 16 px under the sticky header').toBeCloseTo(16, 0);
@@ -244,7 +242,7 @@ for (const n of NUMBERS) {
       await load(page);
       await tap(page, 'How do I cancel?');
       const m = await page.evaluate(() => {
-        const faq = document.querySelector('.faq');
+        const faq = document.querySelector('#faq');
         const d = [...faq.querySelectorAll('details')].find((x) => x.open);
         const s = d.querySelector('summary'), q = d.querySelector('.faq-q'), plus = d.querySelector('.faq-plus'), p = d.querySelector('p');
         const cs = (el) => getComputedStyle(el);
@@ -274,7 +272,7 @@ for (const n of NUMBERS) {
       expect(m.border).toBe('1px rgba(14, 27, 38, 0.1)');
       expect(m.label).toBe('Questions 15px');
       for (const h of m.rows) expect(h, 'each row').toBeCloseTo(n.row, 1);
-      expect(m.hairlines).toEqual(['0px', ...Array(8).fill('1px')]);
+      expect(m.hairlines).toEqual(['0px', ...Array(7).fill('1px')]);
       expect(m.q).toBe(n.q);
       expect(m.qw).toBe('600');
       expect(m.ls).toBe(n.ls);
@@ -336,7 +334,7 @@ for (const n of MORE) {
           side: [r(p).left, innerWidth - r(p).right], centre: (box.left + box.right) / 2 - innerWidth / 2, wraps: Math.round(box.height / parseFloat(cs(p).lineHeight)),
           href: a.getAttribute('href'), link: a.textContent, linkColor: cs(a).color, weight: cs(a).fontWeight, linkLines: a.getClientRects().length,
           target: cs(a, '::after').height, hits: [hit(cy - 21), hit(cy), hit(cy + 21)], misses: [hit(cy - 24), hit(cy + 24)],
-          above: laid(p).top - laid(document.querySelector('.faq')).bottom, below: laid(document.querySelector('.footer')).top - laid(p).bottom,
+          above: laid(p).top - laid(document.querySelector('#faq')).bottom, below: laid(document.querySelector('.footer')).top - laid(p).bottom,
           opacity: cs(p).opacity, reveal: p.hasAttribute('data-reveal'), sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth
         };
       });
@@ -381,11 +379,11 @@ for (const w of [
 
     test(`no answer ends on one word, from ${w.widths[0]} to ${w.widths.at(-1)} wide`, async ({ page }) => {
       await load(page);
-      await page.evaluate(() => { for (const d of document.querySelectorAll('.faq details')) d.open = true; });
+      await page.evaluate(() => { for (const d of document.querySelectorAll('#faq details')) d.open = true; });
       for (const width of w.widths) {
         await page.setViewportSize({ width, height: w.use.viewport.height });
         await frames(page);
-        const ends = await page.evaluate(() => [...document.querySelectorAll('.faq details p')].filter((p) => p.checkVisibility()).map((p) => {
+        const ends = await page.evaluate(() => [...document.querySelectorAll('#faq details p')].filter((p) => p.checkVisibility()).map((p) => {
           const words = [];
           const texts = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
           while (texts.nextNode()) {
@@ -419,11 +417,11 @@ for (const w of [
     test('every question open: nothing cut off, drawn over or scrolled sideways', async ({ page }) => {
       await load(page);
       await openEach(page, w.list);
-      await page.locator('.faq').scrollIntoViewIfNeeded();
+      await page.locator('#faq').scrollIntoViewIfNeeded();
       const m = await page.evaluate(() => {
         const de = document.documentElement;
-        const faq = document.querySelector('.faq').getBoundingClientRect();
-        const rows = [...document.querySelectorAll('.faq details')].filter((d) => d.getClientRects().length).map((d) => {
+        const faq = document.querySelector('#faq').getBoundingClientRect();
+        const rows = [...document.querySelectorAll('#faq details')].filter((d) => d.getClientRects().length).map((d) => {
           const words = document.createRange();
           words.selectNodeContents(d.querySelector('.faq-q'));
           const q = words.getBoundingClientRect();

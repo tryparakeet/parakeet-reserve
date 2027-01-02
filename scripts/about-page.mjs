@@ -15,6 +15,9 @@ const APP_STORE = 'href="https://apps.apple.com/us/app/id6837571317" data-tap="a
 const storesOnHome = (home) => [.../<div class="stores"[\s\S]*?<ul class="chips">([\s\S]*?)<\/ul>/.exec(home)[1].matchAll(/<li class="chip">([^<]+)<\/li>/g)]
   .map(([, name]) => (name.includes('-') ? `<span class="whole">${name}</span>` : name));
 
+/** A link on a line of its own, to where the home says more. Nothing counts its taps: nobody notes who reads about an allergy. */
+const more = (href, words) => ({ piece: `<p class="legal-more"><a href="${href}">${words}</a></p>` });
+
 /** Each question, and what stands under it: sentences, or a piece of the page. */
 const questions = ({ live, home }) => [
   ['What is Parakeet?',
@@ -45,11 +48,13 @@ const questions = ({ live, home }) => [
   ['How does the grocery list work?',
     'Your list counts whole packs, the way the store sells them, and adds up the total before you shop. Totals don’t include tax.'],
   ['Does it help me waste less food?',
-    'The dinners share ingredients, so one pack goes into more than one dinner. If half a bag of spinach is left over, the app shows the day it’s good until. It doesn’t plan next week around that spinach yet.'],
+    'We pick dinners that share ingredients, so one bunch of parsley can go into two. If half a bag of spinach is left over, the app shows the day it’s good until. Food can go bad sooner, so check it before you cook. And the app doesn’t plan next week around what’s left yet.',
+    more('/#left-over', 'More about leftovers')],
   ['Can it plan around a diet or an allergy?',
-    'A week can be vegetarian, vegan or pescatarian. Pick an allergy, and dinners with that food are left out. Brands may differ, so still read the labels.',
+    'A week can be vegetarian, vegan or pescatarian. Pick an allergy, like dairy, and dinners with that food are left out. If a label we’ve read says “may contain milk,” dinners with that food are left out too. But brands differ, labels change, and we haven’t read them all. So read every label, every time.',
     // The app knows these and no others, and says the rest itself, on its allergy question.
-    `The allergies you can pick are ${inARow(live.allergies)}. Allergic to something else? We can’t leave it out, so read each recipe’s ingredients and swap any dinner that has it.`],
+    `The allergies you can pick are ${inARow(live.allergies)}. Allergic to something else? We can’t leave it out, so read each recipe’s ingredients and swap any dinner that has it.`,
+    more('/allergies', 'What we can’t know about allergies')],
   ['How many dinners does it have?',
     `Parakeet has ${live.dinners} dinners. Some of them are ${inARow(live.some)}. Each recipe shows who published it.`],
   ['Where do the recipes come from?',

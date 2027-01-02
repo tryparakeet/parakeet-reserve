@@ -51,7 +51,8 @@ const ofOneGroup = (among) => ({
 
 /**
  * Each week's words: its title, its sentence, which dinners were looked through, and what the pick kept apart among them, two
- * dinners at most on the same one.
+ * dinners at most on the same one. And `tall`, for a week that has one (docs/SITE-29): the tall picture its page's head names
+ * after the wide one, with what stands on it. It's parakeet-app's own file, and its name ends with the first eight of its SHA-256.
  */
 const WEEKS = {
   'seven-dinners': {
@@ -78,6 +79,10 @@ const WEEKS = {
     sentence: ({ people }) => `One has fish. Each has its own short list, for ${people} people.`,
     lookedThrough: () => 'dinners with no meat',
     among: 'rice or pasta',
+    tall: {   // its docs/pins/lent-1-the-fridays.png
+      file: 'share-lent-tall-58705e9e.png',
+      alt: 'Dinners with no meat for the Fridays of Lent. Ash Wednesday to Good Friday. Each dinner has its own short grocery list. Four drawings: a fish with lemon, quesadillas, beans on rice and a bowl of soup. Free to print at tryparakeet.app/weeks/lent.',
+    },
   },
   'dinner-tonight': ofOneGroup('meat, rice or pasta'),
   'potatoes-usa': ofOneGroup('meat'),
@@ -210,13 +215,19 @@ const weekBody = (week) => lines([
 ]);
 
 /**
+ * A dinner's name as its spot on the page, for a link to open: /weeks/lent#spinach-quesadillas (docs/SITE-29). Never its date: a
+ * link somebody has still opens the dinner in another year's Lent.
+ */
+const spot = (name) => name.toLowerCase().match(/[a-z0-9]+/g).join('-');
+
+/**
  * A list for each date, as short as they are: in the app's order, with no section over two or three foods. The dates stand in two
  * halves, one down each side of the paper, so a short list leaves no gap beside a long one. A screen takes no notice of the halves.
  */
 function nightsBody({ nights }) {
   const dates = nights.map((night) => night.date);
   const tile = (night) => lines([
-    '    <section class="week-tile">',
+    `    <section class="week-tile" id="${spot(night.name)}">`,
     `      <h2><time datetime="${night.date}">${dayWords(night.date, dates)}</time></h2>`,
     `      <div class="week-rows"><div>${dinner(night).replace(/\n {8}/g, '\n        ')}</div></div>`,
     `      <h3 class="label week-groceries">${toBuy(night.groceries)}</h3>`,
@@ -311,6 +322,7 @@ function weekOf(picked, data) {
     pictured: words.pictured ?? words.title(facts),
     sentence: words.sentence(facts),
     opens: words.opens?.(facts),
+    tall: words.tall,
     counted: counted(picked, words, facts),
   };
 }
@@ -346,6 +358,7 @@ export function weeksPages(data, pieces) {
       description: [week.sentence, week.opens, NO_SIGN_UP].filter(Boolean).join(' '),
       hidden: week.hidden,
       picture: pictures[week.address],
+      tall: week.tall,
       items: week.dinners ?? week.nights,
       script: '/weeks.js',
       body: lines([

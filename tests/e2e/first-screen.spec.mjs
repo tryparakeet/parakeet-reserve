@@ -416,7 +416,7 @@ for (const vp of TALL) {
     expect(gap, 'more than the 12 px a phone leaves').toBeGreaterThan(12.5);
     const under = await page.evaluate(({ x, y }) => {
       const el = document.elementFromPoint(x, y);
-      return { inPart: !!el.closest('.first-tile, .lede, .story, .tile-yours, .stores, .facts, .sources, .faq, .footer, .cta'), bg: getComputedStyle(document.body).backgroundColor };
+      return { inPart: !!el.closest('.first-tile, .lede, .story, .tile-yours, .pair, .ask, .stores, .facts, .sources, .faq, .footer, .cta'), bg: getComputedStyle(document.body).backgroundColor };
     }, { x: vp.width / 2, y: m.tile.bottom + gap / 2 });
     expect(under.inPart, 'nothing but the page between the tile and the bar').toBe(false);
     expect(under.bg).toBe(CREAM);
@@ -493,13 +493,15 @@ test('the answer line: one 5.8 s pass from 0.3 s through its three answers (abou
   expect(mid.slice(3), 'the screens fade with them').toEqual(mid.slice(0, 3));
 });
 
-/* ---------- the nine parts below the first screen rise once ---------- */
+/* ---------- the eleven parts below the first screen rise once ---------- */
 
-const REVEALS = ['lede', 'story-tile', 'tile-yours', 'tile-left', 'stores', 'facts', 'sources', 'faq', 'footer'];
+// Each by the last of its own classes: the pair's second card is a case too.
+const REVEALS = ['lede', 'story-tile', 'tile-yours', 'case', 'case-milk', 'ask', 'stores', 'facts', 'sources', 'faq', 'footer'];
+const RISE_ONLY = ['story-tile', 'tile-yours'];
 
 async function revealState(page) {
   return page.evaluate(() => [...document.querySelectorAll('[data-reveal]')].map((el) => ({
-    part: el.classList[0],
+    part: [...el.classList].filter((c) => c !== 'wait' && c !== 'in').at(-1),
     kind: el.getAttribute('data-reveal'),
     shown: el.getClientRects().length > 0,
     wait: el.classList.contains('wait'),
@@ -517,18 +519,18 @@ async function scrollThrough(page) {
   }
 }
 
-test('the nine parts below the first screen: the headline, the story\'s tile, the price\'s tile, What\'s left, the stores, Prices and Recipes, Recipes from, the questions, the footer', async ({ page }) => {
+test('the eleven parts below the first screen: the headline, the story\'s tile, the price\'s tile, the pair\'s two cards, the card under them, the stores, Prices and Recipes, Recipes from, the questions, the footer', async ({ page }) => {
   await page.goto(TAGGED_QS);
   const parts = await revealState(page);
   expect(parts.map((p) => p.part)).toEqual(REVEALS);
-  expect(parts.filter((p) => p.kind === 'rise').map((p) => p.part), 'the tiles with a phone only rise').toEqual(['story-tile', 'tile-yours', 'tile-left']);
-  expect(parts.filter((p) => p.kind === '').map((p) => p.part)).toEqual(['lede', 'stores', 'facts', 'sources', 'faq', 'footer']);
+  expect(parts.filter((p) => p.kind === 'rise').map((p) => p.part), 'the tiles with a phone only rise').toEqual(RISE_ONLY);
+  expect(parts.filter((p) => p.kind === '').map((p) => p.part)).toEqual(REVEALS.filter((p) => !RISE_ONLY.includes(p)));
 });
 
 test('on a phone the parts below the bar wait, then rise 14 px once, 500 ms on the curve, the first time they show above it; the tiles with a phone don\'t fade', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await load(page, { width: 393, height: 852 });
-  const below = ['lede', 'story-tile', 'tile-yours', 'tile-left', 'stores', 'facts', 'sources', 'faq', 'footer'];
+  const below = REVEALS;
   const before = await revealState(page);
   for (const p of before.filter((x) => below.includes(x.part))) {
     expect(p.wait, `${p.part} waits`).toBe(true);
@@ -542,13 +544,13 @@ test('on a phone the parts below the bar wait, then rise 14 px once, 500 ms on t
     document.addEventListener('animationstart', (ev) => {
       if (!ev.target.hasAttribute || !ev.target.hasAttribute('data-reveal')) return;
       const a = ev.target.getAnimations().find((x) => x.animationName === ev.animationName);
-      window.rises[ev.target.classList[0]] = a ? { name: a.animationName, duration: a.effect.getTiming().duration, easing: a.effect.getKeyframes()[0].easing } : null;
+      window.rises[[...ev.target.classList].filter((c) => c !== 'wait' && c !== 'in').at(-1)] = a ? { name: a.animationName, duration: a.effect.getTiming().duration, easing: a.effect.getKeyframes()[0].easing } : null;
     });
   });
   await scrollThrough(page);
-  await page.waitForFunction((parts) => parts.every((p) => document.querySelector(`.${p}`).classList.contains('in')), below);
+  await page.waitForFunction((parts) => parts.every((p) => document.querySelector(`[data-reveal].${p}`).classList.contains('in')), below);
   const anims = await page.evaluate((parts) => parts.map((p) => window.rises[p] || null), below);
-  expect(anims).toEqual(below.map((p) => ({ name: ['story-tile', 'tile-yours', 'tile-left'].includes(p) ? 'rise-only' : 'rise', duration: 500, easing: CURVE })));
+  expect(anims).toEqual(below.map((p) => ({ name: RISE_ONLY.includes(p) ? 'rise-only' : 'rise', duration: 500, easing: CURVE })));
   await page.evaluate(() => window.scrollTo(0, 0));
   await frames(page, 3);
   await page.waitForTimeout(600);
@@ -591,7 +593,7 @@ test.describe('on a computer', () => {
   test('the parts below the first screen wait, then rise 14 px once as they come into view; the headline fades in too; the stores sit on the first screen', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await load(page);
-    const below = ['lede', 'story-tile', 'tile-yours', 'tile-left', 'facts', 'sources', 'faq', 'footer'];
+    const below = REVEALS.filter((p) => p !== 'stores');
     const before = await revealState(page);
     expect(before.filter((p) => !p.shown).map((p) => p.part), 'the phone\'s stores tile isn\'t shown').toEqual(['stores']);
     for (const p of before.filter((x) => below.includes(x.part))) {
@@ -600,7 +602,7 @@ test.describe('on a computer', () => {
     }
     await expect(page.locator('.first-stores')).toBeVisible();
     await scrollThrough(page);
-    await page.waitForFunction((parts) => parts.every((p) => document.querySelector(`.${p}`).classList.contains('in')), below);
+    await page.waitForFunction((parts) => parts.every((p) => document.querySelector(`[data-reveal].${p}`).classList.contains('in')), below);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(600);
     for (const p of (await revealState(page)).filter((x) => below.includes(x.part))) {
@@ -748,7 +750,7 @@ test('Reduce Motion: nothing moves; the last answer and the total show, the pass
 test.describe('the script off', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('everything shows: the nine parts, every story line in ink and the swap sentence at ink-70, the nights\' screen, the price\'s screen and the last answer', async ({ page }) => {
+  test('everything shows: the eleven parts, every story line in ink and the swap sentence at ink-70, the nights\' screen, the price\'s screen and the last answer', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(TAGGED_QS);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -759,7 +761,7 @@ test.describe('the script off', () => {
       expect(p.opacity, `${p.part} opacity`).toBe('1');
       expect(p.transform, `${p.part} in place`).toBe('none');
     }
-    for (const sel of ['.lede', '.story-tile', '.tile-yours', '.tile-left', '.stores', '.facts', '.sources', '.faq', '.faq-more', '.footer']) await expect(page.locator(sel)).toBeVisible();
+    for (const sel of ['.lede', '.story-tile', '.tile-yours', '.case:not(.case-milk)', '.case-milk', '.ask', '.stores', '.facts', '.sources', '#faq', '.faq-more', '.footer']) await expect(page.locator(sel)).toBeVisible();
     const story = await page.evaluate(() => ({
       focus: document.querySelector('.story').classList.contains('focus'),
       lines: [...document.querySelectorAll('.story-line')].map((el) => getComputedStyle(el).opacity),

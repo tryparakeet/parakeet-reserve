@@ -182,7 +182,7 @@ test('a list stands in two halves, for paper: each food once and in its order, e
 
 test('every number on a page is the length of the list under it, a box beside each food', () => {
   for (const { slug, groceries, nights, html } of pages) {
-    const tiles = nights ? mainOf(html).split('<section class="week-tile">').slice(1) : [html];
+    const tiles = nights ? mainOf(html).split(/<section class="week-tile" id="[^"]+">/).slice(1) : [html];
     assert.equal(tiles.length, nights?.length ?? 1, slug);
     tiles.forEach((tile, i) => {
       assert.deepEqual(listsOf(tile), [boxes(tile).length], `${slug}: the number over list ${i + 1}`);
@@ -205,6 +205,25 @@ test('every dinner\'s name opens a page of the group named beside it, in a new t
     for (const { url, name, group } of shown) assert.equal(new URL(url).host, groups.find((g) => g.name === group)?.host, `${slug}: ${name}`);
     assert.equal(each(/<a [^>]*href="(https?:[^"]+)"/g, mainOf(html)).length, shown.length + 1, `${slug}: no other link out but the App Store's`);
   }
+});
+
+// ——— A spot for each of Lent's dinners (SITE-29) ———
+
+/** In links people have kept, so a name here never changes. */
+const SPOTS = [
+  'roasted-tilapia-with-orange-parsley-salsa', 'spinach-quesadillas', 'pasta-with-spinach-sauce', 'red-beans-and-rice', 'cheesy-bean-broccoli-pasta',
+  'bean-cheese-enchiladas', 'moroccan-curried-chickpeas-over-coconut-milk-mashed-potatoes', 'split-pea-and-kale-soup',
+];
+
+test('each of Lent\'s eight dinners has a spot of its own for a link to open, on its tile, by its name; each once, and on no other page', () => {
+  const idsOf = (html) => each(/\sid="([^"]*)"/g, html);
+  const lent = pages.find((week) => week.slug === 'lent');
+  const tiles = [...lent.html.matchAll(/<section class="week-tile" id="([^"]+)">\s*<h2><time datetime="([^"]+)">[^<]+<\/time><\/h2>\s*<div class="week-rows"><div><a [^>]*>([^<]+)<\/a>/g)];
+  assert.deepEqual(tiles.map(([, id, date, name]) => [id, date, decode(name)]), lent.nights.map((night, i) => [SPOTS[i], night.date, night.name]));
+  assert.equal(new Set(idsOf(lent.html)).size, idsOf(lent.html).length, 'no id stands twice');
+  const others = readdirSync(at('public'), { recursive: true }).map((file) => file.replaceAll('\\', '/')).filter((file) => file.endsWith('.html') && file !== 'weeks/lent.html');
+  assert.ok(others.includes('index.html') && others.includes('weeks/vegan.html'), 'every other page is looked at');
+  for (const file of others) assert.deepEqual(idsOf(read(`public/${file}`)).filter((id) => SPOTS.includes(id)), [], file);
 });
 
 // ——— The picture a link to each page shows (SITE-25 §2) ———
