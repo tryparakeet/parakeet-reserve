@@ -669,6 +669,16 @@ html.android .cta { padding: 16px var(--gutter) max(23px, env(safe-area-inset-bo
   line-height: 31px;
   letter-spacing: -0.01em;
   text-wrap: pretty;
+  scroll-margin-top: calc(16px + 29px);
+}
+
+/* About leads to the first of the two by its title, #left-over: its card lands 16 px under the top, and both are in place at
+   once, with no rise, as where the addresses of the card under them lead. A jump lands a box as it is drawn, and one that
+   still rises is up to 14 px low. */
+.pair:has(:target) .case {
+  opacity: 1;
+  transform: none;
+  animation: none;
 }
 
 .case-does {
@@ -1478,6 +1488,14 @@ html.sheet-open .cta { right: var(--sb, 0px); }
 
 .legal-main a { color: var(--ink); }
 
+/* About's two links to where the home says more, each on a line of its own under its answer. A tap needs its 44, and takes it
+   from the room over and under the words, which stand where any text would. */
+.legal-main .legal-more a {
+  display: inline-block;
+  margin: -10px 0;
+  padding: 10px 0;
+}
+
 /* About's groups, a link on each line, in the text's size and far enough apart to tap */
 .legal-main ul { margin-top: 8px; }
 
@@ -2181,6 +2199,7 @@ div.week-foods { margin-top: 12px; }
     line-height: clamp(36px, 36px + 8 * var(--k), 44px);
     letter-spacing: -0.02em;
     text-wrap: balance;
+    scroll-margin-top: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 16px + 1px + var(--case-p));
   }
 
   .case-does {

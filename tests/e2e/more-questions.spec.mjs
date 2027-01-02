@@ -7,10 +7,10 @@
 // - no answer ends on one word;
 // - the three addresses (#more-questions, #food-allergies and /allergies): what each opens, where it lands, in place at once,
 //   and that the keyboard goes on from there; fresh, tapped, tapped again, and with the script off; and that Back leads to
-//   the link where it stood;
+//   the link where it stood; the same of where #left-over lands, and About's two links;
 // - what VoiceOver gets, the keyboard's order, targets of 44 px, and nothing that moves;
 // - that nothing is sent when somebody opens it, and that a visit through /allergies leaves what any visit to the home leaves,
-//   whatever site its link stood on.
+//   whatever site its link stood on, and from About what any visit from there leaves.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -471,8 +471,21 @@ const landed = (page) => page.evaluate(() => {
   };
 });
 
+/** The same of the first of the two cards, where #left-over leads: how far it is from the top, and that both are in place. */
+const firstCard = (page) => page.evaluate(() => {
+  const cards = [...document.querySelectorAll('.case')];
+  return {
+    at: location.pathname + location.search + location.hash,
+    open: document.querySelectorAll('.ask[open], .ask details[open]').length,
+    top: Math.round(cards[0].getBoundingClientRect().top),
+    inPlace: cards.every((card) => getComputedStyle(card).opacity === '1' && getComputedStyle(card).transform === 'none'),
+    moves: cards.flatMap((card) => card.getAnimations()).length
+  };
+});
+
 for (const { name, use, computer } of PHONE_AND_COMPUTER) {
   const top = computer ? 72 + 16 : 16;
+  const leftOver = { at: '/#left-over', open: 0, top, inPlace: true, moves: 0 };
 
   test.describe(`the addresses, ${name}`, () => {
     test.use(use);
@@ -528,6 +541,19 @@ for (const { name, use, computer } of PHONE_AND_COMPUTER) {
       await page.goto('/support');
       await page.goBack();
       await expect.poll(() => landed(page).then((now) => [now.at, now.open, now.allergies]), 'from another page').toEqual([ALLERGIES_LOCATION, true, 7]);
+    });
+
+    test('from About: "More about leftovers" leads to the card about half a bag of spinach, and "What we can’t know about allergies" to the seven answers, each by a link 44 px tall', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      for (const [words, is, want] of [['More about leftovers', firstCard, leftOver], ['What we can’t know about allergies', landed, seven]]) {
+        await page.goto('/about');
+        const link = page.getByRole('link', { name: words, exact: true });
+        expect((await bbox(link)).height, words).toBeGreaterThanOrEqual(44);
+        await tap(link);
+        await page.waitForURL((url) => url.pathname === '/');
+        await page.waitForTimeout(700);   // as long as a card takes to rise, were one to
+        expect(await is(page), words).toEqual(want);
+      }
     });
 
     test('the link in our Questions opens the part with every answer closed, and Tab goes on to its first question; Back leads to the link where it stood, and Forward to the card', async ({ page }) => {
@@ -588,6 +614,9 @@ for (const { name, use, computer } of PHONE_AND_COMPUTER) {
           await page.goto(`/${address}`);
           expect(await landed(page), `${width} wide`).toEqual({ at: `/${address}`, open: true, wasted, allergies, top, focus: spot, inPlace: true, moves: 0 });
         }
+        await page.goto('about:blank');
+        await page.goto('/#left-over');
+        expect(await firstCard(page), `${width} wide`).toEqual(leftOver);
       }
     });
   });
@@ -609,6 +638,8 @@ for (const { name, use, computer } of PHONE_AND_COMPUTER) {
         await expect(page.getByText(first.answer[0], { exact: true }), address).toBeVisible();
         await page.goto('about:blank');
       }
+      await page.goto('/#left-over');
+      await expect.poll(() => bbox(page.locator('.case').first()).then((r) => Math.round(r.top)), '/#left-over').toBe(top);
     });
   });
 }
@@ -757,5 +788,26 @@ test.describe('what a visit leaves', () => {
     expect(`${JSON.stringify(rowsOf(harness.blobs))} ${posted()}`, 'and no row knows a word of it').not.toMatch(/allerg|more-questions|#|another-site/i);
     expect(sent.filter((request) => /allerg|more-questions/i.test(request)), 'the address itself is asked for, once, and nothing else names it').toEqual([`GET ${harness.url}${LINKED.path} ${LINKED.referer} `]);
     expect(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie.split('; ').map((one) => one.split('=')[0])])).toEqual([0, 0, ['pk_v']]);
+  });
+
+  // About is the page of ours that links there. Its row at the home says that it came from a page of ours, as by the logo:
+  // without that, it alone would say how it came.
+  test('from About, a visit by the link on allergies leaves what one by the logo leaves, or by the link on leftovers', async ({ page, context, harness }) => {
+    const LINKS = ['.logo-link', 'main a[href="/allergies"]', 'main a[href="/#left-over"]'];
+    for (const [n, link] of LINKS.entries()) {
+      await context.clearCookies();
+      await page.goto('/about');
+      await waitForRows(harness.blobs, { event: 'pageview', page: '/about' }, { count: n + 1 });
+      await tap(page.locator(link));
+      await page.waitForURL((url) => url.pathname === '/');
+      await waitForRows(harness.blobs, { event: 'pageview', page: '/' }, { count: n + 1 });
+      await hide(page);
+      await waitForRows(harness.blobs, { event: 'leave', page: '/' }, { count: n + 1 });
+    }
+    const rows = (await settle(harness.blobs)).sort((a, b) => (a.received < b.received ? -1 : 1));
+    const [logo, ...others] = [...new Set(rows.map((row) => row.vid))].map((who) => rows.filter((row) => row.vid === who)
+      .map(({ vid, ts, received, seconds, ...row }) => row).sort((a, b) => `${a.page} ${a.event}`.localeCompare(`${b.page} ${b.event}`)));
+    expect(others, 'word for word').toEqual([logo, logo]);
+    expect(logo.map(({ page: on, event, ref }) => [on, event, ref])).toEqual([['/', 'leave', harness.url], ['/', 'pageview', harness.url], ['/about', 'leave', ''], ['/about', 'pageview', '']]);
   });
 });
