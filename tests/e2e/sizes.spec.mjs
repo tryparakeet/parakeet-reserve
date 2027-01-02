@@ -2,7 +2,7 @@
 // - no sideways scroll, on phones (an iPhone's page and an Android phone's) and computers, from 320 to
 //   1600 wide, at the top and at the page's end, and no box crossing the window's sides;
 // - nor on Privacy, Terms and Support at 320 wide and at 200% zoom;
-// - Apple's bezel never under 200 px, on any of the page's three phones;
+// - Apple's bezel never under 200 px, on any of the page's three phones, and each one's screen fills its opening;
 // - in 375 x 550 (an iPhone SE's Safari with its bars) and shorter phone windows, the bar is pinned while the
 //   words, a 200 px phone and the bar fit, and otherwise sits in the page under the first screen with the
 //   story's tile scrolling with its lines; while the bar is pinned a whole story line shows between the
@@ -90,6 +90,60 @@ for (const run of RUNS) {
     });
   });
 }
+
+/* ---------- each phone's screen fills the opening of its frame ---------- */
+
+// The screen lies under Apple's bezel. A corner rounder than the bezel's opening lets the tile's blue show between the
+// two as a thin line, and one too square comes out past the frame. So the tile is painted red and the screen blue, and
+// no pixel of a phone may show more than a twentieth of both: the bezel lies between them all the way round.
+test.describe('the phones\' screens', () => {
+  test.use({ ...MAC, contextOptions: { reducedMotion: 'reduce' } });
+
+  test('at 320, 390, 1280 and 1440 wide no line of the tile shows inside a frame, and no screen comes out past one', async ({ page }) => {
+    const reader = await page.context().newPage();
+    for (const [width, height] of [[320, 700], [390, 844], [1280, 800], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await load(page);
+      for (const tile of ['.first-tile', '.story-tile', '.tile-yours']) {
+        const phone = page.locator(`${tile} .phone`);
+        await phone.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await phone.locator('.bezel').evaluate((img) => img.decode());
+        const shots = [];
+        for (const colors of [['#000', '#000'], ['#f00', '#00f']]) {
+          await phone.evaluate((el, [around, screen]) => {
+            for (const over of document.querySelectorAll('.shot, .top, .cta')) over.style.visibility = 'hidden';
+            el.parentElement.style.background = around;
+            el.querySelector('.phone-screen').style.background = screen;
+          }, colors);
+          shots.push((await phone.screenshot()).toString('base64'));
+        }
+        // what the colours added to the black picture: red where the tile shows, blue where the screen does
+        const shown = await reader.evaluate(async (pngs) => {
+          const [black, painted] = await Promise.all(pngs.map(async (data) => {
+            const picture = new Image();
+            picture.src = `data:image/png;base64,${data}`;
+            await picture.decode();
+            const canvas = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
+            canvas.drawImage(picture, 0, 0);
+            return canvas.getImageData(0, 0, picture.width, picture.height).data;
+          }));
+          const count = { tile: 0, screen: 0, both: 0 };
+          for (let i = 0; i < black.length; i += 4) {
+            const ofTile = painted[i] - black[i] > 255 / 20, ofScreen = painted[i + 2] - black[i + 2] > 255 / 20;
+            count.tile += ofTile;
+            count.screen += ofScreen;
+            count.both += ofTile && ofScreen;
+          }
+          return count;
+        }, shots);
+        const at = `${width} wide, ${tile}: ${JSON.stringify(shown)}`;
+        expect(Math.min(shown.tile, shown.screen), `${at}, both are in the picture`).toBeGreaterThan(0);
+        expect(shown.both, `${at}, the frame is between them everywhere`).toBe(0);
+      }
+    }
+    await reader.close();
+  });
+});
 
 /* ---------- Privacy, Terms and Support at 320 wide and at 200% zoom ---------- */
 
