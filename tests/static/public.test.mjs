@@ -667,7 +667,7 @@ test('terms.html: word for word, in its seven parts (SITE-12 §1, SITE-16 §2), 
   const blocks = /<(h1|h2|p)>([\s\S]*?)<\/\1>/g;
   assert.deepEqual([...main[1].matchAll(blocks)].map((m) => [m[1], plain(m[2])]), [
     ['h1', 'Terms'],
-    ['p', 'Last updated: December 27, 2026.'],
+    ['p', 'Last updated: January 2, 2027.'],
     ['h2', 'The app.'],
     ['p', 'These terms are for the Parakeet app on iPhone and Android. On iPhone, Apple’s standard license for apps, its Licensed Application End User License Agreement, applies to the app, together with these terms. On Android, Google Play’s own terms apply, together with these terms.'],
     ['h2', 'Plans.'],
