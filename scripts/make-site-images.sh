@@ -10,17 +10,18 @@
 # /media/* is served immutable for a year (netlify.toml), so a changed picture gets a new name: every mode
 # stops rather than overwrite a file that is there (FORCE=1 remakes one that has never shipped).
 #
-# The icon (SITE-04 §6.1): parakeet-app's assets/icon.png (1024 x 1024, the bird's head on sky), made small
-# for the logo at 28, 30 and 34 px, each at 1x, 2x and 3x: icon-v1-28/56/84, -30/60/90 and -34/68/102.webp,
-# named by their pixel size, so one srcset with w descriptors serves all three logo sizes:
-#   <img src="/media/icon-v1-30.webp" srcset="/media/icon-v1-28.webp 28w, /media/icon-v1-30.webp 30w, ...,
-#        /media/icon-v1-102.webp 102w" sizes="(min-width: 900px) 34px, (min-width: 390px) 30px, 28px"
+# The icon (SITE-04 §6.1): parakeet-app's docs/ui-84-icons/icon.png (1024 x 1024, the bird's head on a sky
+# that fades, light at the top and deep at the bottom), made small for the logo at 28, 30 and 34 px, each at
+# 1x, 2x and 3x: icon-v2-28/56/84, -30/60/90 and -34/68/102.webp, named by their pixel size, so one srcset
+# with w descriptors serves all three logo sizes:
+#   <img src="/media/icon-v2-30.webp" srcset="/media/icon-v2-28.webp 28w, /media/icon-v2-30.webp 30w, ...,
+#        /media/icon-v2-102.webp 102w" sizes="(min-width: 900px) 34px, (min-width: 390px) 30px, 28px"
 #        width="30" height="30" alt="">
-# (or, for one fixed size, x descriptors: icon-v1-30.webp 1x, icon-v1-60.webp 2x, icon-v1-90.webp 3x).
-# Each is the area average of the big icon (no ringing, so every pixel stays between its two colours), its
-# colours snapped to 32 steps between the icon's two colours (both kept exactly: the sky is #4FA8E8), then
-# lossless WebP: 0.2-0.6 KB each, two thirds of a palette PNG of the same pixels and two fifths of an RGB one.
-# An icon with more than two colours skips the snapping. The corners stay square in the file; the page rounds them with CSS (border-radius: 22.37%).
+# (or, for one fixed size, x descriptors: icon-v2-30.webp 1x, icon-v2-60.webp 2x, icon-v2-90.webp 3x).
+# Each is the area average of the big icon (no ringing, so every pixel stays between its colours), then
+# lossless WebP: 0.4-1.6 KB each. An icon of two flat colours, as v1 was, also has its colours snapped to 32
+# steps between the two (both kept exactly), and is a third of that. The corners stay square in the file; the
+# page rounds them with CSS (border-radius: 22.37%).
 #
 # The screens (SITE-04 §6.7): the nights question, the budget question, the week, the list, the total card
 # and a list row priced "yours", named nights, budget, week, list, total and yours. Each is made 420 and 640
@@ -87,7 +88,8 @@ icon() {  # icon <icon.png> <ver>
   size="$("${IM[@]}" "$src" -format '%wx%h' info:)"
   [ "${size%x*}" = "${size#*x}" ] || { echo "$src is $size; the icon must be square" >&2; exit 1; }
   # the icon's two commonest colours: the ground and the bird
-  colours=$("${IM[@]}" "$src" -format %c histogram:info:- | sort -t: -k1,1 -rn | head -2 \
+  # (sed and not head: head closes the pipe early, and on an icon with many colours that stops the script)
+  colours=$("${IM[@]}" "$src" -format %c histogram:info:- | sort -t: -k1,1 -rn | sed -n 1,2p \
             | grep -o '#[0-9A-Fa-f]\{6\}' | cut -c1-7 | tr '\n' ' ')
   set -- $colours
   pal="$TMP/palette.png"

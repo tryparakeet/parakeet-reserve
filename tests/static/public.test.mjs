@@ -303,7 +303,7 @@ test('index.html pictures: no clip; the bird and the wordmark inline (currentCol
     assert.match(img, /\sdecoding="async"/, `${img}: decoding async`);
     assert.match(img, /\salt=""/, `${img}: decorative (the phone carries the label)`);
   }
-  assert.match(imgs[0], /^<img class="logo-icon" src="\/media\/icon-v1-30\.webp" srcset="[^"]*\/media\/icon-v1-90\.webp 90w[^"]*" sizes="[^"]+" width="30" height="30"/, 'the icon: one srcset for its three sizes at 1x to 3x');
+  assert.match(imgs[0], /^<img class="logo-icon" src="\/media\/icon-v2-30\.webp" srcset="[^"]*\/media\/icon-v2-90\.webp 90w[^"]*" sizes="[^"]+" width="30" height="30"/, 'the icon: one srcset for its three sizes at 1x to 3x');
   const screens = imgs.filter((i) => /class="shot/.test(i));
   const name = (i) => /\/media\/screen-([a-z]+)-/.exec(i)[1];
   assert.deepEqual(screens.map(name), ['week', 'list', 'total', 'nights', 'budget', 'week', 'list', 'yours'], 'the first screen\'s three, the story\'s four, the price\'s one');

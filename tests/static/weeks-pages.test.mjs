@@ -268,7 +268,7 @@ test('no price, no "$", no word about saving, no store\'s name, no "AI" and no p
     assert.doesNotMatch(text, /[$¢€£]|\b(cents?|dollars?|bucks|prices?|priced|costs?|cheap\w*|afford\w*|budgets?|sav(e|es|ed|ing|ings)|deals?|sales?|coupons?|discounts?|bargains?|money|spend\w*|est\.)(?!\w)/i, name);
     assert.doesNotMatch(text, /\bA\.?I\b\.?|artificial intelligence/i, name);
     for (const store of stores) assert.doesNotMatch(text, new RegExp(`(?<![\\w-])${store.replace(/[’']/g, '[’\']')}(?![\\w-])`), `${name}: ${store}`);
-    assert.deepEqual(each(/<img [^>]*\bsrc="([^"]+)"/g, html), ['/media/icon-v1-30.webp', '/download-on-the-app-store.svg'], name);
+    assert.deepEqual(each(/<img [^>]*\bsrc="([^"]+)"/g, html), ['/media/icon-v2-30.webp', '/download-on-the-app-store.svg'], name);
     assert.doesNotMatch(html, /<(video|picture|iframe|audio|object|embed)\b/i, name);
   }
 });

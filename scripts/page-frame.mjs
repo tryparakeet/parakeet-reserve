@@ -69,10 +69,10 @@ ${shown(picture, 1200, 630)}${tall ? `\n${shown(tall, 1000, 1500)}\n<meta proper
 <meta name="theme-color" content="#FBF6EC">
 <meta name="color-scheme" content="light">
 <meta name="format-detection" content="telephone=no">
-<link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=3">
-<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=3">
+<link rel="icon" href="/favicon.ico?v=4" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=4">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=4">
 <link rel="stylesheet" href="/styles.css">
 <script src="/app.js" defer></script>${script ? `\n<script src="${script}" defer></script>` : ''}${listed ? `\n<script type="application/ld+json">\n${listed}\n</script>` : ''}
 </head>
