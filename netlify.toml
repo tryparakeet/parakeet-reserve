@@ -9,6 +9,10 @@
 [functions]
   node_bundler = "esbuild"
 
+# The live site isn't deployed while a page holds a stand-in for words that aren't known yet. A preview still shows it.
+[context.production]
+  command = "node scripts/no-stand-ins.mjs"
+
 # /beacon, /api/event, /admin and /admin/app aren't here: each is in its function's own file, as its config's path.
 [[redirects]]
   from = "/admin/app/delete"
@@ -26,6 +30,14 @@
 [[redirects]]
   from = "/from"
   to = "/?utm_source=share&utm_medium=app&utm_campaign=sent"
+  status = 302
+  force = true
+
+# The home at its card on food allergies, with that card's answers open (SITE-31). What says so stands after the # alone, which
+# no server is sent and the page doesn't note, so a visit through here is a plain visit to the home. It must carry no tag.
+[[redirects]]
+  from = "/allergies"
+  to = "/#food-allergies-open"
   status = 302
   force = true
 

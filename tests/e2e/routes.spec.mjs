@@ -1,10 +1,10 @@
 // The site's routes as the harness reproduces the toml: /go and /from (302 with the exact Location, and the landing
-// counted under its own source), /privacy, /terms, /support, /about, the free weeks, /robots.txt, /sitemap.xml, the CSP
+// counted under its own source), /allergies (302, and the landing is a plain visit to the home), /privacy, /terms, /support, /about, the free weeks, /robots.txt, /sitemap.xml, the CSP
 // header on the pages, traversal rejected, 404.
 
 import { readFileSync } from 'node:fs';
 import { test, expect, TYPED_LOCATION, waitForRows } from './fixtures.mjs';
-import { parseHeaderRules, FROM_LOCATION, REWRITTEN, TOML_PATH } from '../helpers/harness.mjs';
+import { parseHeaderRules, ALLERGIES_LOCATION, FROM_LOCATION, REWRITTEN, TOML_PATH } from '../helpers/harness.mjs';
 
 const CSP = parseHeaderRules(readFileSync(TOML_PATH, 'utf8')).find((r) => r.for === '/*').values['Content-Security-Policy'];
 
@@ -44,6 +44,23 @@ test('/from is a 302 to the home with the app\'s own tags, exactly, and the visi
   await expect(page.locator('h1')).toHaveText('What’s for dinner this week?');
   const [pv] = await waitForRows(harness.blobs, { event: 'pageview' });
   expect([pv.utm_source, pv.utm_medium, pv.utm_campaign]).toEqual(['share', 'app', 'sent']);
+});
+
+// SITE-31: nobody notes who comes this way. What more-questions.spec.mjs holds is where it lands and that its rows are a plain visit's.
+test('/allergies is a 302 to the home at its card on food allergies, exactly, and the visit is counted as any visit with no tag', async ({ page, request, harness }) => {
+  expect(ALLERGIES_LOCATION).toBe('/#food-allergies-open');
+  for (const [path, location] of [['/allergies', ALLERGIES_LOCATION], ['/allergies/', ALLERGIES_LOCATION], ['/allergies?x=1', '/?x=1#food-allergies-open']]) {
+    const res = await request.get(path, { maxRedirects: 0 });
+    expect(res.status(), path).toBe(302);
+    expect(res.headers().location, path).toBe(location);
+  }
+  await page.goto('/allergies');
+  expect(new URL(page.url()).search, 'no tag').toBe('');
+  const [pv] = await waitForRows(harness.blobs, { event: 'pageview' });
+  expect([pv.page, pv.utm_source, pv.utm_medium, pv.utm_campaign, pv.utm_content, pv.flag]).toEqual(['/', '', '', '', '', 'no_utm']);
+  const out = await harness.admin();
+  expect([out.total.no_tag.pageviews, out.total.sources]).toEqual([1, {}]);
+  expect(JSON.stringify(out), 'the counts page knows nothing of it').not.toMatch(/allerg/i);
 });
 
 test('/about and each free week serve their pages, with or without a slash at the end, and /weeks/anything-else doesn\'t', async ({ request }) => {

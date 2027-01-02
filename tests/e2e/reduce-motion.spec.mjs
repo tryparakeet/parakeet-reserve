@@ -3,7 +3,7 @@
 // duration, and no animation or transition ever runs (document.getAnimations() stays empty) at load, while
 // the page scrolls, as the story's focus changes, or through the sheet. The end states show: the last
 // answer and the total, still; nothing waits below the first screen; the story's lines and screens change
-// at once, the swap sentence with its line (SITE-06); What's left stays still; the sheet and the dialog appear at once, opened from "Android" on its email step
+// at once, the swap sentence with its line (SITE-06); the pair of cards and the card under it stay still (SITE-31); the sheet and the dialog appear at once, opened from "Android" on its email step
 // (SITE-16: the plan step is gone), and so do the done line and the close. Apple's badge is at rest from
 // the start (launch-day.spec reads it too).
 //
