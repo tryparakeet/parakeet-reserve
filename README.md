@@ -20,10 +20,11 @@ netlify/functions/beacon-delete.mjs the page that deletes one person's counts, b
 netlify/functions/beacon-prune.mjs  deletes the beacon's rows and summaries once 2 years old, daily (scheduled, no route)
 netlify/functions/event-prune.mjs   saves each day's totals and deletes the website's visits once 90 days old, daily (scheduled, no route; SITE-22)
 netlify/functions/zip3-states.json  the ZIP3-to-state table the beacon's read uses, from USPS's prefix ranges
-public/                             index.html, styles.css, app.js, privacy.html, terms.html, support.html, robots.txt, sitemap.xml, icons, media/; and made by scripts/make-pages.mjs, never typed: about.html, weeks.html, weeks/ (weeks.js is their two buttons)
+public/                             index.html, styles.css, app.js, privacy.html, terms.html, support.html, robots.txt, sitemap.xml, icons, media/; and made by scripts/make-pages.mjs, never typed: about.html, weeks.html, weeks/ (weeks.js is their two buttons) and index.html's part on wasted food and food allergies
 data/weeks.json                     the free weeks' dinners and lists, written by scripts/weeks-pick.mjs (SITE-24)
-netlify.toml                        rewrites (/admin/app/delete → beacon-delete; /go and /from → 302; /privacy, /terms, /support, /about, /weeks and each week), headers (CSP); the other functions' addresses are in their own files
-scripts/                            serve.mjs (local harness), make-site-images.sh, make-placeholder-media.sh, make-test-clip.sh, make-icons.mjs; for the free weeks and About: weeks-pick.mjs (with weeks-app, weeks-groups, weeks-kinds and weeks-search), make-pages.mjs (with page-frame, weeks-pages, scan-code and about-page), make-pictures.mjs (with weeks-pictures) and weeks-links.mjs
+data/more-questions.json, hand.svg  the words and the drawing of the home's part on wasted food and food allergies, written by scripts/more-questions-words.mjs (SITE-31)
+netlify.toml                        rewrites (/admin/app/delete → beacon-delete; /go, /from and /allergies → 302; /privacy, /terms, /support, /about, /weeks and each week), headers (CSP), the check before the live site's deploy; the other functions' addresses are in their own files
+scripts/                            serve.mjs (local harness), make-site-images.sh, make-placeholder-media.sh, make-test-clip.sh, make-icons.mjs; for the free weeks and About: weeks-pick.mjs (with weeks-app, weeks-groups, weeks-kinds and weeks-search), make-pages.mjs (with page-frame, weeks-pages, scan-code and about-page), make-pictures.mjs (with weeks-pictures) and weeks-links.mjs; for the home's part on wasted food and food allergies: more-questions-words.mjs, more-questions.mjs (which make-pages.mjs runs) and no-stand-ins.mjs
 tests/unit                          the functions and their summaries (node --test, no browser)
 tests/static                        netlify.toml, public/, repo checks (node --test)
 tests/e2e                           Playwright against the harness (tests/helpers/harness.mjs)
@@ -46,7 +47,7 @@ The e2e needs a Playwright Chromium matching 1.56.1 at `PLAYWRIGHT_BROWSERS_PATH
 
 ## Deploy
 
-Netlify site `tryparakeet` → `https://tryparakeet.netlify.app`, production branch `main`. `netlify.toml` sets `publish = "public"`, the functions dir, esbuild, Node 22 and `NPM_FLAGS = "--omit=dev"` (Playwright, jsQR and Outfit are never installed on Netlify). If the site name is taken, pick another and change `SITE_ORIGINS` in `netlify/functions/event.mjs` (one line); branch and deploy-preview URLs are allowed through `URL` / `DEPLOY_PRIME_URL` / `DEPLOY_URL`.
+Netlify site `tryparakeet` → `https://tryparakeet.netlify.app`, production branch `main`. `netlify.toml` sets `publish = "public"`, the functions dir, esbuild, Node 22 and `NPM_FLAGS = "--omit=dev"` (Playwright, jsQR and Outfit are never installed on Netlify). If the site name is taken, pick another and change `SITE_ORIGINS` in `netlify/functions/event.mjs` (one line); branch and deploy-preview URLs are allowed through `URL` / `DEPLOY_PRIME_URL` / `DEPLOY_URL`. The live site's deploy starts with one check, which stops it while a page has a stand-in for words that aren't known yet (see "Wasted food and food allergies").
 
 The site's address is https://tryparakeet.app, its custom domain (SITE-14), and `public/sitemap.xml` lists the pages that search may show: `/`, `/privacy`, `/terms`, `/support`, `/about`, `/weeks` and its four open weeks.
 
@@ -97,7 +98,7 @@ A browser that opens the test link is ours in the days before it too (SITE-30 §
 
 ```sh
 node scripts/weeks-pick.mjs ../parakeet-app   # picks the dinners and counts the groceries with the app's own code, from its branch january, into data/weeks.json
-node scripts/make-pages.mjs                   # writes public/weeks.html, public/weeks/ and public/about.html
+node scripts/make-pages.mjs                   # writes public/weeks.html, public/weeks/, public/about.html and the home's part of the next section
 node scripts/make-pictures.mjs                # draws into public/media the picture a link to /weeks or to a week shows, in a browser
 node scripts/weeks-links.mjs                  # opens each dinner's link once and says which don't answer
 ```
@@ -117,6 +118,22 @@ node scripts/weeks-links.mjs                  # opens each dinner's link once an
 - Dinner Tonight's week and Potatoes USA's are out of `/weeks`, the sitemap and search until each group has seen its own. Once one has, take it off `NOT_SEEN_YET` in `weeks-pages.mjs` and in `tests/static/seo.test.mjs`, add its address to `public/sitemap.xml`, above Lent's, and run `make-pages.mjs`.
 
 From January's version on, a list or a recipe somebody shares from the app ends with `/from`: a forward to the home, counted under the source `share`. What it opens can change in `netlify.toml` with no new version of the app.
+
+## Wasted food and food allergies
+
+The home's two cards about half a bag of spinach and about milk, the card under them and what it opens (parakeet-app's `docs/SITE-31-THE-HAND-OFF.md`) are made by scripts too, and so is the home's answer to "Can it skip foods I don't eat?". The words come from "The words, final" in parakeet-app's `docs/SITE-31-A-PAGE-THAT-SHOWS-WHAT-WE-DO.md`. My Kitchen's three rows, the two lines for VoiceOver and the drawing come from the hand-off. Change them there, never here.
+
+```sh
+node scripts/more-questions-words.mjs ../parakeet-app --day YYYY-MM-DD --labels YYYY-MM   # takes the words into data/more-questions.json and the drawing into data/hand.svg
+node scripts/make-pages.mjs                                                               # puts them on the home
+```
+
+- `--day` is the day this part changes on the site, and `--labels` the month of the newest label we've read. Its last line says both.
+- Without the two, stand-ins hold their places, marked `data-stand-in` on the page. No merge puts them live: before Netlify deploys the live site it runs `node scripts/no-stand-ins.mjs` (`[context.production]` in `netlify.toml`), which stops while a page has one. The site then stays as it was, whatever else is merged, until the real ones are in. A preview is made all the same. A deploy sent from a computer, or a preview published by hand on Netlify, isn't checked.
+- A static test holds the words, and the drawing, to digests of the ones that were agreed on, so a change to either needs a new one there. The day and the month aren't in them.
+- Three addresses open this part (`land` in `app.js`). `#more-questions` is the card under the two. `#food-allergies` is its card on food allergies, with every answer closed. `/allergies` forwards to `/#food-allergies-open`, that card with its seven answers open. Each lands with its card 16 px under the top of the window, or under the header on a computer.
+- Nothing here notes who opens this part or who comes by these addresses, and nothing may: what somebody is allergic to is nobody's business. What stands after a # is never sent to a server, and no row says it. A visit that lands there leaves out the site it came from and the tags in its link (`plain` in `app.js`), so its rows are those of somebody who typed the home's address. The request for `/allergies` itself does reach Netlify, as every address does; `/#food-allergies-open` is the same place and asks for the home alone.
+- The drawing stands in the page itself, so the words on its pack are in the page's own font.
 
 ## The app's beacon
 
@@ -175,7 +192,7 @@ Known limits: an hour holding more stored values than one read can fetch (about 
 
 ## Images
 
-The page has no clip. Its images are under `public/media/` (served immutable for a year, so a changed image gets a new name; sources in `CREDITS.md`): `iphone-bezel-v1.webp` is Apple's product bezel converted losslessly from the 672×1371 PNG (pixels untouched; never cropped, faded, shadowed or overlapped, DESIGN.md §7), the phone in every picture. `icon-v1-<px>.webp` is the logo, the app's icon made small for 28, 30 and 34 px, each at 1x, 2x and 3x (28/56/84, 30/60/90, 34/68/102), in one `srcset`; the CSS rounds its corners at 22.37%. The phone's seven screens, `screen-<name>-v1-420.webp` and `-640.webp` (nights, budget, week, list, total, yours and kitchen: the nights question, the budget question, the week, the list, the total card, a price typed in, and My Kitchen with What's left), are the app's own screens, taken live in the iOS simulator on Dec 13, 2026 and committed to parakeet-app's `docs/screens/site/` (SITE-10 §1.2), made into stills by `scripts/make-site-images.sh stills ../parakeet-app/docs/screens/site v1`. A later set takes v2; no placeholder is referenced (SITE-04 §6.7). `scripts/make-site-images.sh` makes the icon's sizes (`icon`), the placeholders (`placeholders`) and, from build 2's PNGs, the real stills (`stills`); `SCREENS="kitchen"` before it makes only the screens named. The bird and the wordmark are inline SVG (`currentColor`). The old placeholder walkthrough (`walkthrough-v1.mp4` and its poster, `scripts/make-placeholder-media.sh`) is no longer referenced by the page.
+The page has no clip. Its images are under `public/media/` (served immutable for a year, so a changed image gets a new name; sources in `CREDITS.md`): `iphone-bezel-v1.webp` is Apple's product bezel converted losslessly from the 672×1371 PNG (pixels untouched; never cropped, faded, shadowed or overlapped, DESIGN.md §7), the phone in every picture. `icon-v1-<px>.webp` is the logo, the app's icon made small for 28, 30 and 34 px, each at 1x, 2x and 3x (28/56/84, 30/60/90, 34/68/102), in one `srcset`; the CSS rounds its corners at 22.37%. The phone's six screens, `screen-<name>-v1-420.webp` and `-640.webp` (nights, budget, week, list, total and yours: the nights question, the budget question, the week, the list, the total card, and a price typed in), are the app's own screens, taken live in the iOS simulator on Dec 13, 2026 and committed to parakeet-app's `docs/screens/site/` (SITE-10 §1.2), made into stills by `scripts/make-site-images.sh stills ../parakeet-app/docs/screens/site v1`. A later set takes v2; no placeholder is referenced (SITE-04 §6.7). `scripts/make-site-images.sh` makes the icon's sizes (`icon`), the placeholders (`placeholders`) and, from build 2's PNGs, the real stills (`stills`); `SCREENS="yours"` before it makes only the screens named. The bird and the wordmark are inline SVG (`currentColor`). The old placeholder walkthrough (`walkthrough-v1.mp4` and its poster, `scripts/make-placeholder-media.sh`) is no longer referenced by the page.
 
 ## Icons
 
